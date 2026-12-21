@@ -37,4 +37,4 @@ playwright-report/
 *.sw?
 
 # QA screenshots (scripts/shoot.sh)
-screenshots/
+/screenshots/
