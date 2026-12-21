@@ -1,16 +1,5 @@
 import type { BirdType } from './models/birds';
-import type { OrigamiArchetype } from './models/paper';
-import { safeLocalStorage } from './i18n';
-
-export const isLocalEnvironment = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  // Test seam: E2E tests force WIP gating on by setting this to false, since the
-  // Playwright dev server would otherwise always count as local (DEV + 127.0.0.1).
-  const override = (window as unknown as { __faltality_forceLocal?: boolean }).__faltality_forceLocal;
-  if (typeof override === 'boolean') return override;
-  const host = window.location.hostname;
-  return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local') || Boolean((import.meta as any).env?.DEV);
-};
+import { safeLocalStorage } from './storage';
 
 export interface LevelSpawnConfig {
   type: BirdType;
@@ -20,183 +9,140 @@ export interface LevelSpawnConfig {
   speed?: number;
 }
 
-export type TargetActionType = 'hit_birds' | 'trigger_crater' | 'defeat_boss';
+export type TargetActionType = 'hit_birds' | 'defeat_boss';
+export type SkyKey = 'garden' | 'skyline' | 'applePark';
 
-export interface LevelStarCriteria {
-  star1DescKey: string;
-  star2DescKey: string;
-  star3DescKey: string;
-  checkStars: (stats: {
-    objectiveMet: boolean;
-    sheetsUsed: number;
-    maxSheets: number;
-    perfectCreases: number;
-    score: number;
-    maxFoldsUsed: number;
-  }) => number; // returns 1, 2, or 3
+export interface WindConfig {
+  /** Mean wind in m/s along world X (positive = blows to the right). */
+  base: number;
+  /** Gust amplitude in m/s. */
+  gust: number;
+  /** Gust frequency in Hz. */
+  frequency: number;
+}
+
+export interface StarStats {
+  objectiveMet: boolean;
+  sheetsUsed: number;
+  maxSheets: number;
+  perfectCreases: number;
+  bestChain: number;
+  focusPerfects: number;
+  rayInterrupts: number;
+  score: number;
 }
 
 export interface CampaignLevel {
   id: number;
-  titleKey: string;
-  subtitleKey: string;
-  descKey: string;
-  objectiveKey: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  icon: string;
+  objective: string;
   maxSheets: number;
-  recommendedArchetype: OrigamiArchetype;
   targetAction: TargetActionType;
   requiredTargetCount: number;
   targetBirdTypes: BirdType[];
   spawns: LevelSpawnConfig[];
-  stars: LevelStarCriteria;
-  isWip?: boolean;
+  /** Birds that keep the sky busy but do not count for the objective. */
+  ambient: LevelSpawnConfig[];
+  wind: WindConfig;
+  sky: SkyKey;
+  starHints: [string, string, string];
+  checkStars: (stats: StarStats) => number;
 }
 
 export interface LevelProgress {
-  stars: number; // 0 to 3
+  stars: number;
   highscore: number;
   unlocked: boolean;
 }
 
-export const CAMPAIGN_STORAGE_KEY = 'faltality_campaign_progress_v1';
+export const CAMPAIGN_STORAGE_KEY = 'foldtality_campaign_v2';
 
 export const CAMPAIGN_LEVELS: CampaignLevel[] = [
   {
     id: 1,
-    titleKey: 'lvl1Title',
-    subtitleKey: 'lvl1Subtitle',
-    descKey: 'lvl1Desc',
-    objectiveKey: 'lvl1Objective',
-    maxSheets: 4,
-    recommendedArchetype: 'glider',
+    title: 'Backyard Blitz',
+    subtitle: 'Level 1 · Suburban Garden',
+    description: 'A sunny garden, a nosy cat and a sky full of origami pigeons. Learn to fold, focus and fire.',
+    icon: '🏡',
+    objective: 'Hit 3 origami birds',
+    maxSheets: 6,
     targetAction: 'hit_birds',
-    requiredTargetCount: 2,
-    targetBirdTypes: ['pigeon'],
+    requiredTargetCount: 3,
+    targetBirdTypes: ['pigeon', 'goose'],
     spawns: [
-      { type: 'pigeon', altitude: 4.2, x: -8, z: -10, speed: 3.2 },
-      { type: 'pigeon', altitude: 5.8, x: 10, z: -13, speed: 3.6 }
+      { type: 'pigeon', altitude: 4.4, x: -9, z: -11, speed: 3.0 },
+      { type: 'pigeon', altitude: 6.0, x: 11, z: -13, speed: 3.4 },
+      { type: 'goose', altitude: 9.5, x: -2, z: -16, speed: 4.2 }
     ],
-    stars: {
-      star1DescKey: 'lvl1Star1',
-      star2DescKey: 'lvl1Star2',
-      star3DescKey: 'lvl1Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= 3) stars++; // 3 or fewer sheets
-        if (perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
+    ambient: [],
+    wind: { base: 0.6, gust: 0.6, frequency: 0.12 },
+    sky: 'garden',
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land a crease chain of 3'],
+    checkStars: ({ objectiveMet, sheetsUsed, bestChain }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (bestChain >= 3) stars++;
+      return stars;
     }
   },
   {
     id: 2,
-    isWip: true,
-    titleKey: 'lvl2Title',
-    subtitleKey: 'lvl2Subtitle',
-    descKey: 'lvl2Desc',
-    objectiveKey: 'lvl2Objective',
-    maxSheets: 3,
-    recommendedArchetype: 'dart',
+    title: 'Skyline Express',
+    subtitle: 'Level 2 · Downtown Rooftop',
+    description: 'Golden hour, 300 m up. Gusty crosswinds, courier drones and flight FL-404 on final approach.',
+    icon: '🌆',
+    objective: 'Down the FL-404 airliner and 2 drones',
+    maxSheets: 6,
     targetAction: 'hit_birds',
-    requiredTargetCount: 2,
-    targetBirdTypes: ['goose'],
+    requiredTargetCount: 3,
+    targetBirdTypes: ['drone', 'airplane'],
     spawns: [
-      { type: 'goose', altitude: 10.5, x: -14, z: -16, speed: 4.8 },
-      { type: 'goose', altitude: 12.8, x: 14, z: -18, speed: 5.2 }
+      { type: 'drone', altitude: 9, x: -16, z: -18, speed: 6.5 },
+      { type: 'drone', altitude: 13, x: 18, z: -20, speed: 7.2 },
+      { type: 'airplane', altitude: 22, x: -30, z: -30, speed: 9.0 }
     ],
-    stars: {
-      star1DescKey: 'lvl2Star1',
-      star2DescKey: 'lvl2Star2',
-      star3DescKey: 'lvl2Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, maxSheets, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= maxSheets - 1) stars++;
-        if (perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
+    ambient: [
+      { type: 'seagull', altitude: 7, x: 6, z: -14, speed: 5.0 }
+    ],
+    wind: { base: -3.2, gust: 2.6, frequency: 0.22 },
+    sky: 'skyline',
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 2 Perfect Focus shots'],
+    checkStars: ({ objectiveMet, sheetsUsed, focusPerfects }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (focusPerfects >= 2) stars++;
+      return stars;
     }
   },
   {
     id: 3,
-    titleKey: 'lvl3Title',
-    subtitleKey: 'lvl3Subtitle',
-    descKey: 'lvl3Desc',
-    objectiveKey: 'lvl3Objective',
-    maxSheets: 2,
-    recommendedArchetype: 'comet',
-    targetAction: 'trigger_crater',
-    requiredTargetCount: 1,
-    targetBirdTypes: [],
-    spawns: [
-      { type: 'pigeon', altitude: 6.0, x: 0, z: -12, speed: 3.5 }
-    ],
-    stars: {
-      star1DescKey: 'lvl3Star1',
-      star2DescKey: 'lvl3Star2',
-      star3DescKey: 'lvl3Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, perfectCreases, maxFoldsUsed }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed === 1) stars++; // 1-shot wonder!
-        if (maxFoldsUsed >= 6 || perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
-    }
-  },
-  {
-    id: 4,
-    titleKey: 'lvl4Title',
-    subtitleKey: 'lvl4Subtitle',
-    descKey: 'lvl4Desc',
-    objectiveKey: 'lvl4Objective',
-    maxSheets: 4,
-    recommendedArchetype: 'dart',
-    targetAction: 'hit_birds',
-    requiredTargetCount: 1,
-    targetBirdTypes: ['airplane'],
-    spawns: [
-      { type: 'airplane', altitude: 19.5, x: -16, z: -20, speed: 7.2 }
-    ],
-    stars: {
-      star1DescKey: 'lvl4Star1',
-      star2DescKey: 'lvl4Star2',
-      star3DescKey: 'lvl4Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, maxSheets, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= maxSheets - 2) stars++; // 2 or fewer sheets
-        if (perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
-    }
-  },
-  {
-    id: 5,
-    titleKey: 'lvl5Title',
-    subtitleKey: 'lvl5Subtitle',
-    descKey: 'lvl5Desc',
-    objectiveKey: 'lvl5Objective',
-    maxSheets: 6,
-    recommendedArchetype: 'comet',
+    title: 'One More Thing',
+    subtitle: 'Level 3 · Apple Park HQ',
+    description: 'The Spaceship. The keynote. The iPhone Duo. Break its Ceramic Shield, dodge the Unfold Ray, fold it for good.',
+    icon: '📱',
+    objective: 'Defeat the iPhone Duo',
+    maxSheets: 14,
     targetAction: 'defeat_boss',
     requiredTargetCount: 1,
     targetBirdTypes: ['iphone_duo'],
     spawns: [
-      { type: 'iphone_duo', altitude: 18.0, x: 0, z: -16.0, speed: 4.5 }
+      { type: 'iphone_duo', altitude: 17, x: 0, z: -26, speed: 3.2 }
     ],
-    stars: {
-      star1DescKey: 'lvl5Star1',
-      star2DescKey: 'lvl5Star2',
-      star3DescKey: 'lvl5Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, maxSheets, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= maxSheets - 2) stars++; // 4 or fewer sheets
-        if (perfectCreases >= 2) stars++;
-        return Math.min(3, stars);
-      }
+    ambient: [],
+    wind: { base: 1.2, gust: 1.4, frequency: 0.16 },
+    sky: 'applePark',
+    starHints: ['Defeat the iPhone Duo', 'Use 10 sheets or fewer', 'Interrupt 1 Unfold Ray'],
+    checkStars: ({ objectiveMet, sheetsUsed, rayInterrupts }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 10) stars++;
+      if (rayInterrupts >= 1) stars++;
+      return stars;
     }
   }
 ];
@@ -209,29 +155,26 @@ export class CampaignProgressManager {
 
     const initial: Record<number, LevelProgress> = {};
     for (const lvl of CAMPAIGN_LEVELS) {
-      initial[lvl.id] = {
-        stars: 0,
-        highscore: 0,
-        unlocked: lvl.id === 1 // First level unlocked by default
-      };
+      initial[lvl.id] = { stars: 0, highscore: 0, unlocked: lvl.id === 1 };
     }
 
-    const isLocal = isLocalEnvironment();
     const stored = safeLocalStorage.getItem(CAMPAIGN_STORAGE_KEY);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
         for (const lvl of CAMPAIGN_LEVELS) {
-          if (parsed[lvl.id]) {
-            const shouldUnlock = lvl.id === 1 || Boolean(parsed[lvl.id].unlocked);
+          const p = parsed[lvl.id];
+          if (p) {
             initial[lvl.id] = {
-              stars: parsed[lvl.id].stars || 0,
-              highscore: parsed[lvl.id].highscore || 0,
-              unlocked: lvl.isWip && !isLocal ? false : shouldUnlock
+              stars: p.stars || 0,
+              highscore: p.highscore || 0,
+              unlocked: lvl.id === 1 || Boolean(p.unlocked)
             };
           }
         }
-      } catch {}
+      } catch {
+        // Corrupt save: start fresh.
+      }
     }
 
     this.progressCache = initial;
@@ -251,39 +194,21 @@ export class CampaignProgressManager {
     current.highscore = Math.max(current.highscore, score);
     progress[levelId] = current;
 
-    // Unlock the next *reachable* level if stars >= 1. Once WIP gating is active
-    // (!isLocal), skip WIP levels so the campaign stays completable: e.g. Level 1
-    // unlocks Level 3 because Level 2 (Coast) is isWip. On isLocal nothing is
-    // filtered, so the next level is simply levelId + 1 as before.
     let newlyUnlockedLevel: number | undefined;
-    const isLocal = isLocalEnvironment();
-    const nextLvl = CAMPAIGN_LEVELS
-      .filter(l => l.id > levelId && (isLocal || !l.isWip))
-      .sort((a, b) => a.id - b.id)[0];
-    if (
-      earnedStars >= 1 &&
-      nextLvl &&
-      progress[nextLvl.id] &&
-      !progress[nextLvl.id].unlocked
-    ) {
-      progress[nextLvl.id].unlocked = true;
-      newlyUnlockedLevel = nextLvl.id;
+    const next = progress[levelId + 1];
+    if (earnedStars >= 1 && next && !next.unlocked) {
+      next.unlocked = true;
+      newlyUnlockedLevel = levelId + 1;
     }
 
     safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
-
     return { isNewRecord, newlyUnlockedLevel };
   }
 
   public static unlockAll(): void {
     const progress = this.loadProgress();
-    const isLocal = isLocalEnvironment();
     for (const lvl of CAMPAIGN_LEVELS) {
-      if (progress[lvl.id]) {
-        if (!lvl.isWip || isLocal) {
-          progress[lvl.id].unlocked = true;
-        }
-      }
+      if (progress[lvl.id]) progress[lvl.id].unlocked = true;
     }
     safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
   }

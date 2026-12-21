@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { sound } from '../sound';
 import { createToonMaterial, GOOSE_PALETTE } from '../materials';
 import { modelLoader } from '../assetLoader';
+import { grassTexture, woodTexture } from '../textures';
+import { SkylineBiome } from './biomes/skyline';
+import { AppleParkBiome } from './biomes/applePark';
+import type { SpecialTarget } from './biomes/types';
 
 interface OrigamiSheep {
   group: THREE.Group;
@@ -132,159 +136,11 @@ function createOReillyBookTexture(): THREE.CanvasTexture {
   ctx.font = '600 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#1c1c1e';
-  ctx.fillText('Tim C. & The Faltality Foundation', 64, 1316);
+  ctx.fillText('Tim C. & The Foldtality Foundation', 64, 1316);
 
   ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   ctx.fillStyle = '#8e8e93';
   ctx.fillText('Zero Runtime Errors Guaranteed • 100% Titanium Compatible', 64, 1360);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.anisotropy = 16;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// High-Resolution Procedural Canvas Texture for O'Reilly Book 2 (Level 2: Ostsee-Küste)
-function createOReillyCoastBookTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1400;
-  const ctx = canvas.getContext('2d')!;
-
-  // Background - Eggshell white
-  ctx.fillStyle = '#fcfcfa';
-  ctx.fillRect(0, 0, 1024, 1400);
-
-  // Top header banner (deep oceanic navy blue)
-  ctx.fillStyle = '#0c2461';
-  ctx.fillRect(0, 0, 1024, 170);
-
-  // White O'REILLY text in header bar
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 56px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText("O'REILLY®", 968, 108);
-
-  // Sub-banner category line
-  ctx.fillStyle = '#111111';
-  ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('THE DEFINITIVE GUIDE', 64, 236);
-
-  // Main Title (bold serif)
-  ctx.font = 'bold 68px Georgia, serif';
-  ctx.fillStyle = '#1c1c1e';
-  ctx.fillText('Surfing Quantum', 64, 324);
-  ctx.fillText('Origami in Prod', 64, 408);
-
-  // Subtitle
-  ctx.font = 'italic 30px Georgia, serif';
-  ctx.fillStyle = '#4a69bd';
-  ctx.fillText('Hydrodynamics, Fluid Aerodynamics', 64, 476);
-  ctx.fillText('& Coastal Seagull Avoidance', 64, 520);
-
-  // Center woodcut-style illustration frame
-  ctx.strokeStyle = '#0c2461';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(120, 580, 784, 600);
-
-  // Background inside animal frame
-  ctx.fillStyle = '#f1f2f6';
-  ctx.fillRect(126, 586, 772, 588);
-
-  // Draw stylized Seagull and ocean waves woodcut art
-  ctx.save();
-  ctx.translate(512, 860);
-  ctx.strokeStyle = '#1a1a1a';
-  ctx.fillStyle = '#ffffff';
-  ctx.lineWidth = 6;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Woodcut Waves at bottom of frame
-  ctx.beginPath();
-  for (let x = -360; x <= 360; x += 60) {
-    ctx.moveTo(x, 180);
-    ctx.bezierCurveTo(x + 20, 150, x + 40, 150, x + 60, 180);
-  }
-  ctx.stroke();
-
-  ctx.beginPath();
-  for (let x = -330; x <= 330; x += 60) {
-    ctx.moveTo(x, 210);
-    ctx.bezierCurveTo(x + 20, 180, x + 40, 180, x + 60, 210);
-  }
-  ctx.stroke();
-
-  // Flying Seagull: Body
-  ctx.beginPath();
-  ctx.ellipse(0, -30, 48, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Left Wing
-  ctx.beginPath();
-  ctx.moveTo(-20, -35);
-  ctx.quadraticCurveTo(-140, -160, -260, -110);
-  ctx.quadraticCurveTo(-160, -70, 0, -30);
-  ctx.fill();
-  ctx.stroke();
-
-  // Right Wing
-  ctx.beginPath();
-  ctx.moveTo(20, -35);
-  ctx.quadraticCurveTo(140, -160, 260, -110);
-  ctx.quadraticCurveTo(160, -70, 0, -30);
-  ctx.fill();
-  ctx.stroke();
-
-  // Beak (yellow tip)
-  ctx.fillStyle = '#f1c40f';
-  ctx.beginPath();
-  ctx.moveTo(42, -32);
-  ctx.lineTo(82, -28);
-  ctx.lineTo(44, -22);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Eye
-  ctx.fillStyle = '#000000';
-  ctx.beginPath();
-  ctx.arc(32, -32, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Wing feather woodcut lines
-  ctx.lineWidth = 2.5;
-  for (let i = -220; i <= -60; i += 35) {
-    ctx.beginPath();
-    ctx.moveTo(i, -100);
-    ctx.lineTo(i + 25, -75);
-    ctx.stroke();
-  }
-  for (let i = 60; i <= 220; i += 35) {
-    ctx.beginPath();
-    ctx.moveTo(i, -75);
-    ctx.lineTo(i + 25, -100);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // Animal caption under frame
-  ctx.fillStyle = '#444444';
-  ctx.font = 'italic 30px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('Larus Argentatus Origamicus (Coastal Seagull)', 512, 1232);
-
-  // Bottom footer: Author & Note
-  ctx.font = '600 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#1c1c1e';
-  ctx.fillText('Dr. K. Strandgut & The Faltality Foundation', 64, 1316);
-
-  ctx.font = '22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillStyle = '#8e8e93';
-  ctx.fillText('100% Saltwater Resistant • Wind Force 9 Certified', 64, 1360);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.anisotropy = 16;
@@ -333,8 +189,9 @@ export class Environment {
   // Root Environment Groups for Seamless Biome Switching
   public commonTableGroup: THREE.Group = new THREE.Group();
   public level1GardenGroup: THREE.Group = new THREE.Group();
-  public level2CoastGroup: THREE.Group = new THREE.Group();
-  private clouds: THREE.Group[] = [];
+  public skyline: SkylineBiome;
+  public applePark: AppleParkBiome;
+  private gardenTargets: SpecialTarget[] = [];
 
   // Table Props Level 1 (Garden)
   private mugGroup: THREE.Group | null = null;
@@ -373,21 +230,11 @@ export class Environment {
   private foilBox: THREE.Mesh | null = null;
   private foilLip: THREE.Mesh | null = null;
 
-  // --- LEVEL 2: OSTSEE-KÜSTE PROPS & HAZARDS ---
-  private boatGroup: THREE.Group | null = null;
-  private boatSmokePuffs: THREE.Mesh[] = [];
-  public boatHitCount: number = 0;
-  public boatHitTimer: number = 0;
-  private lighthouseBeam: THREE.Group | null = null;
-  private oceanGeometry: THREE.PlaneGeometry | null = null;
-  private oceanBasePositions: Float32Array | null = null;
-
   constructor(scene: THREE.Scene) {
     this.scene = scene;
 
     this.scene.add(this.commonTableGroup);
     this.scene.add(this.level1GardenGroup);
-    this.scene.add(this.level2CoastGroup);
 
     this.buildTableBase();
     this.buildGarden();
@@ -395,15 +242,19 @@ export class Environment {
     this.buildSheepPasture();
     this.buildSneakyCat();
     this.buildNeighborGrill();
-    this.buildCoastBiome();
-    this.buildClouds();
+    this.buildGardenTargets();
+
+    this.skyline = new SkylineBiome();
+    this.scene.add(this.skyline.group);
+    this.applePark = new AppleParkBiome();
+    this.scene.add(this.applePark.group);
 
     this.setLevel(1);
   }
 
   // Universal Table Base shared across biomes
   private buildTableBase() {
-    const woodMat = createToonMaterial({ color: GOOSE_PALETTE.tableWood });
+    const woodMat = createToonMaterial({ color: GOOSE_PALETTE.tableWood, map: woodTexture() });
     const darkWoodMat = createToonMaterial({ color: GOOSE_PALETTE.tableLegs });
 
     // Tabletop planks
@@ -466,7 +317,8 @@ export class Environment {
     groundGeo.computeVertexNormals();
 
     const grassMat = createToonMaterial({
-      color: GOOSE_PALETTE.grass
+      color: GOOSE_PALETTE.grass,
+      map: grassTexture()
     });
     const ground = new THREE.Mesh(groundGeo, grassMat);
     ground.receiveShadow = true;
@@ -507,7 +359,7 @@ export class Environment {
       mugGroup.add(puff);
       this.steamPuffs.push(puff);
     }
-    this.level1GardenGroup.add(mugGroup);
+    this.commonTableGroup.add(mugGroup);
     this.mugGroup = mugGroup;
 
     // Coffee stain ring on the honey wood table next to the mug
@@ -521,7 +373,7 @@ export class Environment {
     });
     const stain = new THREE.Mesh(stainGeo, stainMat);
     stain.position.set(0.72, 1.202, -0.28);
-    this.level1GardenGroup.add(stain);
+    this.commonTableGroup.add(stain);
 
     // 2. Thick O'Reilly Parody Book 1: "Deploying Origami to Production"
     // Positioned closer & tilted pleasantly towards the player camera for crisp readability!
@@ -556,7 +408,7 @@ export class Environment {
     const spineMesh = new THREE.Mesh(spineGeo, coverSideMat);
     spineMesh.position.set(-0.17, 0.029, 0);
     bookGroup.add(spineMesh);
-    this.level1GardenGroup.add(bookGroup);
+    this.commonTableGroup.add(bookGroup);
 
     // 3. 3M Yellow Post-it Note Pad with urgent TODO notes
     const postItGroup = new THREE.Group();
@@ -578,7 +430,7 @@ export class Environment {
     postItMesh.position.y = 0.009;
     postItMesh.castShadow = true;
     postItGroup.add(postItMesh);
-    this.level1GardenGroup.add(postItGroup);
+    this.commonTableGroup.add(postItGroup);
 
     // 4. Parody Bitten Apple
     const appleGroup = new THREE.Group();
@@ -604,7 +456,7 @@ export class Environment {
     const biteMesh = new THREE.Mesh(biteGeo, biteFleshMat);
     biteMesh.position.set(0.045, 0.075, 0.02);
     appleGroup.add(biteMesh);
-    this.level1GardenGroup.add(appleGroup);
+    this.commonTableGroup.add(appleGroup);
 
     // Kitchen Aluminium Foil Roll Box
     const foilBoxGeo = new THREE.BoxGeometry(0.55, 0.08, 0.08);
@@ -614,7 +466,7 @@ export class Environment {
     foilBox.rotation.y = 0.2;
     foilBox.castShadow = true;
     foilBox.visible = false;
-    this.level1GardenGroup.add(foilBox);
+    this.commonTableGroup.add(foilBox);
     this.foilBox = foilBox;
 
     const foilLipGeo = new THREE.PlaneGeometry(0.52, 0.06);
@@ -629,7 +481,7 @@ export class Environment {
     foilLip.position.set(-0.68, 1.288, -0.41);
     foilLip.rotation.y = 0.2;
     foilLip.visible = false;
-    this.level1GardenGroup.add(foilLip);
+    this.commonTableGroup.add(foilLip);
     this.foilLip = foilLip;
 
     // 3. Low-Poly Trees in the background
@@ -1004,6 +856,7 @@ export class Environment {
 
   // Trigger neighbor chaos: Car alarm wails, blinkers flash, fence rattles!
   public triggerNeighborCarAlarm() {
+    if (this.currentLevel !== 1) return;
     this.carAlarmActive = true;
     this.carAlarmTimer = 8.5;
     sound.playCarAlarm();
@@ -1019,6 +872,7 @@ export class Environment {
   }
 
   public triggerSheepFaint() {
+    if (this.currentLevel !== 1) return;
     this.sheepFlock.forEach((sheep) => {
       if (sheep.state !== 'fainting' && sheep.state !== 'down') {
         sheep.state = 'fainting';
@@ -1112,449 +966,79 @@ export class Environment {
     this.level1GardenGroup.add(flowerGroup);
   }
 
-  // --- BRAND NEW BIOME: LEVEL 2 - 🏖️ DIE OSTSEE-KÜSTE ---
-  private buildCoastBiome() {
-    // 1. Rustikaler Holz-Pier unter dem Tisch (Verlängerte Planken auf Stelzen über dem Wasser)
-    const pierGroup = new THREE.Group();
-    const pierWoodMat = createToonMaterial({ color: 0xa8815b });
-    const darkWoodMat = createToonMaterial({ color: 0x6e4e32 });
+  private updateTableProps(delta: number) {
+    // Animate Coffee Mug Wobble & Rising Steam
+    if (this.mugGroup) {
+      if (this.mugWobbleTimer > 0) {
+        this.mugWobbleTimer -= delta;
+        const decay = Math.max(0, this.mugWobbleTimer / 0.65);
+        const wobble = Math.sin(this.mugWobbleTimer * 42) * 0.16 * decay * this.mugWobbleIntensity;
+        this.mugGroup.rotation.z = wobble;
+        this.mugGroup.rotation.x = wobble * 0.6;
+      } else {
+        this.mugGroup.rotation.set(0, 0, 0);
+      }
 
-    // Pier deck planks extending out towards the sea
-    const pierDeckLength = 26.0;
-    const pierDeckWidth = 7.5;
-    const plankW = 0.38;
-    const numPlanks = Math.floor(pierDeckLength / plankW);
-
-    for (let i = 0; i < numPlanks; i++) {
-      const pZ = -pierDeckLength / 2 + i * plankW + 4.0;
-      const plankMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(pierDeckWidth, 0.10, plankW - 0.03),
-        pierWoodMat
-      );
-      plankMesh.position.set(0, 1.10, pZ);
-      plankMesh.receiveShadow = true;
-      pierGroup.add(plankMesh);
+      this.steamPuffs.forEach((puff, idx) => {
+        puff.position.y += (0.04 + idx * 0.015) * delta;
+        puff.position.x += Math.sin(puff.position.y * 12) * 0.008 * delta;
+        if (puff.position.y > 0.48) {
+          puff.position.y = 0.24;
+          puff.position.x = (Math.random() - 0.5) * 0.03;
+        }
+      });
     }
-
-    // Heavy wooden pilings / stilts descending into the water
-    const stiltGeo = new THREE.CylinderGeometry(0.16, 0.18, 3.2, 8);
-    const stiltPositions = [
-      [-3.4, 0.0, -8], [3.4, 0.0, -8],
-      [-3.4, 0.0, -3], [3.4, 0.0, -3],
-      [-3.4, 0.0, 2], [3.4, 0.0, 2],
-      [-3.4, 0.0, 7], [3.4, 0.0, 7]
-    ];
-    stiltPositions.forEach(([sx, sy, sz]) => {
-      const stilt = new THREE.Mesh(stiltGeo, darkWoodMat);
-      stilt.position.set(sx, sy, sz);
-      stilt.castShadow = true;
-      pierGroup.add(stilt);
-
-      // Mooring rope wrapped around post top
-      const ropeGeo = new THREE.TorusGeometry(0.19, 0.04, 6, 12);
-      ropeGeo.rotateX(Math.PI / 2);
-      const ropeMat = createToonMaterial({ color: 0xdfc098 });
-      const rope = new THREE.Mesh(ropeGeo, ropeMat);
-      rope.position.set(sx, 1.45, sz);
-      pierGroup.add(rope);
-    });
-
-    // Pier rope railing along the edges
-    for (let side of [-3.5, 3.5]) {
-      const railRopeGeo = new THREE.CylinderGeometry(0.03, 0.03, pierDeckLength, 6);
-      railRopeGeo.rotateX(Math.PI / 2);
-      const ropeMat = createToonMaterial({ color: 0xdfc098 });
-      const rope = new THREE.Mesh(railRopeGeo, ropeMat);
-      rope.position.set(side, 1.42, -1.0);
-      pierGroup.add(rope);
-    }
-    this.level2CoastGroup.add(pierGroup);
-
-    // 2. Azurblaues animiertes Meer (Ocean water plane with vertex wave movement)
-    const oceanGeo = new THREE.PlaneGeometry(380, 380, 48, 48);
-    oceanGeo.rotateX(-Math.PI / 2);
-    const oceanMat = new THREE.MeshStandardMaterial({
-      color: 0x0abde3,
-      roughness: 0.15,
-      metalness: 0.2,
-      flatShading: true
-    });
-    const ocean = new THREE.Mesh(oceanGeo, oceanMat);
-    ocean.position.set(0, -0.35, -40);
-    ocean.receiveShadow = true;
-    this.level2CoastGroup.add(ocean);
-
-    this.oceanGeometry = oceanGeo;
-    this.oceanBasePositions = new Float32Array(oceanGeo.attributes.position.array);
-
-    // 3. Sandige Küstendünen & Strand (Beach shore on left and right)
-    const sandGeo = new THREE.PlaneGeometry(160, 160, 18, 18);
-    sandGeo.rotateX(-Math.PI / 2);
-    const sandPos = sandGeo.attributes.position;
-    for (let i = 0; i < sandPos.count; i++) {
-      const sx = sandPos.getX(i);
-      const sz = sandPos.getZ(i);
-      const duneY = Math.sin(sx * 0.06) * Math.cos(sz * 0.05) * 2.5 + Math.max(0, sz * 0.08);
-      sandPos.setY(i, duneY);
-    }
-    sandGeo.computeVertexNormals();
-
-    const sandMat = createToonMaterial({ color: 0xf5cd79 }); // Warm golden Baltic sand
-    const dunesLeft = new THREE.Mesh(sandGeo, sandMat);
-    dunesLeft.position.set(-80, -0.2, -10);
-    dunesLeft.receiveShadow = true;
-    this.level2CoastGroup.add(dunesLeft);
-
-    const dunesRight = new THREE.Mesh(sandGeo, sandMat);
-    dunesRight.position.set(80, -0.2, -10);
-    dunesRight.receiveShadow = true;
-    this.level2CoastGroup.add(dunesRight);
-
-    // 4. Bunte Ostsee-Strandkörbe (Classic striped beach wicker chairs on sand)
-    const strandkorbPositions = [
-      { x: -16, y: 0.35, z: -14, rotY: 0.3 },
-      { x: 18, y: 0.40, z: -15, rotY: -0.4 },
-      { x: 25, y: 0.55, z: -20, rotY: -0.6 }
-    ];
-    strandkorbPositions.forEach((cfg) => {
-      const skGroup = new THREE.Group();
-      skGroup.position.set(cfg.x, cfg.y, cfg.z);
-      skGroup.rotation.y = cfg.rotY;
-
-      const basketMat = createToonMaterial({ color: 0xddaa77 });
-      const baseGeo = new THREE.BoxGeometry(1.4, 0.9, 1.1);
-      const baseMesh = new THREE.Mesh(baseGeo, basketMat);
-      baseMesh.position.y = 0.45;
-      baseMesh.castShadow = true;
-      skGroup.add(baseMesh);
-
-      const hoodGeo = new THREE.CylinderGeometry(0.72, 0.72, 1.4, 8, 1, false, 0, Math.PI);
-      hoodGeo.rotateZ(Math.PI / 2);
-      const stripedMat = createToonMaterial({ color: 0x2e86de });
-      const hood = new THREE.Mesh(hoodGeo, stripedMat);
-      hood.position.set(0, 1.25, 0.05);
-      hood.castShadow = true;
-      skGroup.add(hood);
-
-      const cushionGeo = new THREE.BoxGeometry(1.2, 0.25, 0.85);
-      const cushionMat = createToonMaterial({ color: 0xffffff });
-      const cushion = new THREE.Mesh(cushionGeo, cushionMat);
-      cushion.position.set(0, 0.55, 0.1);
-      skGroup.add(cushion);
-
-      this.level2CoastGroup.add(skGroup);
-    });
-
-    // 5. Rot-weißer Leuchtturm in der Ferne mit rotierendem Lichtkegel
-    const lighthouseGroup = new THREE.Group();
-    lighthouseGroup.position.set(-42, 0, -52);
-
-    const rockGeo = new THREE.DodecahedronGeometry(6.5, 1);
-    const rockMat = createToonMaterial({ color: 0x57606f });
-    const rockBase = new THREE.Mesh(rockGeo, rockMat);
-    rockBase.position.y = 2.0;
-    rockBase.scale.set(1.5, 0.8, 1.3);
-    lighthouseGroup.add(rockBase);
-
-    const ringCount = 6;
-    const ringHeight = 3.2;
-    for (let r = 0; r < ringCount; r++) {
-      const radiusBot = 3.2 - r * 0.22;
-      const radiusTop = 3.2 - (r + 1) * 0.22;
-      const rGeo = new THREE.CylinderGeometry(radiusTop, radiusBot, ringHeight, 12);
-      const color = r % 2 === 0 ? 0xc0392b : 0xf1f2f6;
-      const rMat = createToonMaterial({ color });
-      const rMesh = new THREE.Mesh(rGeo, rMat);
-      rMesh.position.y = 4.5 + r * ringHeight;
-      rMesh.castShadow = true;
-      lighthouseGroup.add(rMesh);
-    }
-
-    const galleryGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.35, 14);
-    const galleryMat = createToonMaterial({ color: 0x2c3e50 });
-    const gallery = new THREE.Mesh(galleryGeo, galleryMat);
-    gallery.position.y = 4.5 + ringCount * ringHeight;
-    lighthouseGroup.add(gallery);
-
-    const lanternGeo = new THREE.CylinderGeometry(1.6, 1.6, 1.8, 10);
-    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfffa65 });
-    const lantern = new THREE.Mesh(lanternGeo, lanternMat);
-    lantern.position.y = 4.5 + ringCount * ringHeight + 1.1;
-    lighthouseGroup.add(lantern);
-
-    const domeGeo = new THREE.SphereGeometry(1.65, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const dome = new THREE.Mesh(domeGeo, galleryMat);
-    dome.position.y = 4.5 + ringCount * ringHeight + 2.0;
-    lighthouseGroup.add(dome);
-
-    const beamPivot = new THREE.Group();
-    beamPivot.position.set(0, 4.5 + ringCount * ringHeight + 1.1, 0);
-
-    const beamGeo = new THREE.ConeGeometry(8.0, 52.0, 16);
-    beamGeo.rotateX(Math.PI / 2);
-    beamGeo.translate(0, 0, 26.0);
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: 0xfffa65,
-      transparent: true,
-      opacity: 0.32,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
-    });
-    const beam = new THREE.Mesh(beamGeo, beamMat);
-    beamPivot.add(beam);
-    lighthouseGroup.add(beamPivot);
-    this.lighthouseBeam = beamPivot;
-
-    this.level2CoastGroup.add(lighthouseGroup);
-
-    // 6. Krabbenkutter "FALTALITY I" (Interactive Fishing Boat in the bay)
-    const boatGroup = new THREE.Group();
-    boatGroup.position.set(24, -0.25, -28);
-
-    const hullMat = createToonMaterial({ color: 0x1b1464 });
-    const hullTopMat = createToonMaterial({ color: 0xffffff });
-    const deckMat = createToonMaterial({ color: 0xd2b48c });
-
-    const hullGeo = new THREE.BoxGeometry(4.2, 1.6, 9.5);
-    const hull = new THREE.Mesh(hullGeo, hullMat);
-    hull.position.y = 0.5;
-    hull.castShadow = true;
-    boatGroup.add(hull);
-
-    const gunwaleGeo = new THREE.BoxGeometry(4.35, 0.4, 9.6);
-    const gunwale = new THREE.Mesh(gunwaleGeo, hullTopMat);
-    gunwale.position.y = 1.35;
-    boatGroup.add(gunwale);
-
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.1, 9.0), deckMat);
-    deck.position.y = 1.45;
-    boatGroup.add(deck);
-
-    const cabinGeo = new THREE.BoxGeometry(2.8, 1.9, 3.2);
-    const cabin = new THREE.Mesh(cabinGeo, hullTopMat);
-    cabin.position.set(0, 2.45, 0.8);
-    cabin.castShadow = true;
-    boatGroup.add(cabin);
-
-    const winMat = new THREE.MeshBasicMaterial({ color: 0x38ada9 });
-    const frontWin = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.7), winMat);
-    frontWin.position.set(0, 2.65, -0.81);
-    boatGroup.add(frontWin);
-
-    const mastGeo = new THREE.CylinderGeometry(0.08, 0.12, 5.8, 6);
-    const mast = new THREE.Mesh(mastGeo, createToonMaterial({ color: 0x71583a }));
-    mast.position.set(0, 4.3, -1.8);
-    mast.castShadow = true;
-    boatGroup.add(mast);
-
-    const stackGeo = new THREE.CylinderGeometry(0.18, 0.18, 1.2, 8);
-    const stack = new THREE.Mesh(stackGeo, createToonMaterial({ color: 0xe74c3c }));
-    stack.position.set(0.8, 3.6, 1.5);
-    boatGroup.add(stack);
-
-    const buoyGeo = new THREE.TorusGeometry(0.28, 0.08, 6, 12);
-    const buoyMat = createToonMaterial({ color: 0xff6b6b });
-    const buoy = new THREE.Mesh(buoyGeo, buoyMat);
-    buoy.position.set(-1.42, 2.4, 0.8);
-    buoy.rotation.y = Math.PI / 2;
-    boatGroup.add(buoy);
-
-    this.boatSmokePuffs = [];
-    const boatSmokeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
-    for (let i = 0; i < 4; i++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.25 + i * 0.1, 6, 6), boatSmokeMat);
-      puff.position.set(0.8, 4.2 + i * 0.45, 1.5);
-      boatGroup.add(puff);
-      this.boatSmokePuffs.push(puff);
-    }
-
-    this.boatGroup = boatGroup;
-    this.level2CoastGroup.add(boatGroup);
-
-    // --- LEVEL 2 TABLE PROPS ---
-    // 1. O'Reilly Parody Book 2: "Surfing Quantum Origami in Prod"
-    const coastBookGroup = new THREE.Group();
-    coastBookGroup.position.set(-0.52, 1.205, 0.16);
-    coastBookGroup.rotation.set(-0.14, 0.12, 0.02);
-
-    const cPagesGeo = new THREE.BoxGeometry(0.32, 0.052, 0.44);
-    const cPagesMesh = new THREE.Mesh(cPagesGeo, createToonMaterial({ color: 0xfcf8e3 }));
-    cPagesMesh.position.set(0.01, 0.026, 0);
-    cPagesMesh.castShadow = true;
-    coastBookGroup.add(cPagesMesh);
-
-    const cCoverTex = createOReillyCoastBookTexture();
-    const cCoverGeo = new THREE.BoxGeometry(0.34, 0.008, 0.46);
-    const cCoverSideMat = createToonMaterial({ color: 0x0c2461 });
-    const cCoverTopMat = new THREE.MeshStandardMaterial({
-      map: cCoverTex,
-      roughness: 0.45,
-      metalness: 0.05
-    });
-    const cCoverMaterials = [
-      cCoverSideMat, cCoverSideMat, cCoverTopMat, cCoverSideMat, cCoverSideMat, cCoverSideMat
-    ];
-    const cCoverMesh = new THREE.Mesh(cCoverGeo, cCoverMaterials);
-    cCoverMesh.position.set(0, 0.056, 0);
-    cCoverMesh.castShadow = true;
-    coastBookGroup.add(cCoverMesh);
-
-    const cSpine = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.058, 0.46), cCoverSideMat);
-    cSpine.position.set(-0.17, 0.029, 0);
-    coastBookGroup.add(cSpine);
-    this.level2CoastGroup.add(coastBookGroup);
-
-    // 2. Chilled Aluminum Can ("KÜSTEN-KOLA") with water droplets
-    const canGroup = new THREE.Group();
-    canGroup.position.set(0.68, 1.205, -0.35);
-
-    const canBodyGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.24, 14);
-    const canMat = new THREE.MeshStandardMaterial({
-      color: 0x1e3799,
-      roughness: 0.22,
-      metalness: 0.85
-    });
-    const canMesh = new THREE.Mesh(canBodyGeo, canMat);
-    canMesh.position.y = 0.12;
-    canMesh.castShadow = true;
-    canGroup.add(canMesh);
-
-    const silverMat = new THREE.MeshStandardMaterial({ color: 0xdcdde1, metalness: 0.9, roughness: 0.2 });
-    const canLid = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.015, 14), silverMat);
-    canLid.position.y = 0.24;
-    canGroup.add(canLid);
-
-    const dropMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
-    for (let d = 0; d < 6; d++) {
-      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.008, 4, 4), dropMat);
-      const angle = (d * Math.PI * 2) / 6;
-      drop.position.set(Math.cos(angle) * 0.078, 0.06 + d * 0.028, Math.sin(angle) * 0.078);
-      canGroup.add(drop);
-    }
-    this.level2CoastGroup.add(canGroup);
-
-    // 3. Pommestüte (Paper cone of hot french fries with flag)
-    const friesGroup = new THREE.Group();
-    friesGroup.position.set(0.62, 1.205, 0.28);
-    friesGroup.rotation.z = -0.15;
-
-    const coneGeo = new THREE.ConeGeometry(0.09, 0.26, 8, 1, true);
-    const coneMat = createToonMaterial({ color: 0xf8f9fa });
-    const cone = new THREE.Mesh(coneGeo, coneMat);
-    cone.position.y = 0.13;
-    cone.castShadow = true;
-    friesGroup.add(cone);
-
-    const fryMat = createToonMaterial({ color: 0xf1c40f });
-    for (let f = 0; f < 5; f++) {
-      const fryGeo = new THREE.BoxGeometry(0.014, 0.18, 0.014);
-      const fry = new THREE.Mesh(fryGeo, fryMat);
-      fry.position.set((Math.random() - 0.5) * 0.06, 0.22, (Math.random() - 0.5) * 0.06);
-      fry.rotation.set((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3);
-      friesGroup.add(fry);
-    }
-
-    const flagStick = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.16, 4), silverMat);
-    flagStick.position.set(0, 0.28, 0);
-    friesGroup.add(flagStick);
-
-    const flagGeo = new THREE.PlaneGeometry(0.05, 0.03);
-    const flagMat = createToonMaterial({ color: 0xe74c3c });
-    const flag = new THREE.Mesh(flagGeo, flagMat);
-    flag.position.set(0.026, 0.34, 0);
-    friesGroup.add(flag);
-
-    this.level2CoastGroup.add(friesGroup);
-
-    // 4. Baltic Sea Shell & Starfish on table
-    const starMat = createToonMaterial({ color: 0xe67e22 });
-    const starfish = new THREE.Group();
-    starfish.position.set(-0.38, 1.205, 0.42);
-    for (let a = 0; a < 5; a++) {
-      const armGeo = new THREE.ConeGeometry(0.014, 0.065, 4);
-      armGeo.rotateZ(Math.PI / 2);
-      const arm = new THREE.Mesh(armGeo, starMat);
-      arm.rotation.y = (a * Math.PI * 2) / 5;
-      arm.position.y = 0.006;
-      starfish.add(arm);
-    }
-    this.level2CoastGroup.add(starfish);
-
-    const shellGeo = new THREE.TorusGeometry(0.038, 0.018, 6, 8, Math.PI * 1.5);
-    shellGeo.rotateX(Math.PI / 2);
-    const shellMat = createToonMaterial({ color: 0xfff2cc });
-    const shell = new THREE.Mesh(shellGeo, shellMat);
-    shell.position.set(-0.46, 1.205, 0.36);
-    this.level2CoastGroup.add(shell);
   }
 
-  // Switch Biomes & Atmospheric Lighting
+  // Interactive garden gags exposed through the generic special-target interface.
+  private buildGardenTargets() {
+    this.gardenTargets = [
+      {
+        id: 'special-cat', kind: 'cat', name: "🐱 Neighbor's Cat", radius: this.getCatBoundingRadius(),
+        getPosition: () => this.getCatWorldPosition(),
+        hit: () => (this.hitCat() ? 500 : 0), bonusSheet: true,
+        banner: { title: '🐱 SNEAKY CAT BONUS!', sub: "Startled the neighbor's cat. It's fine. It's judging you." }
+      },
+      {
+        id: 'special-car', kind: 'car', name: "🚗 Neighbor's Sedan", radius: this.getCarBoundingRadius(),
+        getPosition: () => this.getCarWorldPosition(),
+        hit: () => { this.triggerCarAlarm(); this.triggerFaintingSheep(); return 250; }, bonusSheet: true,
+        banner: { title: '🚗 CAR ALARM!', sub: 'WEE-OO WEE-OO. The whole street is awake now.' }
+      },
+      {
+        id: 'special-sheep', kind: 'sheep', name: '🐑 Fainting Sheep', radius: this.getSheepBoundingRadius(),
+        getPosition: () => this.getSheepWorldPosition(0),
+        hit: () => (this.hitSheep(0) ? 200 : 0), bonusSheet: true,
+        banner: { title: '🐑 BAA-LISTIC!', sub: 'The sheep fainted. Dramatically.' }
+      },
+      {
+        id: 'special-grill', kind: 'grill', name: '🔥 BBQ Kettle Grill', radius: this.getGrillBoundingRadius(),
+        getPosition: () => this.getGrillWorldPosition(),
+        hit: () => (this.hitGrill() ? 300 : 0), bonusSheet: true,
+        banner: { title: '🔥 GRILL VOLLEY!', sub: 'Steak is now medium-rare. You are welcome.' }
+      }
+    ];
+  }
+
+  public getSpecialTargets(): SpecialTarget[] {
+    if (this.currentLevel === 1) return this.gardenTargets;
+    if (this.currentLevel === 2) return this.skyline.specialTargets;
+    if (this.currentLevel === 3) return this.applePark.specialTargets;
+    return [];
+  }
+
+  /** Switch biome visibility. Atmosphere (sky, fog, lights, grade) is applied by the game. */
   public setLevel(levelId: number) {
     this.currentLevel = levelId;
-    if (levelId === 1) {
-      this.level1GardenGroup.visible = true;
-      this.level2CoastGroup.visible = false;
-      this.scene.background = new THREE.Color(GOOSE_PALETTE.sky);
-      this.scene.fog = new THREE.Fog(GOOSE_PALETTE.fog, 65, 260);
-    } else if (levelId === 2) {
-      this.level1GardenGroup.visible = false;
-      this.level2CoastGroup.visible = true;
-      this.scene.background = new THREE.Color(0x7ed6df); // Sunny Baltic seaside sky
-      this.scene.fog = new THREE.Fog(0xc7ecee, 75, 280);
-    }
-  }
-
-  // Krabbenkutter Boat collision & triggers (Level 2)
-  public hitBoat(): boolean {
-    if (this.currentLevel !== 2) return false;
-    this.boatHitTimer = 2.5;
-    this.boatHitCount++;
-    sound.playBoatHorn();
-    // Burst extra chimney steam puffs
-    this.boatSmokePuffs.forEach((p, idx) => {
-      p.position.y = 4.2 + idx * 0.8;
-      p.scale.set(2.2, 2.2, 2.2);
-    });
-    return true;
-  }
-
-  public getBoatWorldPosition(): THREE.Vector3 {
-    if (!this.boatGroup) return new THREE.Vector3(0, -999, 0);
-    return this.boatGroup.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  }
-
-  public getBoatBoundingRadius(): number {
-    return 3.5;
-  }
-
-  private buildClouds() {
-    for (let i = 0; i < 11; i++) {
-      const cloudGroup = new THREE.Group();
-      cloudGroup.position.set(
-        (Math.random() - 0.5) * 280,
-        32 + Math.random() * 22,
-        -40 - Math.random() * 190
-      );
-
-      modelLoader.load('/models/cloud.glb').then((cloudMesh) => {
-        const s = 14.0 + Math.random() * 12.0;
-        cloudMesh.scale.set(s, s * 0.65, s * 0.85);
-        cloudGroup.add(cloudMesh);
-      });
-
-      this.clouds.push(cloudGroup);
-      this.scene.add(cloudGroup);
-    }
+    this.level1GardenGroup.visible = levelId === 1;
+    this.skyline.group.visible = levelId === 2;
+    this.applePark.group.visible = levelId === 3;
   }
 
   public update(delta: number) {
-    // Slowly drift clouds across the sunny sky
-    this.clouds.forEach((cloud) => {
-      cloud.position.x += 1.8 * delta;
-      if (cloud.position.x > 150) {
-        cloud.position.x = -150;
-      }
-    });
+    this.updateTableProps(delta);
+    if (this.currentLevel === 2) this.skyline.update(delta);
+    if (this.currentLevel === 3) this.applePark.update(delta);
 
     // LEVEL 1: GARDEN CHAOS ANIMATION
     if (this.currentLevel === 1) {
@@ -1631,28 +1115,6 @@ export class Environment {
         }
       });
 
-      // Animate Coffee Mug Wobble & Rising Steam
-      if (this.mugGroup) {
-        if (this.mugWobbleTimer > 0) {
-          this.mugWobbleTimer -= delta;
-          const decay = Math.max(0, this.mugWobbleTimer / 0.65);
-          const wobble = Math.sin(this.mugWobbleTimer * 42) * 0.16 * decay * this.mugWobbleIntensity;
-          this.mugGroup.rotation.z = wobble;
-          this.mugGroup.rotation.x = wobble * 0.6;
-        } else {
-          this.mugGroup.rotation.set(0, 0, 0);
-        }
-
-        this.steamPuffs.forEach((puff, idx) => {
-          puff.position.y += (0.04 + idx * 0.015) * delta;
-          puff.position.x += Math.sin(puff.position.y * 12) * 0.008 * delta;
-          if (puff.position.y > 0.48) {
-            puff.position.y = 0.24;
-            puff.position.x = (Math.random() - 0.5) * 0.03;
-          }
-        });
-      }
-
       // Animate Sneaky Cat Stalking
       if (this.catGroup) {
         if (this.catState === 'stalking') {
@@ -1711,45 +1173,5 @@ export class Environment {
       }
     }
 
-    // LEVEL 2: OSTSEE-KÜSTE ANIMATION
-    if (this.currentLevel === 2) {
-      const time = performance.now() * 0.001;
-
-      // 1. Dynamic Ocean Waves
-      if (this.oceanGeometry && this.oceanBasePositions) {
-        const posAttr = this.oceanGeometry.attributes.position;
-        for (let i = 0; i < posAttr.count; i++) {
-          const u = this.oceanBasePositions[i * 3];
-          const v = this.oceanBasePositions[i * 3 + 1];
-          const wave = Math.sin(u * 0.07 + time * 2.2) * Math.cos(v * 0.06 + time * 1.8) * 0.32
-                     + Math.sin(u * 0.12 - time * 1.4) * 0.14;
-          posAttr.setZ(i, wave);
-        }
-        posAttr.needsUpdate = true;
-      }
-
-      // 2. Rotating Lighthouse Searchlight Beam
-      if (this.lighthouseBeam) {
-        this.lighthouseBeam.rotation.y += delta * 0.75;
-      }
-
-      // 3. Krabbenkutter Boat Bobbing & Rolling on the Waves
-      if (this.boatGroup) {
-        this.boatGroup.position.y = -0.25 + Math.sin(time * 1.8) * 0.12;
-        this.boatGroup.rotation.z = Math.sin(time * 1.5) * 0.05;
-        this.boatGroup.rotation.x = Math.cos(time * 1.2) * 0.03;
-      }
-
-      // 4. Krabbenkutter Chimney Smoke
-      this.boatSmokePuffs.forEach((puff, idx) => {
-        puff.position.y += (0.8 + idx * 0.2) * delta;
-        puff.position.x += 0.2 * delta;
-        puff.scale.addScalar(0.12 * delta);
-        if (puff.position.y > 4.5) {
-          puff.position.set(0.8, 4.0, 1.5);
-          puff.scale.set(0.7, 0.7, 0.7);
-        }
-      });
-    }
   }
 }
