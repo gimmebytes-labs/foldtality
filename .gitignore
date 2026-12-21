@@ -35,3 +35,6 @@ playwright-report/
 *.njsproj
 *.sln
 *.sw?
+
+# QA screenshots (scripts/shoot.sh)
+screenshots/
