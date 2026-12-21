@@ -1,559 +1,190 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪿</text></svg>" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title id="meta-page-title">FALTALITY – Das exponentielle Papierfalt-Spiel</title>
-    <!-- Google Fonts for Retro 80s/90s, Goose Game & Apple Keynote aesthetic -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;600;700;800;900&family=Press+Start+2P&family=Russo+One&display=swap" rel="stylesheet">
+    <title>FOLDTALITY — The Exponential Paper Folding Fighter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <!-- 3D Canvas Container -->
     <div id="game-canvas"></div>
 
-    <!-- UI Overlay Layer -->
     <div id="ui-overlay">
-      <!-- 🎬 BRUTAL 80s/90s RETRO INTRO SCREEN OVERLAY -->
+      <!-- Intro -->
       <div id="intro-screen" class="intro-screen">
         <div class="retro-grid-bg"></div>
         <div class="intro-content">
-          <!-- Stylized Origami Paper Fold Animation -->
-          <div class="intro-paper-art">
-            <div class="origami-sheet-anim">
-              <div class="origami-crease-diag"></div>
-              <div class="origami-crease-cross"></div>
-              <span class="origami-icon-glow">📄</span>
-            </div>
-          </div>
-
-          <!-- 80s/90s Brutal Metallic Title -->
-          <h1 id="intro-title" class="retro-arcade-title">FALTALITY</h1>
-          <p id="intro-subtitle" class="retro-arcade-subtitle">★ DAS EXPONENTIELLE PAPIERFALT-SPEKTAKEL ★</p>
-
-          <!-- Language Selector directly on Intro -->
-          <div class="intro-lang-picker">
-            <button id="intro-lang-btn" class="intro-lang-btn" title="Switch Language / Sprache wechseln">
-              🌐 <span id="intro-lang-label">Deutsch / English</span>
-            </button>
-          </div>
-
-          <!-- Blinking Press Enter Prompt & Start Button -->
-          <div class="intro-action-group">
-            <button id="intro-start-btn" class="retro-start-btn">SPIEL STARTEN</button>
-            <div id="intro-press-enter" class="retro-press-enter">▶ DRÜCKE [ENTER] ODER [LEERTASTE] ZUM STARTEN ◀</div>
-          </div>
-
-          <!-- Quick Controls Hint on First Start -->
+          <div class="intro-paper-art"><div class="origami-sheet-anim"><span>📄</span></div></div>
+          <h1 id="intro-title" class="retro-arcade-title">FOLDTALITY</h1>
+          <p id="intro-subtitle" class="retro-arcade-subtitle">★ FOLD IT. FOCUS IT. FIRE IT. ★</p>
+          <button id="intro-start-btn" class="retro-start-btn">START GAME</button>
+          <div id="intro-press-enter" class="retro-press-enter">▶ PRESS ENTER OR SPACE ◀</div>
           <div class="intro-controls-card">
-            <div class="intro-controls-title" id="intro-controls-title">⌨️ Schnellstart-Steuerung</div>
             <div class="intro-controls-grid">
-              <div class="intro-control-item" id="intro-hint-f">
-                <kbd>F</kbd> Papier falten (Dicke & Weite verdoppeln)
-              </div>
-              <div class="intro-control-item" id="intro-hint-space">
-                <kbd>Leertaste</kbd> Zielen & Werfen
-              </div>
-              <div class="intro-control-item" id="intro-hint-t">
-                <kbd>T</kbd> 90s Arcade Lock-On Zielwechsel
-              </div>
-              <div class="intro-control-item" id="intro-hint-arrows">
-                <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> Kamera & Flugwinkel steuern
-              </div>
+              <div class="intro-control-item"><kbd>F</kbd> Start crease · <kbd>F</kbd> again inside the gold zone</div>
+              <div class="intro-control-item"><kbd>Space</kbd> Aim · hold to focus · release on the inner ring</div>
+              <div class="intro-control-item"><kbd>T</kbd> Cycle target</div>
+              <div class="intro-control-item"><kbd>←↑↓→</kbd> Fine-tune aim</div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Top Header: Clean Logo, Scoreboard & Hamburger Menu -->
-      <header class="top-header">
-        <!-- In-game top-left brand: 80s retro arcade look matching the intro
-             #intro-title (.retro-arcade-title), scaled down for the HUD corner.
-             IDs (#logo-title / #logo-badge) are preserved for other code. -->
-        <div class="logo-group logo-group-retro">
-          <h1 id="logo-title" class="logo-title logo-title-retro">FALTALITY</h1>
-          <span id="logo-badge" class="logo-badge logo-badge-retro">iFold Edition</span>
+      <!-- Top bar -->
+      <header class="top-bar ui-interactive">
+        <div class="brand">
+          <span class="brand-title">FOLDTALITY</span>
+          <span class="brand-badge">iFold Edition</span>
         </div>
-
-        <div class="header-right ui-interactive">
-          <!-- Compact Clean Scoreboard -->
-          <div class="scoreboard">
-            <div class="score-card">
-              <span id="label-score" class="score-label">PUNKTE</span>
-              <span id="score-val" class="score-number">0</span>
-            </div>
-            <div class="score-card">
-              <span id="label-birds-hit" class="score-label">TREFFER</span>
-              <span id="birds-hit-val" class="score-number">0</span>
-            </div>
-            <div class="score-card">
-              <span id="label-combo" class="score-label">COMBO</span>
-              <span id="combo-val" class="score-number">x0</span>
-            </div>
+        <button id="mode-indicator-btn" class="level-chip" title="Level select">
+          <div id="activity-ring-wrap" class="ring-wrap">
+            <svg viewBox="0 0 34 34"><circle class="ring-bg" cx="17" cy="17" r="13" /><circle id="activity-ring-fill" class="ring-fill" cx="17" cy="17" r="13" /></svg>
+            <span id="activity-ring-icon" class="ring-icon">🏡</span>
           </div>
-
-          <!-- Level Select Pill Button with Apple Activity Ring -->
-          <button id="mode-indicator-btn" class="mode-pill-btn" title="Level-Auswahl">
-            <div id="activity-ring-wrap" class="activity-ring-wrap">
-              <svg class="activity-ring-svg" width="34" height="34" viewBox="0 0 34 34">
-                <circle class="ring-bg" cx="17" cy="17" r="13" />
-                <circle id="activity-ring-fill" class="ring-fill" cx="17" cy="17" r="13" />
-              </svg>
-              <span id="activity-ring-icon" class="activity-ring-icon">🕊️</span>
-            </div>
-            <div class="mode-pill-info">
-              <span id="mode-pill-text" class="mode-pill-text">Level 1</span>
-              <span id="activity-ring-percent" class="activity-ring-percent">0%</span>
-            </div>
-          </button>
-
-          <!-- Hamburger Button (☰) -->
-          <button id="menu-toggle-btn" class="hamburger-btn" title="Menü öffnen [M]">
-            <span class="hamburger-bar"></span>
-            <span class="hamburger-bar"></span>
-            <span class="hamburger-bar"></span>
-          </button>
+          <div class="level-chip-text">
+            <span id="mode-pill-text" class="level-chip-title">Level 1</span>
+            <span id="activity-ring-percent" class="level-chip-sub">0%</span>
+          </div>
+        </button>
+        <div class="scoreboard">
+          <div class="score-cell"><span class="score-label">Score</span><span id="score-val" class="score-number">0</span></div>
+          <div class="score-cell"><span class="score-label">Hits</span><span id="birds-hit-val" class="score-number">0</span></div>
+          <div class="score-cell"><span class="score-label">Combo</span><span id="combo-val" class="score-number">x0</span></div>
         </div>
+        <button id="menu-toggle-btn" class="icon-btn" title="Menu [M]">☰</button>
       </header>
 
-      <!-- 🏹 SLINGSHOT DRAG-TO-THROW LIVE INDICATOR -->
-      <div id="slingshot-drag-indicator" class="slingshot-drag-indicator hidden ui-non-interactive">
-        <div class="sling-reticle-ring">
-          <div id="sling-tension-fill" class="sling-tension-fill"></div>
-          <span id="sling-power-val" class="sling-power-val">85%</span>
+      <!-- Mission panel -->
+      <section id="campaign-hud" class="mission-panel ui-interactive">
+        <div id="campaign-mission-name" class="mission-name">Level 1: Backyard Blitz</div>
+        <div id="campaign-mission-objective" class="mission-objective">Hit 3 origami birds · 0/3</div>
+        <div class="mission-row">
+          <span id="campaign-ammo-icons" class="ammo" title="Sheets left"></span>
+          <span id="wind-indicator" class="wind"><span id="wind-arrow" class="wind-arrow">➜</span><span id="wind-val">0 km/h</span></span>
         </div>
-        <div id="sling-instruction-hint" class="sling-instruction-hint">Loslassen zum Werfen</div>
+        <div id="campaign-stars-hint" class="mission-hint"></div>
+      </section>
+
+      <!-- Fold meter -->
+      <aside id="fold-tower" class="fold-meter ui-interactive">
+        <div class="fold-count"><span id="tower-folds-val">0</span><span class="fold-unit">folds</span></div>
+        <div id="archetype-badge" class="archetype"><span id="archetype-icon">📄</span><span id="archetype-title">Unfolded</span></div>
+        <div class="fold-stats"><span id="tower-layers-val">1 layer</span><span id="tower-thickness-val">0.1 mm</span></div>
+        <div class="meter-label">Tear stress</div>
+        <div class="stress-bar"><div id="stress-fill" class="stress-fill"></div><div id="stress-preview" class="stress-preview"></div></div>
+        <div class="meter-label">Crease chain</div>
+        <div id="chain-val" class="chain-val">—</div>
+        <div id="damage-preview" class="damage-preview">Boss damage 1</div>
+      </aside>
+
+      <!-- Boss HUD -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-head"><span id="boss-name" class="boss-name">📱 iPhone Duo</span><span id="boss-phase-badge" class="boss-phase">Phase 1 · Ceramic Shield</span></div>
+        <div class="boss-bar"><div id="boss-hp-ghost" class="boss-hp-ghost"></div><div id="boss-hp-fill" class="boss-hp-fill"></div><div id="boss-hp-segments" class="boss-hp-segments"></div></div>
+        <div id="boss-hint" class="boss-hint"></div>
+      </div>
+      <div id="ray-warning" class="ray-warning hidden">⚠ UNFOLD RAY CHARGING — THROW TO INTERRUPT ⚠</div>
+
+      <!-- Crease timing -->
+      <div id="active-crease-hud" class="crease-hud hidden ui-interactive">
+        <div class="crease-head"><span class="crease-title">CREASE</span><span id="crease-chain" class="crease-chain"></span><span class="crease-hint">Press <kbd>F</kbd> in the gold zone</span></div>
+        <div class="crease-track"><div id="crease-sweetspot" class="crease-sweetspot"></div><div id="crease-needle" class="crease-needle"></div></div>
+        <div id="crease-rating" class="crease-rating hidden"></div>
       </div>
 
-      <!-- 📱 BOSS HUD: iPhone Duo Health Bar -->
-      <div id="boss-hud" class="boss-hud hidden ui-interactive">
-        <div class="boss-header">
-          <div class="boss-title-wrap">
-            <span class="boss-icon">📱</span>
-            <span id="boss-name" class="boss-name">Apple iPhone Duo</span>
-          </div>
-          <span id="boss-phase-badge" class="boss-phase-badge">Phase 1: Geschlossen</span>
-        </div>
-        <div class="boss-hp-bar-bg">
-          <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%;"></div>
+      <!-- Focus ring (screen-space, follows the locked target) -->
+      <div id="focus-ring" class="focus-ring hidden"><div class="focus-inner"></div><div id="focus-outer" class="focus-outer"></div><div id="focus-label" class="focus-label">HOLD</div></div>
+      <div id="slingshot-drag-indicator" class="hidden"></div>
+      <div id="target-label" class="target-label hidden"></div>
+
+      <!-- Context prompt + actions -->
+      <div id="prompt-bar" class="prompt-bar ui-interactive">
+        <div id="prompt-text" class="prompt-text"></div>
+        <div class="action-row">
+          <button id="fold-btn" class="btn btn-ghost"><span id="fold-main-text">Fold</span><kbd id="fold-kbd">F</kbd></button>
+          <button id="action-btn" class="btn btn-primary"><span id="action-main-text">Aim</span><kbd id="action-kbd">Space</kbd></button>
         </div>
       </div>
 
-      <!-- ☰ SLIDE-OVER HAMBURGER MENU DRAWER -->
+      <div id="damage-layer" class="damage-layer"></div>
+
+      <!-- Banner -->
+      <div id="faltality-banner" class="banner hidden">
+        <div id="faltality-title" class="banner-title">FOLDTALITY!</div>
+        <div id="faltality-subtitle" class="banner-sub"></div>
+        <div id="faltality-points" class="banner-points"></div>
+      </div>
+
+      <!-- Menu drawer -->
       <div id="menu-drawer-backdrop" class="drawer-backdrop hidden ui-interactive">
-        <aside class="menu-drawer" id="menu-drawer">
-          <div class="drawer-header">
-            <div class="drawer-title-group">
-              <span class="drawer-icon">🍔</span>
-              <h2 id="menu-title">MENÜ</h2>
-            </div>
-            <button id="menu-close-btn" class="icon-btn" title="Menü schließen [Esc]">✕</button>
-          </div>
-
-          <div class="drawer-content">
-            <!-- Language Switcher -->
-            <div class="menu-section">
-              <span id="menu-lang-label" class="menu-label">🌐 Sprache / Language:</span>
-              <div class="menu-btn-row">
-                <button id="lang-btn-de" class="menu-opt-btn active">🇩🇪 Deutsch (Faltality)</button>
-                <button id="lang-btn-en" class="menu-opt-btn">🇬🇧 English (Foldtality)</button>
-              </div>
-            </div>
-
-            <!-- FALT-PEDIA Button -->
-            <div class="menu-section">
-              <button id="drawer-pedia-btn" class="menu-highlight-btn">
-                📖 <span id="menu-pedia-label">FALT-PEDIA Enzyklopädie</span>
-              </button>
-              <button id="drawer-level-select-btn" class="menu-highlight-btn campaign-btn">
-                🎯 <span id="menu-level-select-label">Kampagnen-Level</span>
-              </button>
-            </div>
-
-            <!-- Targeting Options -->
-            <div class="menu-section">
-              <span id="menu-aim-label" class="menu-label">🎯 90s Arcade Zielsystem:</span>
-              <div class="menu-btn-col">
-                <button id="menu-cycle-target-btn" class="menu-action-btn">🎯 Nächstes Ziel [Taste T]</button>
-              </div>
-            </div>
-
-            <!-- Sky Status Overview -->
-            <div class="menu-section sky-status-card">
-              <span id="menu-sky-label" class="menu-label">🪿 Aktuell über dem Garten:</span>
-              <p id="menu-sky-text" class="menu-sky-details">Kraniche, Tauben & Möwen</p>
-            </div>
-
-            <!-- Audio & Keymap Controls -->
-            <div class="menu-section">
-              <div class="menu-btn-col">
-                <button id="menu-sound-btn" class="menu-action-btn">🔊 Ton: AN</button>
-                <button id="menu-keymap-btn" class="menu-action-btn">⌨️ Tastenbelegung [K]</button>
-                <button id="menu-replay-intro-btn" class="menu-action-btn secondary">🎬 Intro-Animation ansehen</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="drawer-footer">
-            <span class="drawer-footer-text">FALTALITY • 3D Assets: <a href="https://kenney.nl" target="_blank" rel="noopener" style="color: inherit; text-decoration: underline;">Kenney (CC0)</a></span>
-          </div>
+        <aside class="menu-drawer">
+          <div class="drawer-head"><h2>Menu</h2><button id="menu-close-btn" class="icon-btn" title="Close [Esc]">✕</button></div>
+          <button id="drawer-level-select-btn" class="menu-btn">🎯 Campaign levels</button>
+          <button id="menu-keymap-btn" class="menu-btn">⌨️ Controls [K]</button>
+          <button id="menu-sound-btn" class="menu-btn">🔊 Sound: ON</button>
+          <button id="menu-replay-intro-btn" class="menu-btn secondary">🎬 Back to title</button>
+          <p class="drawer-foot">Every sheet doubles. Every fold is a gamble.</p>
         </aside>
       </div>
 
-      <!-- FALTALITY BANNER OVERLAY -->
-      <div id="faltality-banner" class="faltality-banner hidden">
-        <div id="faltality-title" class="faltality-title">F A L T A L I T Y !</div>
-        <div id="faltality-subtitle" class="faltality-subtitle">Gans erwischt!</div>
-        <div id="faltality-points" class="faltality-points">+250 PUNKTE</div>
-      </div>
-
-      <!-- Container for flying 2D loot rain drops -->
-      <div id="loot-shower-container" class="loot-shower-container"></div>
-
-      <!-- Left Sidebar: Large Fold Tower Indicator (FALT-O-METER) -->
-      <aside class="fold-tower ui-interactive collapsed" id="fold-tower" title="Aktuelle Faltungsstufe und Wucht">
-        <!-- Collapse/expand handle. Collapsed is the DEFAULT (class "collapsed" above);
-             collapsed view keeps only the big fold number + current tier icon, the full
-             tier list / archetype stats / FALT-PEDIA are hidden via CSS (not removed, so
-             every element ID other code reads still exists). Wired in main.ts. -->
-        <button id="tower-toggle-btn" class="tower-toggle-btn" type="button" aria-expanded="false" title="Falt-O-Meter ein-/ausklappen">
-          <span class="tower-toggle-chevron" aria-hidden="true">›</span>
-        </button>
-        <div class="tower-header">
-          <span id="tower-tag" class="tower-tag">EXPONENTIAL-FALTMETER</span>
-          <div class="tower-num-group">
-            <span id="tower-folds-val" class="tower-huge-number">0</span>
-            <span id="tower-unit" class="tower-unit">Faltungen</span>
-          </div>
-          <div class="tower-sub-stats">
-            <span id="tower-layers-val" class="tower-pill">1 Lage</span>
-            <span id="tower-thickness-val" class="tower-pill">0.1 mm</span>
-          </div>
-          <!-- Collapsed-only: mirrors the current tier icon so the rail still shows the
-               fold level at a glance. main.ts keeps #tower-collapsed-icon in sync with
-               the active tier icon. -->
-          <span id="tower-collapsed-icon" class="tower-collapsed-icon" aria-hidden="true">📄</span>
-        </div>
-
-        <!-- Origami Flight Archetype Card -->
-        <div id="archetype-badge" class="archetype-badge" title="Flug-Archetyp & Aerodynamik">
-          <div class="archetype-badge-top">
-            <span id="archetype-icon" class="archetype-icon">📄</span>
-            <div class="archetype-info">
-              <span id="archetype-badge-label" class="archetype-badge-label">FLUG-ARCHETYP</span>
-              <span id="archetype-title" class="archetype-title">Papierblatt</span>
-            </div>
-          </div>
-          <div class="archetype-stats-grid">
-            <div class="stat-pill"><span id="stat-glide-label" class="stat-name">Gleitflug</span><span id="stat-glide-val" class="stat-stars">★☆☆</span></div>
-            <div class="stat-pill"><span id="stat-speed-label" class="stat-name">Tempo</span><span id="stat-speed-val" class="stat-stars">★☆☆</span></div>
-            <div class="stat-pill"><span id="stat-impact-label" class="stat-name">Wucht</span><span id="stat-impact-val" class="stat-stars">★☆☆</span></div>
-          </div>
-        </div>
-
-        <!-- Vertical Tier Segments -->
-        <div class="tower-tiers">
-          <div class="tower-tier" id="tier-singularity" data-tier="singularity">
-            <span class="tier-icon">🛰️</span>
-            <div class="tier-info">
-              <span id="tier-singularity-name" class="tier-name">11+ Tim Cook Satellit</span>
-              <span id="tier-singularity-desc" class="tier-desc">Keynote Orbit & iSat</span>
-            </div>
-          </div>
-          <div class="tower-tier" id="tier-airliner" data-tier="airliner">
-            <span class="tier-icon">✈️</span>
-            <div class="tier-info">
-              <span id="tier-airliner-name" class="tier-name">9–10 Airliner</span>
-              <span id="tier-airliner-desc" class="tier-desc">Koffer-Explosion</span>
-            </div>
-          </div>
-          <div class="tower-tier" id="tier-limit" data-tier="limit">
-            <span class="tier-icon">⚡</span>
-            <div class="tier-info">
-              <span id="tier-limit-name" class="tier-name">7–8 Limit</span>
-              <span id="tier-limit-desc" class="tier-desc">Tisch vibriert</span>
-            </div>
-          </div>
-          <div class="tower-tier" id="tier-crater" data-tier="crater">
-            <span class="tier-icon">💥</span>
-            <div class="tier-info">
-              <span id="tier-crater-name" class="tier-name">5–6 Krater</span>
-              <span id="tier-crater-desc" class="tier-desc">Meteor & Autoalarm</span>
-            </div>
-          </div>
-          <div class="tower-tier" id="tier-crane" data-tier="crane">
-            <span class="tier-icon">🦢</span>
-            <div class="tier-info">
-              <span id="tier-crane-name" class="tier-name">3–4 Kranich</span>
-              <span id="tier-crane-desc" class="tier-desc">Hoher Weitflug</span>
-            </div>
-          </div>
-          <div class="tower-tier" id="tier-pigeon" data-tier="pigeon">
-            <span class="tier-icon">🕊️</span>
-            <div class="tier-info">
-              <span id="tier-pigeon-name" class="tier-name">1–2 Taube</span>
-              <span id="tier-pigeon-desc" class="tier-desc">Flachgleiter</span>
-            </div>
-          </div>
-          <div class="tower-tier active" id="tier-sheet" data-tier="sheet">
-            <span class="tier-icon">📄</span>
-            <div class="tier-info">
-              <span id="tier-sheet-name" class="tier-name">0 Ungefaltet</span>
-              <span id="tier-sheet-desc" class="tier-desc">Flatterblatt (~3m)</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Direct FALT-PEDIA button in Fold Tower -->
-        <div class="tower-footer">
-          <button id="open-pedia-pill-btn" class="pedia-pill-btn" title="Falt-Pedia öffnen">
-            <span id="open-pedia-pill-text">📖 FALT-PEDIA</span>
-          </button>
-        </div>
-      </aside>
-
-      <!-- Bottom Dashboard: Controls & Sliders (Garden table remains free!) -->
-      <footer class="bottom-dashboard ui-interactive">
-        <div class="bottom-spacer"></div>
-
-        <!-- Controls Action Panel -->
-        <div class="actions-panel">
-          <!-- Angle and Power quick sliders (Visible during aiming) -->
-          <div id="aim-sliders" class="slider-controls hidden">
-            <div id="slingshot-drag-tip" class="slingshot-drag-tip">
-              <span>🏹 <strong id="sling-drag-tip-text">Schleuder:</strong> Ziehen zum Spannen!</span>
-            </div>
-            <!-- Secondary touch/assist control: pitch & power sliders mirror the
-                 mouse/keyboard aim values for fine-tuning on touch devices (design.md Req 4). -->
-            <div class="slider-group">
-              <label for="pitch-slider"><span id="label-pitch">Steigung [↑/↓]:</span> <span id="pitch-val">38</span>°</label>
-              <input type="range" id="pitch-slider" min="15" max="80" value="38" />
-            </div>
-            <div class="slider-group">
-              <label for="power-slider"><span id="label-power">Wurfkraft:</span> <span id="power-val">85</span>%</label>
-              <input type="range" id="power-slider" min="30" max="100" value="85" />
-            </div>
-          </div>
-
-          <!-- Campaign Mission & Ammo Bar (Visible during Campaign Mode) -->
-          <div id="campaign-hud" class="campaign-hud hidden ui-interactive">
-            <div class="campaign-hud-main">
-              <div id="campaign-ring-wrap" class="activity-ring-wrap">
-                <svg class="activity-ring-svg" width="38" height="38" viewBox="0 0 38 38">
-                  <circle class="ring-bg" cx="19" cy="19" r="15" />
-                  <circle id="campaign-ring-fill" class="ring-fill" cx="19" cy="19" r="15" />
-                </svg>
-                <span id="campaign-ring-icon" class="activity-ring-icon">🕊️</span>
-              </div>
-              <div class="campaign-hud-info">
-                <span id="campaign-mission-name" class="campaign-mission-name">Level 1: Der Gartenzaun</span>
-                <span id="campaign-mission-objective" class="campaign-mission-objective">Ziel: 0/2 Tauben</span>
-              </div>
-              <div class="campaign-hud-ammo">
-                <span id="campaign-ammo-icons" class="campaign-ammo-icons" title="Verbleibende Papier-Munition">📄📄📄</span>
-              </div>
-            </div>
-            <div id="campaign-stars-hint" class="campaign-stars-hint">⭐ Bonus: max 3 Bögen · 1 perfekte Kante</div>
-            <div id="campaign-bonus-targets-hint" class="campaign-bonus-targets-hint">💡 Sonderziele (Katze, Auto, Schaf, Grill) geben +1 Blatt!</div>
-          </div>
-
-          <!-- Active Crease Timing Minigame (Gears of War / Mario Golf style) -->
-          <div id="active-crease-hud" class="active-crease-hud hidden ui-interactive">
-            <div class="crease-header">
-              <span class="crease-icon">✨</span>
-              <span id="crease-title" class="crease-title">FALT-TIMING</span>
-              <span id="crease-hint" class="crease-hint">[F] im Trefferfeld drücken!</span>
-            </div>
-            <div class="crease-track-wrapper">
-              <div class="crease-meter-track">
-                <div id="crease-sweetspot" class="crease-sweetspot"></div>
-                <div id="crease-needle" class="crease-needle"></div>
-              </div>
-            </div>
-            <div id="crease-rating" class="crease-rating hidden"></div>
-          </div>
-
-          <!-- Main Action Buttons (Cupertino Minimal Pill Style).
-               Point 5 declutter: only the two PRIMARY verbs stay on-screen for
-               discoverability — Fold [F] and Aim/Launch [Space]. The secondary
-               actions Material [U], Focus [C] and New-Sheet/Retry [R] were removed
-               as on-screen buttons; they remain fully available via their keyboard
-               shortcuts (key handlers in main.ts are untouched — only the removed
-               buttons' click listeners go away). The Faltzenmeister crease meter
-               (#active-crease-hud, FALT-TIMING) above is intentionally KEPT. -->
-          <div class="button-group">
-            <button id="fold-btn" class="btn btn-fold" title="Blatt falten [F]">
-              <span class="btn-icon">📄</span>
-              <span id="fold-main-text" class="btn-main-text">Falten</span>
-              <kbd id="fold-kbd" class="btn-kbd">F</kbd>
-            </button>
-
-            <button id="action-btn" class="btn btn-launch" title="Zielen & Werfen [Leertaste]">
-              <span id="action-btn-icon" class="btn-icon">🎯</span>
-              <span id="action-main-text" class="btn-main-text">Zielen</span>
-              <kbd id="action-kbd" class="btn-kbd">Space</kbd>
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      <!-- 📖 FALT-PEDIA ENCYCLOPEDIA MODAL -->
-      <div id="pedia-modal" class="modal-backdrop hidden ui-interactive">
-        <div class="modal-card pedia-card">
-          <div class="modal-header">
-            <div class="pedia-title-group">
-              <h2 id="pedia-modal-title">📖 FALT-PEDIA</h2>
-              <p id="pedia-modal-subtitle" class="pedia-subtitle">Das Handbuch der kinetischen Papier-Physik & Zerstörungskraft</p>
-            </div>
-            <button id="pedia-close-btn" class="icon-btn">✕</button>
-          </div>
-          <div class="modal-content pedia-content">
-            <div id="pedia-tier-list" class="pedia-tier-list">
-              <!-- Dynamically populated from translations -->
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button id="pedia-ok-btn" class="btn btn-primary">Schließen</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ⌨️ Keyboard Shortcuts Modal [Key K] -->
-      <div id="keymap-modal" class="modal-backdrop hidden ui-interactive">
-        <div class="modal-card keymap-card">
-          <div class="modal-header">
-            <h2 id="keymap-modal-title">⌨️ Tastenbelegung (Key Map)</h2>
-            <button id="keymap-close-btn" class="icon-btn">✕</button>
-          </div>
-          <div class="modal-content">
-            <div class="keymap-grid">
-              <div class="keymap-row">
-                <div class="keys"><kbd>F</kbd></div>
-                <div id="keymap-desc-f" class="desc"><strong>Papier falten</strong> (Dicke & Reichweite verdoppeln) / Zurück zum Tisch</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>Leertaste</kbd></div>
-                <div id="keymap-desc-space" class="desc"><strong>Zielmodus aktivieren</strong> bzw. <strong>Papier abschiessen</strong></div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>T</kbd></div>
-                <div id="keymap-desc-t" class="desc"><strong>90s Arcade Lock-On</strong> (Schaltet durch Vögel, Möwen, Flugzeuge & Tim Cook Satellit)</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>↑</kbd> <kbd>↓</kbd></div>
-                <div id="keymap-desc-pitch" class="desc"><strong>Steigung (Pitch)</strong> erhöhen / senken</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>←</kbd> <kbd>→</kbd></div>
-                <div id="keymap-desc-yaw" class="desc"><strong>Richtung (Yaw)</strong> nach links / rechts steuern</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>A</kbd></div>
-                <div id="keymap-desc-a" class="desc"><strong>iAim-Gag</strong>: blinkt kurz „AUS" und springt zurück auf „AN"</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>M</kbd></div>
-                <div id="keymap-desc-m" class="desc"><strong>Menü öffnen / schließen</strong></div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>K</kbd></div>
-                <div id="keymap-desc-k" class="desc">Dieses <strong>Tastenbelegungs-Fenster</strong> öffnen / schließen</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>C</kbd></div>
-                <div id="keymap-desc-c" class="desc"><strong>Blick auf Papier zentrieren</strong> (Kamera-Reset zurück zum Tisch)</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>U</kbd></div>
-                <div id="keymap-desc-u" class="desc"><strong>Material wechseln</strong> (Zwischen Papier & Alufolie umschalten)</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>B</kbd></div>
-                <div id="keymap-desc-b" class="desc"><strong>iPhone Duo Boss beschwören</strong> (Sofortiger Endgegner-Kampf!)</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>R</kbd></div>
-                <div id="keymap-desc-r" class="desc"><strong>Frisches Blatt Papier</strong> auf den Tisch legen (Reset)</div>
-              </div>
-              <div class="keymap-row">
-                <div class="keys"><kbd>Esc</kbd></div>
-                <div id="keymap-desc-esc" class="desc">Fenster & Overlays schließen</div>
-              </div>
-            </div>
-            <div class="keymap-footer">
-              <button id="keymap-ok-btn" class="btn btn-primary">Verstanden, weiterspielen!</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 🎯 CAMPAIGN LEVEL SELECT MODAL -->
+      <!-- Level select -->
       <div id="level-select-modal" class="modal-backdrop hidden ui-interactive">
-        <div class="modal-card level-select-card">
-          <div class="modal-header">
-            <div class="level-select-header-text">
-              <h2 id="level-select-title">🎯 KAMPAGNEN-LEVEL</h2>
-              <p id="level-select-subtitle" class="level-select-subtitle">Wähle eine Falt-Mission, erfülle das Ziel und sammle bis zu 3 Sterne!</p>
-            </div>
-            <button id="level-select-close-btn" class="icon-btn">✕</button>
-          </div>
-
-          <div class="modal-content level-select-content">
-            <div id="level-cards-grid" class="level-cards-grid">
-              <!-- Dynamically populated from CAMPAIGN_LEVELS & progress -->
-            </div>
-          </div>
-
-          <div class="level-select-footer">
-            <button id="unlock-all-cheat-btn" class="text-link-btn">🔓 Alle freischalten (Cheat/Test)</button>
-            <button id="reset-campaign-progress-btn" class="text-link-btn">🔄 Fortschritt zurücksetzen</button>
+        <div class="modal">
+          <div class="modal-head"><div><h2>Campaign</h2><p class="modal-sub">Three stages. One very foldable phone.</p></div><button id="level-select-close-btn" class="icon-btn">✕</button></div>
+          <div id="level-cards-grid" class="level-grid"></div>
+          <div class="modal-foot">
+            <button id="unlock-all-cheat-btn" class="btn btn-ghost small">Unlock all</button>
+            <button id="reset-campaign-progress-btn" class="btn btn-ghost small">Reset progress</button>
           </div>
         </div>
       </div>
 
-      <!-- 🏆 LEVEL RESULT (VICTORY / DEFEAT) MODAL -->
+      <!-- Level result -->
       <div id="level-result-modal" class="modal-backdrop hidden ui-interactive">
-        <div class="modal-card result-card">
-          <div id="result-icon-badge" class="result-icon-badge">🏆</div>
-          <h2 id="result-title" class="result-title">★ MISSION ERFÜLLT! ★</h2>
-          <p id="result-subtitle" class="result-subtitle">Perfekt gezielt & sauber gefaltet!</p>
-
-          <!-- 3 Big Bouncing Celebratory Stars -->
-          <div id="result-stars-container" class="result-stars-container">
-            <span class="result-star" id="result-star-1">★</span>
-            <span class="result-star" id="result-star-2">★</span>
-            <span class="result-star" id="result-star-3">★</span>
+        <div class="modal result">
+          <div id="result-icon-badge" class="result-icon">🏆</div>
+          <h2 id="result-title">Level Complete!</h2>
+          <p id="result-subtitle" class="modal-sub"></p>
+          <div class="result-stars"><span id="result-star-1" class="star">★</span><span id="result-star-2" class="star">★</span><span id="result-star-3" class="star">★</span></div>
+          <div id="result-star-hints" class="result-star-hints"></div>
+          <div class="result-stats">
+            <div><span>Score</span><b id="result-score-val">0</b></div>
+            <div><span>Sheets</span><b id="result-sheets-val">0</b></div>
+            <div><span>Best chain</span><b id="result-perfect-val">0</b></div>
           </div>
-
-          <!-- Score & Ammo Breakdown -->
-          <div class="result-stats-card">
-            <div class="result-stat-row">
-              <span class="stat-lbl">Punkte:</span>
-              <span id="result-score-val" class="stat-val">+1,450</span>
-            </div>
-            <div class="result-stat-row">
-              <span class="stat-lbl">Verbrauchte Bögen:</span>
-              <span id="result-sheets-val" class="stat-val">2 von 3</span>
-            </div>
-            <div class="result-stat-row">
-              <span class="stat-lbl">Perfekte Kanten:</span>
-              <span id="result-perfect-val" class="stat-val">★ 1x</span>
-            </div>
-          </div>
-
           <div class="result-actions">
-            <button id="result-next-btn" class="btn btn-primary">Nächstes Level ▶</button>
-            <button id="result-retry-btn" class="btn btn-secondary">Erneut versuchen 🔄</button>
-            <button id="result-select-btn" class="btn btn-secondary">Level-Auswahl 📋</button>
+            <button id="result-next-btn" class="btn btn-primary">Next level ▶</button>
+            <button id="result-retry-btn" class="btn btn-ghost">Retry</button>
+            <button id="result-select-btn" class="btn btn-ghost">Levels</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div id="keymap-modal" class="modal-backdrop hidden ui-interactive">
+        <div class="modal">
+          <div class="modal-head"><h2>Controls</h2><button id="keymap-close-btn" class="icon-btn">✕</button></div>
+          <div class="keymap">
+            <div><kbd>F</kbd><span><b>Crease</b>: first press starts the needle, second press locks it. Gold zone = Perfect. Perfects build the <b>Crease Chain</b>.</span></div>
+            <div><kbd>Space</kbd><span><b>Aim</b> from the table. <b>Hold</b> to focus, <b>release</b> when the ring hits the inner circle for a Perfect Focus shot.</span></div>
+            <div><kbd>T</kbd><span>Cycle targets (birds, bonus targets, boss)</span></div>
+            <div><kbd>←↑↓→</kbd><span>Fine-tune aim / look around the table</span></div>
+            <div><kbd>Esc</kbd><span>Back to the table · close windows</span></div>
+            <div><kbd>R</kbd><span>Restart level</span></div>
+            <div><kbd>U</kbd><span>Swap paper / aluminum foil (unlocks at 1,500 pts)</span></div>
+            <div><kbd>A</kbd><span>Try to turn iAim off (good luck)</span></div>
+            <div><kbd>C</kbd><span>Reset camera</span></div>
+            <div><kbd>M</kbd> <kbd>K</kbd><span>Menu · this window</span></div>
+          </div>
+          <p class="keymap-tip">Risk vs. reward: more folds = more damage and less wind drift, but more <b>tear stress</b>. Sloppy creases tear sheets fast.</p>
         </div>
       </div>
     </div>
 
-    <!-- Main Game Bundle -->
-    <script type="module" src="./src/main.ts"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
