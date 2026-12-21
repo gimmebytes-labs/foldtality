@@ -15,6 +15,8 @@ import type { SkyPreset } from './sky';
 import { FXSystem } from './fx';
 import { BossController, PHASE_INFO } from './boss';
 import type { BossPhase } from './boss';
+import { GameClock } from './game/clock';
+import { CameraRig } from './game/cameraRig';
 
 export type GamePhase = 'folding' | 'aiming' | 'flying';
 
@@ -69,6 +71,8 @@ export class FoldtalityGame {
   private container: HTMLElement;
   public scene: THREE.Scene;
   public camera: THREE.PerspectiveCamera;
+  public rig: CameraRig;
+  public clock = new GameClock();
   public renderer: THREE.WebGLRenderer;
   public postfx: PostFX;
   public fx: FXSystem;
@@ -100,27 +104,7 @@ export class FoldtalityGame {
   public foldYawOffset = 0;
   public foldPitchOffset = 0;
 
-  // Camera rig
-  private readonly baseFov = 56;
-  private foldCamPos = new THREE.Vector3(0, 2.3, 2.15);
-  private aimCamPos = new THREE.Vector3(0, 2.05, 3.8);
-  private chaosCamPos = new THREE.Vector3(0, 5.8, 9.2);
-  private chaosCamTarget = new THREE.Vector3(0.5, 1.2, -18.0);
-  private targetCamPos = new THREE.Vector3();
-  private targetCamLookAt = new THREE.Vector3();
-  private camLook = new THREE.Vector3(0, -0.5, -1).normalize();
   public isChaosSpectating = false;
-  private impactCamTimer = 0;
-  private impactPoint = new THREE.Vector3();
-  private finaleTimer = 0;
-  private finaleCenter = new THREE.Vector3();
-
-  // Juice
-  private trauma = 0;
-  private fovKick = 0;
-  private hitStop = 0;
-  private timeScale = 1;
-  private slowMoTimer = 0;
   private trailTimer = 0;
 
   // Fold mechanics: Crease Chain + tear stress
@@ -184,8 +168,8 @@ export class FoldtalityGame {
     this.fog = new THREE.Fog(0xc4e0f2, 70, 300);
     this.scene.fog = this.fog;
 
-    this.camera = new THREE.PerspectiveCamera(this.baseFov, window.innerWidth / window.innerHeight, 0.1, 900);
-    this.camera.position.copy(this.foldCamPos);
+    this.rig = new CameraRig(window.innerWidth / window.innerHeight);
+    this.camera = this.rig.camera;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -370,16 +354,15 @@ export class FoldtalityGame {
   // ---------------------------------------------------------------------------
 
   public addTrauma(amount: number) {
-    this.trauma = Math.min(1, this.trauma + amount);
+    this.rig.addTrauma(amount);
   }
 
   private freeze(seconds: number) {
-    this.hitStop = Math.max(this.hitStop, seconds);
+    this.clock.freeze(seconds);
   }
 
   private slowMo(scale: number, seconds: number) {
-    this.timeScale = scale;
-    this.slowMoTimer = seconds;
+    this.clock.slowMo(scale, seconds);
   }
 
   // ---------------------------------------------------------------------------
@@ -586,7 +569,7 @@ export class FoldtalityGame {
     const paperPos = this.paper.mesh.position.clone().add(new THREE.Vector3(0, 0.08, 0));
     if (quality === 'perfect') {
       this.freeze(0.05);
-      this.fovKick = 2.5;
+      this.rig.setFovKick(2.5);
       this.fx.burst(paperPos, 0xffd34d, 18 + this.chain * 6, 2.2, 0.08);
       this.fx.floatText(paperPos, this.chain >= 2 ? `PERFECT ×${this.chain}` : 'PERFECT', 'ft-gold', 0.9);
       sound.playChainNote(this.chain);
@@ -691,7 +674,7 @@ export class FoldtalityGame {
       this.levelFocusPerfects++;
       sound.playFocusPerfect();
       this.freeze(0.06);
-      this.fovKick = 4;
+      this.rig.setFovKick(4);
       this.postfx.flash(0xfff3c4, 0.18);
     }
     sound.playSlingRelease();
@@ -741,7 +724,7 @@ export class FoldtalityGame {
     }
 
     this.addTrauma(0.12 + this.paper.folds * 0.02);
-    this.fovKick = Math.max(this.fovKick, 3);
+    this.rig.kickFov(3);
     this.lockOnReticle.visible = false;
     this.paper.launch(this.pitchDeg, this.yawDeg, this.powerPercent);
     this.onPhaseChange?.(this.phase);
@@ -772,14 +755,13 @@ export class FoldtalityGame {
   private impactJuice(pos: THREE.Vector3, weight: number, color: number) {
     this.freeze(0.07 + weight * 0.09);
     this.addTrauma(0.25 + weight * 0.45);
-    this.fovKick = Math.max(this.fovKick, 3 + weight * 5);
+    this.rig.kickFov(3 + weight * 5);
     this.postfx.kick(0.6 + weight);
     this.postfx.flash(0xffffff, 0.12 + weight * 0.2);
     this.fx.burst(pos, color, 50 + Math.round(weight * 80), 10 + weight * 14, 0.5 + weight * 0.4);
     this.fx.shockwave(pos, color, 4 + weight * 8, 0.5);
     sound.playImpact(weight);
-    this.impactCamTimer = 0.75;
-    this.impactPoint.copy(pos);
+    this.rig.impact(pos, 0.75);
   }
 
   private onBirdHit(bird: BirdData) {
@@ -930,8 +912,7 @@ export class FoldtalityGame {
   private startFinale(bird: BirdData) {
     this.levelObjectiveMet = true;
     this.levelTargetsHit = 1;
-    this.finaleTimer = 4.8;
-    this.finaleCenter.copy(bird.mesh.position);
+    this.rig.startFinale(bird.mesh.position);
     this.freeze(0.3);
     this.slowMo(0.25, 2.6);
     this.addTrauma(1);
@@ -939,7 +920,7 @@ export class FoldtalityGame {
     this.postfx.kick(2.5);
     for (let i = 0; i < 4; i++) {
       window.setTimeout(() => {
-        const p = this.finaleCenter.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, 0));
+        const p = this.rig.finalePoint.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, 0));
         this.fx.shockwave(p, i % 2 ? 0xff2d55 : 0x7fe7ff, 10 + i * 4, 0.9);
         this.fx.burst(p, i % 2 ? 0xffd34d : 0xff4d8d, 140, 24, 0.8);
         sound.playImpact(1);
@@ -974,7 +955,7 @@ export class FoldtalityGame {
     this.paper.isFlying = false;
     this.paper.velocity.set(0, 0, 0);
     this.isResettingCam = false;
-    this.impactCamTimer = 0;
+    this.rig.clearImpact();
     this.handleFlightFinished(true);
   }
 
@@ -1008,11 +989,11 @@ export class FoldtalityGame {
 
     if (this.currentLevel && !this.levelEnded) {
       if (this.levelObjectiveMet) {
-        const delay = this.finaleTimer > 0 ? Math.ceil(this.finaleTimer * 1000) : 900;
+        const delay = this.rig.finaleTimer > 0 ? Math.ceil(this.rig.finaleTimer * 1000) : 900;
         this.levelEnded = true;
         window.setTimeout(() => this.completeLevel(), delay);
         this.isResettingCam = false;
-        if (this.finaleTimer <= 0) this.scheduleReset(delay > 0 ? 400 : 0);
+        if (this.rig.finaleTimer <= 0) this.scheduleReset(delay > 0 ? 400 : 0);
         return;
       }
       if (this.levelSheetsRemaining <= 0) {
@@ -1043,7 +1024,7 @@ export class FoldtalityGame {
       }
       this.isChaosSpectating = false;
       this.hitTargetThisFlight = false;
-      this.impactCamTimer = 0;
+      this.rig.clearImpact();
       this.phase = 'folding';
       this.isResettingCam = false;
       this.paper.setSlingshotVisible(false);
@@ -1105,8 +1086,8 @@ export class FoldtalityGame {
     this.hitTargetThisFlight = false;
     this.isChaosSpectating = false;
     this.isResettingCam = false;
-    this.impactCamTimer = 0;
-    this.finaleTimer = 0;
+    this.rig.clearImpact();
+    this.rig.clearFinale();
     this.chain = 0;
     this.bestChain = 0;
     this.stress = 0;
@@ -1114,8 +1095,7 @@ export class FoldtalityGame {
     this.isCharging = false;
     this.targetedBird = null;
     this.currentTarget = null;
-    this.timeScale = 1;
-    this.slowMoTimer = 0;
+    this.clock.reset();
     this.fx.clear();
 
     this.environment.setLevel(lvl.id);
@@ -1147,8 +1127,7 @@ export class FoldtalityGame {
   // ---------------------------------------------------------------------------
 
   private onWindowResize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
-    this.camera.updateProjectionMatrix();
+    this.rig.setAspect(window.innerWidth / window.innerHeight);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.postfx.setSize(window.innerWidth, window.innerHeight);
   }
@@ -1356,73 +1335,19 @@ export class FoldtalityGame {
   }
 
   private updateCamera(realDelta: number) {
-    let lerp = 0.15;
-    if (this.finaleTimer > 0) {
-      // Slow orbit around the falling boss.
-      const t = 4.8 - this.finaleTimer;
-      const angle = t * 0.45;
-      const c = this.boss?.boss.mesh.position ?? this.finaleCenter;
-      this.targetCamPos.set(c.x + Math.sin(angle) * 22, Math.max(4, c.y + 3), c.z + Math.cos(angle) * 22);
-      this.targetCamLookAt.copy(c);
-      lerp = 0.06;
-    } else if (this.impactCamTimer > 0) {
-      const dir = this.impactPoint.clone().sub(this.aimCamPos).normalize();
-      this.targetCamPos.copy(this.impactPoint).addScaledVector(dir, -9).add(new THREE.Vector3(0, 1.5, 0));
-      this.targetCamLookAt.copy(this.impactPoint);
-      lerp = 0.12;
-    } else if (this.isChaosSpectating) {
-      this.targetCamPos.copy(this.chaosCamPos);
-      this.targetCamLookAt.copy(this.chaosCamTarget);
-      lerp = 0.08;
-    } else if (this.phase === 'flying' && this.paper.isFlying) {
-      // Follow cam: chase the sheet from behind and slightly above.
-      const v = this.paper.velocity.clone();
-      const dir = v.lengthSq() > 0.01 ? v.normalize() : new THREE.Vector3(0, 0, -1);
-      const back = Math.min(4.5, 1.5 + this.flightDuration * 6);
-      this.targetCamPos.copy(this.paper.mesh.position).addScaledVector(dir, -back).add(new THREE.Vector3(0, 0.9, 0));
-      this.targetCamLookAt.copy(this.paper.mesh.position).addScaledVector(dir, 6);
-      lerp = 0.18;
-    } else if (this.phase === 'aiming' || this.phase === 'flying') {
-      this.targetCamPos.copy(this.aimCamPos);
-      const pr = THREE.MathUtils.degToRad(this.pitchDeg * 0.85);
-      const yr = THREE.MathUtils.degToRad(this.yawDeg);
-      this.targetCamLookAt.set(
-        this.aimCamPos.x - Math.sin(yr) * Math.cos(pr) * 25,
-        this.aimCamPos.y + Math.sin(pr) * 25,
-        this.aimCamPos.z - Math.cos(yr) * Math.cos(pr) * 25
-      );
-    } else {
-      this.targetCamPos.copy(this.foldCamPos);
-      const pr = THREE.MathUtils.degToRad(-32 + this.foldPitchOffset);
-      const yr = THREE.MathUtils.degToRad(this.foldYawOffset);
-      this.targetCamLookAt.set(
-        this.foldCamPos.x - Math.sin(yr) * Math.cos(pr) * 20,
-        this.foldCamPos.y + Math.sin(pr) * 20,
-        this.foldCamPos.z - Math.cos(yr) * Math.cos(pr) * 20
-      );
-    }
-
-    const k = 1 - Math.pow(1 - lerp, realDelta * 60);
-    this.camera.position.lerp(this.targetCamPos, k);
-    const targetDir = this.targetCamLookAt.clone().sub(this.camera.position).normalize();
-    this.camLook.lerp(targetDir, k).normalize();
-    this.camera.lookAt(this.camera.position.clone().add(this.camLook));
-
-    // Trauma-based shake (squared for a punchy falloff) + FOV punch.
-    if (this.trauma > 0) {
-      const s = this.trauma * this.trauma;
-      const t = performance.now() * 0.05;
-      this.camera.position.x += Math.sin(t * 1.3) * 0.35 * s;
-      this.camera.position.y += Math.sin(t * 1.7 + 2) * 0.28 * s;
-      this.camera.rotateZ(Math.sin(t * 2.1 + 4) * 0.04 * s);
-      this.trauma = Math.max(0, this.trauma - realDelta * 1.6);
-    }
-    this.fovKick = Math.max(0, this.fovKick - realDelta * 18);
-    const fov = this.baseFov - this.fovKick;
-    if (Math.abs(this.camera.fov - fov) > 0.01) {
-      this.camera.fov = fov;
-      this.camera.updateProjectionMatrix();
-    }
+    this.rig.update(realDelta, {
+      phase: this.phase,
+      isChaosSpectating: this.isChaosSpectating,
+      paperFlying: this.paper.isFlying,
+      paperPos: this.paper.mesh.position,
+      paperVel: this.paper.velocity,
+      flightDuration: this.flightDuration,
+      pitchDeg: this.pitchDeg,
+      yawDeg: this.yawDeg,
+      foldPitchOffset: this.foldPitchOffset,
+      foldYawOffset: this.foldYawOffset,
+      bossPos: this.boss?.boss.mesh.position
+    });
   }
 
   private animate(now: number) {
@@ -1431,21 +1356,12 @@ export class FoldtalityGame {
     this.lastTime = now;
 
     // Hit-stop freezes simulation for a few frames; slow-mo scales it.
-    let delta = realDelta * this.timeScale;
-    if (this.hitStop > 0) {
-      this.hitStop -= realDelta;
-      delta = 0;
-    }
-    if (this.slowMoTimer > 0) {
-      this.slowMoTimer -= realDelta;
-      if (this.slowMoTimer <= 0) this.timeScale = 1;
-    }
-    if (this.impactCamTimer > 0) this.impactCamTimer -= realDelta;
-    if (this.finaleTimer > 0) this.finaleTimer = Math.max(0, this.finaleTimer - realDelta);
+    const delta = this.clock.step(realDelta);
+    this.rig.tick(realDelta);
 
     this.environment.update(delta);
     this.birdManager.update(delta);
-    this.boss?.update(delta, !this.levelEnded && this.finaleTimer <= 0);
+    this.boss?.update(delta, !this.levelEnded && this.rig.finaleTimer <= 0);
     this.clouds.update(delta, this.wind.x);
     this.updateWind(delta);
     this.handleArrowKeys(realDelta);
