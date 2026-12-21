@@ -218,4 +218,51 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
     expect(r.crit.damage).toBe(4);
     expect(r.phase3).toBe(3);
   });
+
+  test('restarting during the boss finale drops the pending victory (no stale level timers)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await start(page);
+    // Defeat the boss deterministically, end the flight, then restart before the finale timer fires.
+    const killBoss = () => page.evaluate(() => {
+      const w = window as any;
+      const g = w.__foldtality_game;
+      w.__events = [];
+      if (!w.__eventsHooked) {
+        const prev = g.onEvent;
+        g.onEvent = (e: any) => { w.__events.push(e.type); prev?.(e); };
+        w.__eventsHooked = true;
+      }
+      g.boss.boss.health = 1;
+      g.boss.syncPhase();
+      g.enterAimingMode();
+      g.launchPaper(true);
+      g.lastShotPerfect = true;
+      g.encounter.onBossHit(g.boss.boss);
+      g.fastResetFlight();
+      return { met: g.levelObjectiveMet, ended: g.levelEnded, pending: g.clock.pending };
+    });
+    const progress3 = () => page.evaluate(() => (window as any).__foldtality_progress.loadProgress()[3]);
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__foldtality_progress.resetProgress();
+      w.__foldtality_progress.unlockAll();
+      w.__foldtality_game.startCampaignLevel(3);
+    });
+    const killed = await killBoss();
+    expect(killed.met).toBe(true);
+    expect(killed.ended).toBe(true); // completeLevel is now scheduled
+    expect(killed.pending).toBeGreaterThan(0);
+
+    await page.evaluate(() => (window as any).__foldtality_game.retryCurrentLevel());
+    expect(await page.evaluate(() => (window as any).__foldtality_game.clock.pending)).toBe(0);
+    await page.waitForTimeout(6500); // longer than the 4.8 s finale delay
+    expect(await page.evaluate(() => (window as any).__events)).not.toContain('level-complete');
+    expect((await progress3()).stars).toBe(0);
+
+    // Control: without a restart the same sequence does complete the level.
+    await killBoss();
+    await expect.poll(() => page.evaluate(() => (window as any).__events), { timeout: 15_000 }).toContain('level-complete');
+    expect((await progress3()).stars).toBeGreaterThan(0);
+  });
 });

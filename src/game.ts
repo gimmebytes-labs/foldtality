@@ -196,6 +196,11 @@ export class FoldtalityGame {
   }
 
   /** @internal used by game modules */
+  public schedule(fn: () => void, ms: number): number {
+    return this.clock.schedule(fn, ms);
+  }
+
+  /** @internal used by game modules */
   public slowMo(scale: number, seconds: number) {
     this.clock.slowMo(scale, seconds);
   }
@@ -642,14 +647,10 @@ export class FoldtalityGame {
 
   public fastResetFlight() {
     if (this.phase !== 'flying') return;
-    if (this.hitEndFlightTimer) {
-      clearTimeout(this.hitEndFlightTimer);
-      this.hitEndFlightTimer = null;
-    }
-    if (this.flightResetTimer) {
-      clearTimeout(this.flightResetTimer);
-      this.flightResetTimer = null;
-    }
+    this.clock.cancel(this.hitEndFlightTimer);
+    this.hitEndFlightTimer = null;
+    this.clock.cancel(this.flightResetTimer);
+    this.flightResetTimer = null;
     this.paper.isFlying = false;
     this.paper.velocity.set(0, 0, 0);
     this.isResettingCam = false;
@@ -658,10 +659,8 @@ export class FoldtalityGame {
   }
 
   private handleFlightFinished(isFast = false) {
-    if (this.hitEndFlightTimer) {
-      clearTimeout(this.hitEndFlightTimer);
-      this.hitEndFlightTimer = null;
-    }
+    this.clock.cancel(this.hitEndFlightTimer);
+    this.hitEndFlightTimer = null;
     if (this.isResettingCam && !isFast) return;
     this.isResettingCam = true;
 
@@ -689,7 +688,7 @@ export class FoldtalityGame {
       if (this.levelObjectiveMet) {
         const delay = this.rig.finaleTimer > 0 ? Math.ceil(this.rig.finaleTimer * 1000) : 900;
         this.levelEnded = true;
-        window.setTimeout(() => this.completeLevel(), delay);
+        this.clock.schedule(() => this.completeLevel(), delay);
         this.isResettingCam = false;
         if (this.rig.finaleTimer <= 0) this.scheduleReset(delay > 0 ? 400 : 0);
         return;
@@ -707,7 +706,7 @@ export class FoldtalityGame {
   }
 
   private scheduleReset(delay: number) {
-    if (this.flightResetTimer) clearTimeout(this.flightResetTimer);
+    this.clock.cancel(this.flightResetTimer);
     const doReset = () => {
       this.flightResetTimer = null;
       this.state.paperCount++;
@@ -729,7 +728,7 @@ export class FoldtalityGame {
       this.stats();
     };
     if (delay === 0) doReset();
-    else this.flightResetTimer = window.setTimeout(doReset, delay);
+    else this.flightResetTimer = this.clock.schedule(doReset, delay);
   }
 
   private completeLevel() {
@@ -756,7 +755,7 @@ export class FoldtalityGame {
     this.levelEnded = true;
     sound.playLevelFailed();
     const lvl = this.currentLevel;
-    window.setTimeout(() => this.emit({ type: 'level-failed', level: lvl, reason }), 700);
+    this.clock.schedule(() => this.emit({ type: 'level-failed', level: lvl, reason }), 700);
   }
 
   // ---------------------------------------------------------------------------
@@ -766,8 +765,8 @@ export class FoldtalityGame {
   public startCampaignLevel(levelId: number) {
     const lvl = CAMPAIGN_LEVELS.find((l) => l.id === levelId);
     if (!lvl) return;
-    if (this.flightResetTimer) clearTimeout(this.flightResetTimer);
-    if (this.hitEndFlightTimer) clearTimeout(this.hitEndFlightTimer);
+    // A restart must not inherit the previous run's finale, fail or reset timers.
+    this.clock.cancelAll();
     this.flightResetTimer = null;
     this.hitEndFlightTimer = null;
 
@@ -907,7 +906,7 @@ export class FoldtalityGame {
   /** After a hit the sheet tumbles for a moment, then the flight ends. */
   private scheduleHitEnd() {
     if (this.hitEndFlightTimer) return;
-    this.hitEndFlightTimer = window.setTimeout(() => {
+    this.hitEndFlightTimer = this.clock.schedule(() => {
       this.hitEndFlightTimer = null;
       if (this.paper.isFlying) {
         this.paper.isFlying = false;

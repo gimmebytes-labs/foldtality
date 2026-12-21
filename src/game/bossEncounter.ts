@@ -26,6 +26,8 @@ export interface BossEncounterHost {
   emit(e: GameEvent): void;
   stats(): void;
   freeze(seconds: number): void;
+  /** Level-scoped timeout; dropped when the level restarts. */
+  schedule(fn: () => void, ms: number): number;
   slowMo(scale: number, seconds: number): void;
   impactJuice(pos: THREE.Vector3, weight: number, color: number): void;
   shotDamage(): number;
@@ -142,7 +144,7 @@ export class BossEncounter {
     h.postfx.kick(2.5);
     h.postfx.inkFrame(0.25);
     for (let i = 0; i < 4; i++) {
-      window.setTimeout(() => {
+      h.schedule(() => {
         const p = h.rig.finalePoint.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, 0));
         h.fx.shockwave(p, i % 2 ? 0xff2d55 : 0x7fe7ff, 10 + i * 4, 0.9);
         h.fx.burst(p, i % 2 ? 0xffd34d : 0xff4d8d, 140, 24, 0.8);
@@ -150,7 +152,7 @@ export class BossEncounter {
       }, 250 + i * 380);
     }
     for (let i = 0; i < 3; i++) {
-      window.setTimeout(() => confetti({ particleCount: 160, spread: 120, startVelocity: 55, origin: { x: 0.2 + i * 0.3, y: 0.55 }, colors: ['#ff2d55', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff'] }), 600 + i * 450);
+      h.schedule(() => confetti({ particleCount: 160, spread: 120, startVelocity: 55, origin: { x: 0.2 + i * 0.3, y: 0.55 }, colors: ['#ff2d55', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff'] }), 600 + i * 450);
     }
     h.environment.applePark.setAlertLevel(2);
     h.emit({ type: 'banner', title: 'F O L D T A L I T Y', sub: 'The iPhone Duo has been folded. Permanently.', tone: 'gold', points: 'BOSS DEFEATED', duration: 4200 });
