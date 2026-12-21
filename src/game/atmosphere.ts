@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SkyDome, CloudField, SKY_PRESETS } from '../sky';
+import { SkyDome, CloudField, SkyEnvironment, SKY_PRESETS } from '../sky';
 import type { SkyPreset } from '../sky';
 import type { PostFX } from '../postfx';
 
@@ -15,6 +15,7 @@ export class Atmosphere {
   private scene: THREE.Scene;
   private renderer: THREE.WebGLRenderer;
   private postfx: PostFX;
+  private env: SkyEnvironment;
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, postfx: PostFX) {
     this.scene = scene;
@@ -24,6 +25,8 @@ export class Atmosphere {
     scene.fog = this.fog;
     this.sky = new SkyDome(scene);
     this.clouds = new CloudField(scene, 16);
+    this.env = new SkyEnvironment(renderer, scene);
+    this.env.prebake(Object.values(SKY_PRESETS));
 
     this.hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x7c9a5c, 0.9);
     scene.add(this.hemiLight);
@@ -69,5 +72,7 @@ export class Atmosphere {
     this.renderer.toneMappingExposure = p.exposure;
     this.clouds.setTint(p.cloudTint, p.cloudShadow);
     this.postfx.setGrade(p.grade);
+    this.postfx.setTiltShiftAmount(p.tiltShift?.amount ?? 0);
+    this.env.apply(p);
   }
 }

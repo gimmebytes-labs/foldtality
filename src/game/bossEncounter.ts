@@ -61,6 +61,7 @@ export class BossEncounter {
       h.emit({ type: 'banner', title: PHASE_INFO[phase].name.toUpperCase(), sub: PHASE_INFO[phase].hint, tone: 'boss', duration: 3000 });
       h.rig.addTrauma(0.6);
       h.postfx.flash(phase === 3 ? 0xff2d55 : 0x7fe7ff, 0.35);
+      h.postfx.inkFrame(0.2);
       h.stats();
     };
     boss.onRayCharge = () => h.emit({ type: 'ray-warning' });
@@ -139,6 +140,7 @@ export class BossEncounter {
     h.rig.addTrauma(1);
     h.postfx.flash(0xffffff, 0.8);
     h.postfx.kick(2.5);
+    h.postfx.inkFrame(0.25);
     for (let i = 0; i < 4; i++) {
       window.setTimeout(() => {
         const p = h.rig.finalePoint.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, 0));

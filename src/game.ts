@@ -105,6 +105,7 @@ export class FoldtalityGame {
   public onEvent?: (e: GameEvent) => void;
 
   private lastTime = 0;
+  private focusY = 0.4;
 
   // Facade accessors: the HUD and tests read and write these directly.
   get isCreasing() { return this.crease.isCreasing; }
@@ -374,6 +375,7 @@ export class FoldtalityGame {
       this.fx.burst(paperPos, 0xffd34d, 18 + this.chain * 6, 2.2, 0.08);
       this.fx.floatText(paperPos, this.chain >= 2 ? `PERFECT ×${this.chain}` : 'PERFECT', 'ft-gold', 0.9);
       sound.playChainNote(this.chain);
+      if (this.chain >= 3) this.postfx.inkFrame(0.07);
     } else if (quality === 'imperfect') {
       this.addTrauma(0.15);
       this.fx.floatText(paperPos, 'SLOPPY', 'ft-bad', 0.8);
@@ -465,6 +467,7 @@ export class FoldtalityGame {
       this.freeze(0.06);
       this.rig.setFovKick(4);
       this.postfx.flash(0xfff3c4, 0.18);
+      this.postfx.inkFrame(0.12);
     }
     sound.playSlingRelease();
     this.emit({ type: 'focus-release', accuracy: this.lastShotAccuracy, perfect });
@@ -992,6 +995,14 @@ export class FoldtalityGame {
       foldYawOffset: this.foldYawOffset,
       bossPos: this.boss?.boss.mesh.position
     });
+    // Diorama tilt-shift on the table: keep the band of sharpness on the sheet.
+    const tableView = this.phase === 'folding' && !this.isChaosSpectating;
+    this.postfx.setTiltShift(tableView);
+    if (tableView) {
+      const y = this.paper.mesh.position.clone().project(this.camera).y * 0.5 + 0.5;
+      this.focusY += (y - this.focusY) * Math.min(1, realDelta * 8);
+      this.postfx.setFocusY(this.focusY);
+    }
   }
 
   private animate(now: number) {

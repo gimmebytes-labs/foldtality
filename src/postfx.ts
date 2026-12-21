@@ -5,6 +5,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 
 /**
  * Screen-space ink outlines. Reads the scene depth buffer of the *current* read
@@ -118,7 +120,8 @@ const GradeShader = {
     flashColor: { value: new THREE.Color(0xffffff) },
     flash: { value: 0 },
     aberration: { value: 0 },
-    grain: { value: 0.035 }
+    grain: { value: 0.035 },
+    inkBurst: { value: 0 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -140,6 +143,7 @@ const GradeShader = {
     uniform float flash;
     uniform float aberration;
     uniform float grain;
+    uniform float inkBurst;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -169,6 +173,21 @@ const GradeShader = {
       float v = smoothstep(0.85, 0.2, dist * (1.0 + vignette));
       col *= mix(1.0 - vignette, 1.0, v);
 
+      // Ink frame: a few frames of manga print (posterized ink on warm paper with
+      // halftone dots in the mid tones) on Perfect Focus and boss phase changes.
+      if (inkBurst > 0.001) {
+        float l = dot(col, vec3(0.299, 0.587, 0.114));
+        vec2 cell = fract(gl_FragCoord.xy / 4.0) - 0.5;
+        float dotMask = step(length(cell), (0.5 - l) * 0.9);
+        float tone = l > 0.42 ? 1.0 : l > 0.16 ? 1.0 - dotMask : 0.0;
+        vec3 paper = vec3(0.98, 0.95, 0.88);
+        vec3 inkCol = vec3(0.09, 0.08, 0.13);
+        vec3 manga = mix(inkCol, paper, tone);
+        // Keep a hint of the strongest hue so hits still read as red/gold.
+        float chroma = max(max(col.r, col.g), col.b) - min(min(col.r, col.g), col.b);
+        manga = mix(manga, col, smoothstep(0.35, 0.7, chroma) * 0.6);
+        col = mix(col, manga, clamp(inkBurst, 0.0, 1.0) * 0.85);
+      }
       col = mix(col, flashColor, clamp(flash, 0.0, 1.0));
       col += (hash(vUv * 1000.0 + time) - 0.5) * grain;
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -195,8 +214,18 @@ export class PostFX {
   private bloom: UnrealBloomPass | null = null;
   private ink: InkOutlinePass | null = null;
   private grade: ShaderPass | null = null;
+  private tiltH: ShaderPass | null = null;
+  private tiltV: ShaderPass | null = null;
+  private tiltAmount = 0;
+  private tiltWanted = false;
+  private focusY = 0.4;
   private flashLevel = 0;
   private aberrationLevel = 0;
+  private inkLevel = 0;
+  private inkHold = 0;
+  private baseInkStrength = 0.85;
+  private width = 1;
+  private height = 1;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
@@ -220,6 +249,16 @@ export class PostFX {
 
     this.ink = new InkOutlinePass(camera);
     this.composer.addPass(this.ink);
+    // Tilt-shift sits after the ink pass so the outlines blur with the scene (diorama look).
+    // It is screen-space, not depth-based: later passes do not get a reliable depth buffer.
+    this.tiltH = new ShaderPass(HorizontalTiltShiftShader);
+    this.tiltV = new ShaderPass(VerticalTiltShiftShader);
+    this.tiltH.enabled = false;
+    this.tiltV.enabled = false;
+    this.composer.addPass(this.tiltH);
+    this.composer.addPass(this.tiltV);
+    this.width = size.x;
+    this.height = size.y;
 
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.55, 0.6, 0.86);
     this.composer.addPass(this.bloom);
@@ -242,7 +281,42 @@ export class PostFX {
     this.bloom.strength = g.bloomStrength;
     this.bloom.threshold = g.bloomThreshold;
     this.bloom.radius = g.bloomRadius;
+    this.baseInkStrength = g.inkStrength;
     (this.ink as any).material.uniforms.strength.value = g.inkStrength;
+  }
+
+  /** Tilt-shift strength for the current level (0 = off). See SkyPreset.tiltShift. */
+  public setTiltShiftAmount(amount: number) {
+    this.tiltAmount = amount;
+    this.applyTilt();
+  }
+
+  /** Turn tilt-shift on for the table view only; off elsewhere it would cost two passes for nothing. */
+  public setTiltShift(on: boolean) {
+    this.tiltWanted = on;
+    this.applyTilt();
+  }
+
+  /** Screen-space height (0 = bottom, 1 = top) that stays sharp. */
+  public setFocusY(y: number) {
+    this.focusY = THREE.MathUtils.clamp(y, 0, 1);
+  }
+
+  private applyTilt() {
+    if (!this.tiltH || !this.tiltV) return;
+    const on = this.tiltWanted && this.tiltAmount > 0;
+    this.tiltH.enabled = on;
+    this.tiltV.enabled = on;
+    if (!on) return;
+    this.tiltH.uniforms.h.value = this.tiltAmount / this.width;
+    this.tiltV.uniforms.v.value = this.tiltAmount / this.height;
+  }
+
+  /** Manga ink frame: holds for `seconds`, then fades fast. Runs on real time (survives hit-stop). */
+  public inkFrame(seconds = 0.14) {
+    if (!this.grade) return;
+    this.inkHold = Math.max(this.inkHold, seconds);
+    this.inkLevel = 1;
   }
 
   /** Full-screen color flash (hits, boss rays). Decays automatically. */
@@ -261,6 +335,10 @@ export class PostFX {
     if (!this.composer) return;
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(width, height);
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.width = size.x;
+    this.height = size.y;
+    this.applyTilt();
   }
 
   public render(delta: number) {
@@ -272,6 +350,18 @@ export class PostFX {
     this.aberrationLevel = Math.max(0, this.aberrationLevel - delta * 2.4);
     this.grade.uniforms.flash.value = this.flashLevel;
     this.grade.uniforms.aberration.value = this.aberrationLevel;
+    if (this.inkHold > 0) this.inkHold -= delta;
+    else this.inkLevel = Math.max(0, this.inkLevel - delta * 7);
+    this.grade.uniforms.inkBurst.value = this.inkLevel;
+    if (this.ink) {
+      const u = (this.ink as any).material.uniforms;
+      u.strength.value = Math.max(this.baseInkStrength, this.inkLevel);
+      u.thickness.value = Math.max(1.0, this.height / 1100) * (1 + this.inkLevel * 1.5);
+    }
+    if (this.tiltH?.enabled && this.tiltV) {
+      this.tiltH.uniforms.r.value = this.focusY;
+      this.tiltV.uniforms.r.value = this.focusY;
+    }
     this.grade.uniforms.time.value = performance.now() * 0.001;
     this.composer.render(delta);
   }

@@ -25,6 +25,10 @@ export interface SkyPreset {
   cloudShadow: number;
   stars: number;
   grade: PostFXGrade;
+  /** Table-view tilt-shift blur strength in pixels at the frame edge (omit = off). */
+  tiltShift?: { amount: number };
+  /** Image-based lighting from this sky for MeshStandardMaterial surfaces (omit = off). */
+  envIntensity?: number;
 }
 
 export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> = {
@@ -50,6 +54,8 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     cloudTint: 0xffffff,
     cloudShadow: 0xb9cde6,
     stars: 0,
+    tiltShift: { amount: 4.5 },
+    envIntensity: 0.55,
     grade: {
       vignette: 0.28, saturation: 1.2, contrast: 1.1,
       shadowTint: 0x3c4a7a, highlightTint: 0xfff0d2, tintAmount: 0.12,
@@ -78,6 +84,8 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     cloudTint: 0xffc6a0,
     cloudShadow: 0x8a6ea8,
     stars: 0,
+    tiltShift: { amount: 4 },
+    envIntensity: 0.8,
     grade: {
       vignette: 0.38, saturation: 1.2, contrast: 1.1,
       shadowTint: 0x2c2a6a, highlightTint: 0xffd2a0, tintAmount: 0.18,
@@ -99,13 +107,15 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     sunIntensity: 1.5,
     hemiSky: 0x7c7cff,
     hemiGround: 0x3a2048,
-    hemiIntensity: 0.9,
+    hemiIntensity: 0.72,
     ambient: 0xb0a0ff,
     ambientIntensity: 0.22,
     exposure: 1.1,
     cloudTint: 0xd59ad8,
     cloudShadow: 0x40306e,
     stars: 1,
+    tiltShift: { amount: 3.5 },
+    envIntensity: 1.0,
     grade: {
       vignette: 0.42, saturation: 1.18, contrast: 1.12,
       shadowTint: 0x1d1650, highlightTint: 0xffd6f4, tintAmount: 0.16,
@@ -259,5 +269,63 @@ export class CloudField {
       if (c.obj.position.x > 190) c.obj.position.x = -190;
       if (c.obj.position.x < -190) c.obj.position.x = 190;
     }
+  }
+}
+
+/**
+ * Image-based lighting baked from the level's own sky gradient: renders a private SkyDome
+ * into a PMREM cube once per level. No HDR download. Only affects MeshStandardMaterial
+ * (glass ring, iPhone, titanium); the toon materials ignore scene.environment.
+ */
+export class SkyEnvironment {
+  private pmrem: THREE.PMREMGenerator;
+  private envScene = new THREE.Scene();
+  private dome: SkyDome;
+  /** One baked environment per preset: re-entering a level must not re-run the PMREM bake. */
+  private cache = new Map<SkyPreset, THREE.WebGLRenderTarget>();
+  private scene: THREE.Scene;
+
+  /** False on software renderers (CI / SwiftShader), where a PMREM bake stalls for seconds. */
+  public readonly enabled: boolean;
+
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+    this.scene = scene;
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.dome = new SkyDome(this.envScene);
+    const params = new URLSearchParams(window.location.search);
+    this.enabled = params.get('ibl') !== '0' && !SkyEnvironment.isSoftwareRenderer(renderer);
+  }
+
+  private static isSoftwareRenderer(renderer: THREE.WebGLRenderer): boolean {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    return /swiftshader|llvmpipe|software/i.test(name);
+  }
+
+  /** Bake every preset up front (behind the intro screen) so level switches never stall. */
+  public prebake(presets: SkyPreset[]) {
+    if (!this.enabled) return;
+    for (const p of presets) if ((p.envIntensity ?? 0) > 0) this.bake(p);
+  }
+
+  private bake(p: SkyPreset): THREE.WebGLRenderTarget {
+    let target = this.cache.get(p);
+    if (!target) {
+      this.dome.apply(p);
+      target = this.pmrem.fromScene(this.envScene, 0.04, 1, 1000);
+      this.cache.set(p, target);
+    }
+    return target;
+  }
+
+  public apply(p: SkyPreset) {
+    const intensity = p.envIntensity ?? 0;
+    if (!this.enabled || intensity <= 0) {
+      this.scene.environment = null;
+      return;
+    }
+    this.scene.environment = this.bake(p).texture;
+    this.scene.environmentIntensity = intensity;
   }
 }

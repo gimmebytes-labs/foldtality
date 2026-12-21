@@ -49,4 +49,9 @@ graph LR
 | 4 | Ink outlines | `src/postfx.ts` | ✅ |
 | 5 | Sky domes, clouds, canvas textures, per-level presets | `src/sky.ts`, `src/textures.ts` | ✅ |
 | 6 | Bloom & color grade, hit flashes | `src/postfx.ts`, `src/game.ts` | ✅ |
-| 7 | Performance pass (stable 60 FPS on mid-range laptops) | all | open |
+| 7 | Manga ink frames on Perfect Focus, chain ×3+, boss phase change and finale (`postfx.inkFrame`) | `src/postfx.ts` | ✅ |
+| 8 | Diorama tilt-shift in the table view, sharp band follows the sheet (`SkyPreset.tiltShift`) | `src/postfx.ts`, `src/sky.ts` | ✅ |
+| 9 | Image-based lighting baked from each sky (`SkyEnvironment`, `SkyPreset.envIntensity`); MeshStandardMaterial only, skipped on software renderers or with `?ibl=0` | `src/sky.ts` | ✅ |
+| 10 | Layered clouds the sheet flies through | `src/sky.ts` | open |
+| 11 | Macro shot with real depth of field at fold 9+ (needs a GPU measurement first) | `src/game/cameraRig.ts` | open |
+| 12 | Performance pass (stable 60 FPS on mid-range laptops) | all | open |
