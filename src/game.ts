@@ -10,7 +10,7 @@ import { sound } from './sound';
 import { CAMPAIGN_LEVELS, CampaignProgressManager } from './levels';
 import type { CampaignLevel } from './levels';
 import { PostFX } from './postfx';
-import { SkyDome, CloudField, SKY_PRESETS } from './sky';
+import { SKY_PRESETS } from './sky';
 import type { SkyPreset } from './sky';
 import { FXSystem } from './fx';
 import type { BossController } from './boss';
@@ -19,6 +19,11 @@ import { CameraRig } from './game/cameraRig';
 import { CreaseChain, MAX_FOLDS } from './game/creaseChain';
 import { FocusLock } from './game/focusLock';
 import { BossEncounter } from './game/bossEncounter';
+import { Atmosphere } from './game/atmosphere';
+import { WindField } from './game/wind';
+import { LockOnReticle, leadAngles } from './game/aim';
+import { collectTargets, birdTarget, pickTargetAt, listenForTaps, findBirdContact, specialsInReach } from './game/targeting';
+import type { ContactQuery } from './game/targeting';
 import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
@@ -37,13 +42,9 @@ export class FoldtalityGame {
   public renderer: THREE.WebGLRenderer;
   public postfx: PostFX;
   public fx: FXSystem;
-  private sky: SkyDome;
-  private clouds: CloudField;
-  private hemiLight!: THREE.HemisphereLight;
-  private sunLight!: THREE.DirectionalLight;
-  private ambientLight!: THREE.AmbientLight;
-  private fog: THREE.Fog;
-  public preset: SkyPreset = SKY_PRESETS.garden;
+  public atmosphere: Atmosphere;
+  public windField: WindField;
+  get preset(): SkyPreset { return this.atmosphere.preset; }
 
   public environment: Environment;
   public birdManager: BirdManager;
@@ -56,8 +57,7 @@ export class FoldtalityGame {
   public autoAim = true;
   public targetedBird: BirdData | null = null;
   public currentTarget: TargetItem | null = null;
-  private lockOnReticle: THREE.Group;
-  private reticleMat: THREE.MeshBasicMaterial;
+  private reticle: LockOnReticle;
 
   public pitchDeg = 32;
   public yawDeg = 0;
@@ -76,11 +76,7 @@ export class FoldtalityGame {
   public lastShotAccuracy = 0.5;
   public lastShotPerfect = false;
 
-  // Wind
-  public wind = new THREE.Vector3();
-  private windTime = 0;
-  private windStreaks: THREE.InstancedMesh;
-  private windStreakData: { pos: THREE.Vector3; len: number }[] = [];
+  get wind(): THREE.Vector3 { return this.windField.wind; }
 
   // Flight bookkeeping
   public flightDuration = 0;
@@ -126,13 +122,10 @@ export class FoldtalityGame {
   get isCharging() { return this.focus.isCharging; }
   get focusTime() { return this.focus.focusTime; }
   get focusScale() { return this.focus.focusScale; }
-  private mouse = new THREE.Vector2();
 
   constructor(container: HTMLElement) {
     this.container = container;
     this.scene = new THREE.Scene();
-    this.fog = new THREE.Fog(0xc4e0f2, 70, 300);
-    this.scene.fog = this.fog;
 
     this.rig = new CameraRig(window.innerWidth / window.innerHeight);
     this.camera = this.rig.camera;
@@ -147,9 +140,7 @@ export class FoldtalityGame {
     this.container.appendChild(this.renderer.domElement);
 
     this.postfx = new PostFX(this.renderer, this.scene, this.camera);
-    this.sky = new SkyDome(this.scene);
-    this.clouds = new CloudField(this.scene, 16);
-    this.setupLighting();
+    this.atmosphere = new Atmosphere(this.scene, this.renderer, this.postfx);
     this.fx = new FXSystem(this.scene, this.camera);
 
     this.environment = new Environment(this.scene);
@@ -161,15 +152,15 @@ export class FoldtalityGame {
       this.environment.shakeMug(folds >= 9 ? 1.6 : 1.1);
     };
 
-    const { reticleGroup, reticleMat } = this.createLockOnReticle();
-    this.lockOnReticle = reticleGroup;
-    this.reticleMat = reticleMat;
-    this.scene.add(this.lockOnReticle);
-
-    this.windStreaks = this.createWindStreaks();
+    this.reticle = new LockOnReticle(this.scene);
+    this.windField = new WindField(this.scene);
 
     window.addEventListener('resize', this.onWindowResize.bind(this));
-    this.setupPointerTargeting();
+    // Short tap on a target locks onto it. The mouse never drives pitch/yaw.
+    listenForTaps(() => this.phase === 'aiming', (x, y) => {
+      const t = pickTargetAt(this.getAllTargets(), this.camera, x, y);
+      if (t) this.selectTarget(t);
+    });
     this.startCampaignLevel(1);
 
     this.lastTime = performance.now();
@@ -179,134 +170,6 @@ export class FoldtalityGame {
   // ---------------------------------------------------------------------------
   // Setup
   // ---------------------------------------------------------------------------
-
-  private setupLighting() {
-    this.hemiLight = new THREE.HemisphereLight(0xd8ecff, 0x7c9a5c, 0.9);
-    this.scene.add(this.hemiLight);
-
-    this.sunLight = new THREE.DirectionalLight(0xfff0d4, 2.0);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 200;
-    this.sunLight.shadow.camera.left = -40;
-    this.sunLight.shadow.camera.right = 40;
-    this.sunLight.shadow.camera.top = 40;
-    this.sunLight.shadow.camera.bottom = -40;
-    this.sunLight.shadow.bias = -0.0004;
-    this.sunLight.shadow.normalBias = 0.02;
-    this.scene.add(this.sunLight);
-    this.scene.add(this.sunLight.target);
-
-    this.ambientLight = new THREE.AmbientLight(0xfff8ee, 0.2);
-    this.scene.add(this.ambientLight);
-  }
-
-  private applyPreset(p: SkyPreset) {
-    this.preset = p;
-    this.sky.apply(p);
-    this.fog.color.setHex(p.fogColor);
-    this.fog.near = p.fogNear;
-    this.fog.far = p.fogFar;
-    this.scene.background = new THREE.Color(p.fogColor);
-    this.hemiLight.color.setHex(p.hemiSky);
-    this.hemiLight.groundColor.setHex(p.hemiGround);
-    this.hemiLight.intensity = p.hemiIntensity;
-    this.sunLight.color.setHex(p.sunLight);
-    this.sunLight.intensity = p.sunIntensity;
-    // Keep the shadow-casting light high enough for readable table shadows even at golden hour.
-    const dir = p.sunDir.clone();
-    dir.y = Math.max(dir.y, 0.45);
-    dir.normalize();
-    this.sunLight.position.copy(dir.multiplyScalar(70));
-    this.sunLight.target.position.set(0, 0, -6);
-    this.ambientLight.color.setHex(p.ambient);
-    this.ambientLight.intensity = p.ambientIntensity;
-    this.renderer.toneMappingExposure = p.exposure;
-    this.clouds.setTint(p.cloudTint, p.cloudShadow);
-    this.postfx.setGrade(p.grade);
-  }
-
-  private createLockOnReticle() {
-    const group = new THREE.Group();
-    const reticleMat = new THREE.MeshBasicMaterial({
-      color: 0x30d158, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthTest: false, toneMapped: false
-    });
-    group.add(new THREE.Mesh(new THREE.RingGeometry(1.6, 1.75, 40), reticleMat));
-    const tickGeo = new THREE.PlaneGeometry(0.22, 0.6);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      const tick = new THREE.Mesh(tickGeo, reticleMat);
-      tick.position.set(Math.cos(a) * 2.05, Math.sin(a) * 2.05, 0);
-      tick.rotation.z = a + Math.PI / 2;
-      group.add(tick);
-    }
-    group.renderOrder = 20;
-    group.visible = false;
-    return { reticleGroup: group, reticleMat };
-  }
-
-  private createWindStreaks(): THREE.InstancedMesh {
-    const geo = new THREE.PlaneGeometry(1, 0.035);
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-    });
-    const count = 60;
-    const mesh = new THREE.InstancedMesh(geo, mat, count);
-    mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) {
-      this.windStreakData.push({
-        pos: new THREE.Vector3((Math.random() - 0.5) * 60, 2 + Math.random() * 26, -4 - Math.random() * 30),
-        len: 1.5 + Math.random() * 3
-      });
-    }
-    this.scene.add(mesh);
-    return mesh;
-  }
-
-  /** Short tap on a bird locks onto it. The mouse never drives pitch/yaw. */
-  private setupPointerTargeting() {
-    let startX = 0;
-    let startY = 0;
-    let downTime = 0;
-    let down = false;
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (this.phase !== 'aiming') return;
-      const target = e.target as HTMLElement;
-      if (target.closest?.('.ui-interactive')) return;
-      const p = 'touches' in e ? e.touches[0] : e;
-      startX = p.clientX;
-      startY = p.clientY;
-      downTime = performance.now();
-      down = true;
-    };
-    const onUp = (e: MouseEvent | TouchEvent) => {
-      if (!down) return;
-      down = false;
-      const p = 'changedTouches' in e ? e.changedTouches[0] : (e as MouseEvent);
-      const moved = Math.abs(p.clientX - startX) + Math.abs(p.clientY - startY);
-      if (performance.now() - downTime < 250 && moved < 12) this.checkRaycastTarget(p.clientX, p.clientY);
-    };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('mouseup', onUp);
-    window.addEventListener('touchstart', onDown, { passive: true });
-    window.addEventListener('touchend', onUp);
-  }
-
-  private checkRaycastTarget(clientX: number, clientY: number) {
-    this.mouse.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
-    let best: TargetItem | null = null;
-    let bestDist = 0.28;
-    for (const t of this.getAllTargets()) {
-      const sp = t.position.clone().project(this.camera);
-      const d = Math.hypot(sp.x - this.mouse.x, sp.y - this.mouse.y);
-      if (d < bestDist && sp.z < 1) {
-        bestDist = d;
-        best = t;
-      }
-    }
-    if (best) this.selectTarget(best);
-  }
 
   /** @internal used by game modules */
   public emit(e: GameEvent) {
@@ -341,15 +204,7 @@ export class FoldtalityGame {
   // ---------------------------------------------------------------------------
 
   public getAllTargets(): TargetItem[] {
-    const targets: TargetItem[] = [];
-    for (const b of this.birdManager.birds) {
-      if (!b.alive) continue;
-      targets.push({ id: `bird-${b.mesh.uuid}`, kind: 'bird', name: b.title, position: b.mesh.position, speed: b.speed, bird: b });
-    }
-    for (const st of this.environment.getSpecialTargets()) {
-      targets.push({ id: st.id, kind: st.kind, name: st.name, position: st.getPosition(), speed: 0, special: st });
-    }
-    return targets;
+    return collectTargets(this.birdManager, this.environment);
   }
 
   public getTargetName(): string {
@@ -407,7 +262,7 @@ export class FoldtalityGame {
     const folds = this.paper.folds;
     if (this.currentLevel?.id !== 3 && folds >= 11) {
       const sat = this.birdManager.ensureSatelliteSpawned();
-      this.selectTarget({ id: `bird-${sat.mesh.uuid}`, kind: 'bird', name: sat.title, position: sat.mesh.position, speed: sat.speed, bird: sat });
+      this.selectTarget(birdTarget(sat));
     } else {
       if (this.targetedBird && !this.targetedBird.alive) {
         this.targetedBird = null;
@@ -430,7 +285,7 @@ export class FoldtalityGame {
     this.isChaosSpectating = false;
     this.phase = 'folding';
     this.paper.setSlingshotVisible(false);
-    this.lockOnReticle.visible = false;
+    this.reticle.hide();
     this.foldYawOffset = 0;
     this.foldPitchOffset = 0;
     this.isManualAiming = false;
@@ -658,7 +513,7 @@ export class FoldtalityGame {
 
     this.addTrauma(0.12 + this.paper.folds * 0.02);
     this.rig.kickFov(3);
-    this.lockOnReticle.visible = false;
+    this.reticle.hide();
     this.paper.launch(this.pitchDeg, this.yawDeg, this.powerPercent);
     this.onPhaseChange?.(this.phase);
     this.stats();
@@ -935,7 +790,7 @@ export class FoldtalityGame {
     this.fx.clear();
 
     this.environment.setLevel(lvl.id);
-    this.applyPreset(SKY_PRESETS[lvl.sky]);
+    this.atmosphere.apply(SKY_PRESETS[lvl.sky]);
     this.birdManager.loadLevelSpawns([...lvl.spawns, ...lvl.ambient]);
     this.encounter.setup();
     if (lvl.id === 3) this.environment.applePark.setAlertLevel(0);
@@ -999,7 +854,7 @@ export class FoldtalityGame {
 
   private updateAim(delta: number) {
     if (this.phase !== 'aiming') {
-      this.lockOnReticle.visible = false;
+      this.reticle.hide();
       return;
     }
     if (this.targetedBird && !this.targetedBird.alive) {
@@ -1012,7 +867,7 @@ export class FoldtalityGame {
     }
     const lock = this.getLockPosition();
     if (!lock) {
-      this.lockOnReticle.visible = false;
+      this.reticle.hide();
       return;
     }
 
@@ -1027,28 +882,12 @@ export class FoldtalityGame {
       const acc = FoldtalityGame.accuracyForScale(this.focusScale);
       color = this.focus.isPerfect ? 0xffd60a : new THREE.Color(0xff453a).lerp(new THREE.Color(0x30d158), acc).getHex();
     }
-    this.reticleMat.color.setHex(color);
-    const dist = this.camera.position.distanceTo(lock);
-    const distScale = THREE.MathUtils.clamp(dist / 18, 0.6, 3);
-    this.lockOnReticle.scale.setScalar(scale * distScale * 0.6);
-    this.lockOnReticle.visible = true;
-    this.lockOnReticle.position.copy(lock);
-    this.lockOnReticle.lookAt(this.camera.position);
-    this.lockOnReticle.rotateZ(performance.now() * 0.0022);
+    this.reticle.show(lock, this.camera, color, scale);
 
     if (this.isManualAiming && (this.keysPressed.ArrowUp || this.keysPressed.ArrowDown || this.keysPressed.ArrowLeft || this.keysPressed.ArrowRight)) return;
 
     // iAim lead: aim at the predicted intercept point.
-    const from = this.paper.mesh.position;
-    const t = Math.max(0.05, from.distanceTo(lock) / this.flightSpeedEstimate());
-    const speed = bird ? bird.speed : 0;
-    const px = lock.x + speed * t * 0.98;
-    const py = lock.y + 0.5 * 9.81 * t * t * 0.25;
-    const dx = px - from.x;
-    const dy = py - from.y;
-    const dz = lock.z - from.z;
-    const yaw = THREE.MathUtils.radToDeg(Math.atan2(-dx, -dz));
-    const pitch = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.atan2(dy, Math.hypot(dx, dz))), 5, 80);
+    const { yaw, pitch } = leadAngles(this.paper.mesh.position, lock, bird ? bird.speed : 0, this.flightSpeedEstimate());
     const k = 1 - Math.pow(0.0005, delta);
     this.yawDeg = THREE.MathUtils.lerp(this.yawDeg, yaw, k);
     this.pitchDeg = THREE.MathUtils.lerp(this.pitchDeg, pitch, k);
@@ -1062,31 +901,16 @@ export class FoldtalityGame {
     if (tick) sound.playFocusTick(acc);
   }
 
-  private updateWind(delta: number) {
-    const w = this.currentLevel?.wind ?? { base: 0, gust: 0, frequency: 0.1 };
-    this.windTime += delta;
-    const gust = Math.sin(this.windTime * Math.PI * 2 * w.frequency) * 0.7 + Math.sin(this.windTime * Math.PI * 2 * w.frequency * 2.7 + 1.3) * 0.3;
-    this.wind.set(w.base + gust * w.gust, 0, Math.cos(this.windTime * 0.37) * w.gust * 0.25);
-
-    // Visible wind streaks scaled by wind strength.
-    const strength = Math.min(1, Math.abs(this.wind.x) / 5);
-    const mat = this.windStreaks.material as THREE.MeshBasicMaterial;
-    mat.opacity = strength * 0.35;
-    this.windStreaks.visible = strength > 0.08;
-    if (!this.windStreaks.visible) return;
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    for (let i = 0; i < this.windStreakData.length; i++) {
-      const d = this.windStreakData[i];
-      d.pos.x += this.wind.x * delta * 4;
-      if (d.pos.x > 32) d.pos.x = -32;
-      if (d.pos.x < -32) d.pos.x = 32;
-      s.set(d.len * (0.4 + strength), 1, 1);
-      m.compose(d.pos, q, s);
-      this.windStreaks.setMatrixAt(i, m);
-    }
-    this.windStreaks.instanceMatrix.needsUpdate = true;
+  /** After a hit the sheet tumbles for a moment, then the flight ends. */
+  private scheduleHitEnd() {
+    if (this.hitEndFlightTimer) return;
+    this.hitEndFlightTimer = window.setTimeout(() => {
+      this.hitEndFlightTimer = null;
+      if (this.paper.isFlying) {
+        this.paper.isFlying = false;
+        this.handleFlightFinished();
+      }
+    }, 900);
   }
 
   private updateFlight(delta: number) {
@@ -1115,41 +939,30 @@ export class FoldtalityGame {
       finished = true;
     }
 
-    const paperPos = this.paper.mesh.position;
     const stats = this.paper.getStats();
-    const paperRadius = Math.max(stats.width, stats.length) * 0.5;
-    const tolerance = 0.5 + 1.5 * acc;
 
     if (!this.hitTargetThisFlight) {
-      for (const bird of this.birdManager.birds) {
-        if (!bird.alive) continue;
-        // A locked boss or satellite shot should not be intercepted by small birds on the way.
-        if ((this.targetedBird?.type === 'iphone_duo' || this.targetedBird?.type === 'satellite') && bird !== this.targetedBird) continue;
-        const hitPos = bird.type === 'iphone_duo' && this.boss && this.boss.phase >= 2 ? this.boss.weakSpotPosition() : bird.mesh.position;
-        const radius = bird.type === 'iphone_duo' && this.boss && this.boss.phase >= 2 ? bird.radius * 0.7 : bird.radius;
-        if (paperPos.distanceTo(hitPos) < radius + paperRadius + tolerance) {
-          if (bird.type === 'iphone_duo') this.encounter.onBossHit(bird);
-          else if (this.birdManager.hitBird(bird, this.paper.velocity, 1)) this.onBirdHit(bird);
-          this.paper.velocity.multiplyScalar(0.3);
-          this.paper.velocity.y = -3;
-          if (!this.hitEndFlightTimer) {
-            this.hitEndFlightTimer = window.setTimeout(() => {
-              this.hitEndFlightTimer = null;
-              if (this.paper.isFlying) {
-                this.paper.isFlying = false;
-                this.handleFlightFinished();
-              }
-            }, 900);
-          }
-          this.stats();
-          break;
-        }
+      const locked = this.targetedBird;
+      const query: ContactQuery = {
+        paperPos: this.paper.mesh.position,
+        paperRadius: Math.max(stats.width, stats.length) * 0.5,
+        tolerance: 0.5 + 1.5 * acc,
+        exclusiveTarget: locked && (locked.type === 'iphone_duo' || locked.type === 'satellite') ? locked : null,
+        hitSphere: (b) => b.type === 'iphone_duo' && this.boss && this.boss.phase >= 2
+          ? { pos: this.boss.weakSpotPosition(), radius: b.radius * 0.7 }
+          : { pos: b.mesh.position, radius: b.radius }
+      };
+      const bird = findBirdContact(this.birdManager.birds, query);
+      if (bird) {
+        if (bird.type === 'iphone_duo') this.encounter.onBossHit(bird);
+        else if (this.birdManager.hitBird(bird, this.paper.velocity, 1)) this.onBirdHit(bird);
+        this.paper.velocity.multiplyScalar(0.3);
+        this.paper.velocity.y = -3;
+        this.scheduleHitEnd();
+        this.stats();
       }
-    }
-
-    if (!this.hitTargetThisFlight) {
-      for (const st of this.environment.getSpecialTargets()) {
-        if (paperPos.distanceTo(st.getPosition()) < paperRadius + st.radius + tolerance * 0.5) {
+      if (!this.hitTargetThisFlight) {
+        for (const st of specialsInReach(this.environment.getSpecialTargets(), query)) {
           const pts = st.hit();
           if (pts > 0) {
             this.onSpecialHit(st, pts);
@@ -1193,8 +1006,8 @@ export class FoldtalityGame {
     this.environment.update(delta);
     this.birdManager.update(delta);
     this.boss?.update(delta, !this.levelEnded && this.rig.finaleTimer <= 0);
-    this.clouds.update(delta, this.wind.x);
-    this.updateWind(delta);
+    this.atmosphere.clouds.update(delta, this.wind.x);
+    this.windField.update(delta, this.currentLevel?.wind);
     this.handleArrowKeys(realDelta);
     this.updateAim(realDelta);
     this.updateFocus(realDelta);
@@ -1214,7 +1027,7 @@ export class FoldtalityGame {
     this.updateFlight(delta);
     this.fx.update(delta);
     this.updateCamera(realDelta);
-    this.sky.update(this.camera);
+    this.atmosphere.sky.update(this.camera);
     this.postfx.render(realDelta);
   }
 }
