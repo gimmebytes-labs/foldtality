@@ -41,10 +41,11 @@ export class IPhoneDuoModel {
     const titaniumColor = 0x3d3f44; // Space Black Titanium
     this.leftChassisMat = createToonMaterial({ color: titaniumColor });
     this.rightChassisMat = createToonMaterial({ color: titaniumColor });
-    const darkGlassMat = createToonMaterial({ color: 0x1c1d1f });
+    // Titanium-tinted back glass: the closed phone shows its back to the player, so it must read clearly against the night sky.
+    const darkGlassMat = createToonMaterial({ color: 0x8a8fa8, emissive: 0x3a3f58, emissiveIntensity: 0.6 });
     const lensRingMat = createToonMaterial({ color: 0x7f8c8d });
     const lensGlassMat = createToonMaterial({ color: 0x0a0a0a });
-    const appleLogoMat = createToonMaterial({ color: 0xffffff });
+    const appleLogoMat = createToonMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
 
     const panelWidth = 1.05;
     const panelHeight = 2.1;
@@ -236,7 +237,7 @@ export class IPhoneDuoModel {
       ctx.fillStyle = '#ff9f0a';
       ctx.fillText('0x01: FoldSensor.dll', 130, 285);
       ctx.fillText('0x02: TitaniumBend()', 130, 315);
-      ctx.fillText('0x03: OverFaltOverflow', 130, 345);
+      ctx.fillText('0x03: OverFoldOverflow', 130, 345);
       ctx.fillStyle = '#ff453a';
       ctx.fillText('FATAL: 180° DESYNC', 130, 385);
 
@@ -256,7 +257,7 @@ export class IPhoneDuoModel {
       ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillStyle = '#aeaeb2';
       ctx.fillText('Connect to iTunes / Finder', 385, 200);
-      ctx.fillText('Scharnier öffnet sich!', 385, 230);
+      ctx.fillText('Hinge is opening!', 385, 230);
 
       ctx.fillStyle = 'rgba(255, 159, 10, 0.15)';
       ctx.beginPath();
@@ -268,7 +269,7 @@ export class IPhoneDuoModel {
       ctx.fillText('⚡ PHASE 2: OPENING', 385, 320);
       ctx.fillStyle = '#ff453a';
       ctx.font = 'bold 14px monospace';
-      ctx.fillText('NOCH 2 KRITISCHE HITS!', 385, 360);
+      ctx.fillText('CORE EXPOSED!', 385, 360);
       ctx.restore();
     } else if (this.screenMode === 'panic') {
       // 📱 Phase 3: Unfolded Frantic Tim Cook Call & 1% Battery
@@ -288,7 +289,7 @@ export class IPhoneDuoModel {
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('BATTERIE KRITISCH', 130, 155);
+      ctx.fillText('BATTERY CRITICAL', 130, 155);
 
       ctx.fillStyle = 'rgba(255, 69, 58, 0.2)';
       ctx.beginPath();
@@ -297,14 +298,14 @@ export class IPhoneDuoModel {
 
       ctx.fillStyle = '#ff453a';
       ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('🚨 FALT-EMERGENCY', 130, 235);
+      ctx.fillText('🚨 FOLD EMERGENCY', 130, 235);
       ctx.fillStyle = '#ffffff';
       ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillText('DUAL-SCREEN ACTIVE', 130, 275);
       ctx.fillStyle = '#ffd60a';
-      ctx.fillText('FRANTIC ZICK-ZACK!', 130, 315);
+      ctx.fillText('FRANTIC ZIG-ZAG!', 130, 315);
       ctx.fillStyle = '#ff9f0a';
-      ctx.fillText('LETZTER KRITISCHER HIT!', 130, 365);
+      ctx.fillText('ONE HIT LEFT!', 130, 365);
 
       // Center separator
       ctx.fillStyle = '#000000';
@@ -313,7 +314,7 @@ export class IPhoneDuoModel {
       // Right Screen: Tim Cook Calling!
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('Eingehender Anruf 📞', 385, 80);
+      ctx.fillText('Incoming call 📞', 385, 80);
 
       ctx.fillStyle = '#30d158';
       ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -331,7 +332,7 @@ export class IPhoneDuoModel {
 
       ctx.fillStyle = '#ffd60a';
       ctx.font = 'italic bold 14px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('„Stop folding the phone!', 385, 225);
+      ctx.fillText('“Stop folding the phone!', 385, 225);
       ctx.fillText('You are holding it wrong!”', 385, 255);
       ctx.fillStyle = '#30d158';
       ctx.fillText('— Tim', 385, 285);
@@ -398,7 +399,7 @@ export class IPhoneDuoModel {
       ctx.fillText('d = 0.1mm • 2ⁿ', 130, 345);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('📱 FALT-STATUS: OK', 130, 385);
+      ctx.fillText('📱 FOLD STATUS: OK', 130, 385);
 
       // Right display: "ONE MORE THING" Banner & Siri Orb
       ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
@@ -448,6 +449,11 @@ export class IPhoneDuoModel {
   // Update physical hinge rotation of both halves
   public applyFoldAngle(angle: number) {
     this.currentFoldAngle = angle;
+    // Counter-rotate the whole phone so the closed device faces the camera with its
+    // display instead of showing its edge, and keep it centered while it opens.
+    const closed = THREE.MathUtils.clamp(angle / (Math.PI * 0.48), 0, 1);
+    this.rootGroup.rotation.y = -angle;
+    this.rootGroup.position.x = 0.525 * closed;
     // Left half pivots around Y: closed rotates into +Z, open is flat (rotation.y = 0)
     this.leftHalf.rotation.y = angle;
     // Right half pivots symmetrically around Y

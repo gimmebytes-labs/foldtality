@@ -35,6 +35,8 @@ export class BirdManager {
   private scene: THREE.Scene;
   private paperShreds: THREE.Group[] = [];
   private chirpTimer: number = 2.0;
+  /** Bumped on every level load so delayed respawns from a previous level are dropped. */
+  private generation = 0;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -59,7 +61,7 @@ export class BirdManager {
     // 4. Origami Stealth Flieger humming at top altitude (26m - 32m altitude)
     this.spawnBird('drone', 27.0, 5, -20);
 
-    // 5. COMMERCIAL AIRLINERS: Two Faltality Airlines jets cruising majestically!
+    // 5. COMMERCIAL AIRLINERS: Two Foldtality Airlines jets cruising majestically!
     this.spawnBird('airplane', 18.5, -15, -19);
     this.spawnBird('airplane', 24.0, 20, -22);
 
@@ -67,31 +69,9 @@ export class BirdManager {
     // It is an exclusive Endgame easter egg that only enters orbit once the player reaches 11+ folds!
   }
 
-  // Spawn maritime flocks for Level 2: Ostsee-Küste
-  public loadCoastFlocks() {
-    this.clearAllBirds();
-
-    // 1. Low-skimming coastal seagulls diving over waves (3.5m - 6.5m altitude)
-    this.spawnBird('seagull', 4.5, -14, -12);
-    this.spawnBird('seagull', 5.8, 12, -14);
-    this.spawnBird('seagull', 6.2, -4, -11);
-
-    // 2. High-circling seagulls in thermal updrafts (9m - 16m altitude)
-    this.spawnBird('seagull', 10.5, -18, -17);
-    this.spawnBird('seagull', 13.0, 22, -16);
-    this.spawnBird('seagull', 15.8, 0, -20);
-
-    // 3. Pier pigeons pecking near wooden pilings
-    this.spawnBird('pigeon', 3.6, 8, -9);
-
-    // 4. Beach advertising prop aircraft
-    const bannerPlane = this.spawnBird('airplane', 18.5, -16, -21);
-    bannerPlane.title = 'Faltality Küsten-Flieger';
-    bannerPlane.speed = 4.2;
-  }
-
   // Clear all birds from the 3D scene
   public clearAllBirds() {
+    this.generation++;
     for (let i = this.birds.length - 1; i >= 0; i--) {
       this.scene.remove(this.birds[i].mesh);
     }
@@ -133,7 +113,7 @@ export class BirdManager {
     this.evacuateAirspaceForBoss();
     const existing = this.birds.find(b => b.type === 'iphone_duo' && b.alive);
     if (existing) return existing;
-    return this.spawnBird('iphone_duo', 18.0, 0, -16.0);
+    return this.spawnBird('iphone_duo', 14.5, 0, -16.0);
   }
 
   // Remove the satellite when player resets paper back to 0 folds
@@ -159,7 +139,7 @@ export class BirdManager {
     let radius = 1.4;
     let speed = 4.5;
     let scoreValue = 100;
-    let title = 'Origami-Taube';
+    let title = 'Origami Pigeon';
 
     if (type === 'goose') {
       const parts = this.createOrigamiCrane();
@@ -171,7 +151,7 @@ export class BirdManager {
       radius = 1.8;
       speed = 6.0 + Math.random() * 2.0;
       scoreValue = 250;
-      title = 'Japanischer Origami-Kranich';
+      title = '🕊️ Origami Crane';
     } else if (type === 'pigeon') {
       const parts = this.createOrigamiPigeon();
       group.add(parts.bodyGroup);
@@ -182,7 +162,7 @@ export class BirdManager {
       radius = 1.3;
       speed = 4.5 + Math.random() * 1.5;
       scoreValue = 100;
-      title = 'Origami-Stadttaube';
+      title = '🐦 Origami Pigeon';
     } else if (type === 'seagull') {
       const parts = this.createOrigamiSeagull();
       group.add(parts.bodyGroup);
@@ -193,7 +173,7 @@ export class BirdManager {
       radius = 1.8;
       speed = 7.5 + Math.random() * 2.5;
       scoreValue = 400;
-      title = 'Origami-Küstenseemöwe';
+      title = '🪽 Origami Seagull';
     } else if (type === 'airplane') {
       const parts = this.createOrigamiAirplane();
       group.add(parts.bodyGroup);
@@ -204,7 +184,7 @@ export class BirdManager {
       radius = 4.2;
       speed = 8.5;
       scoreValue = 2500;
-      title = '✈️ Faltality Airlines Flug FL-404';
+      title = '✈️ Foldtality Airlines FL-404';
     } else if (type === 'satellite') {
       const parts = this.createOrigamiSatellite();
       group.add(parts.bodyGroup);
@@ -216,7 +196,7 @@ export class BirdManager {
       radius = 5.5; // Very generous target radius
       speed = 3.6;
       scoreValue = 10000;
-      title = '🛰️ Tim Cook Keynote-Satellit (iSat One)';
+      title = '🛰️ Keynote Satellite (iSat One)';
     } else if (type === 'iphone_duo') {
       const phone = new IPhoneDuoModel();
       group.add(phone.rootGroup);
@@ -224,13 +204,13 @@ export class BirdManager {
       leftWing = phone.leftHalf;
       rightWing = phone.rightHalf;
       head = phone.hingeMesh;
-      group.scale.set(7.5, 7.5, 7.5); // TITANIC KEYNOTE FLAGSHIP!
-      radius = 8.5; // Massive target radius for epic gameplay
+      group.scale.set(6.2, 6.2, 6.2); // Keynote-flagship sized boss
+      radius = 6.5; // Large but no longer impossible to miss
       speed = 3.6; // Majestic, menacing cruise
       scoreValue = 25000;
       title = '📱 Apple iPhone Duo (Titanium Hinge)';
-      health = 3;
-      maxHealth = 3;
+      health = 12;
+      maxHealth = 12;
       bossPhase = 'closed';
     } else {
       // High-End Origami Drone / Stealth Dart
@@ -243,7 +223,7 @@ export class BirdManager {
       radius = 2.2;
       speed = 9.5;
       scoreValue = 1000;
-      title = 'iFold Origami Stealth Dart';
+      title = '🛸 Courier Drone';
     }
 
     const x = startX !== undefined ? startX : (Math.random() > 0.5 ? -55 : 55);
@@ -523,7 +503,7 @@ export class BirdManager {
     return { bodyGroup, leftWing: leftWingGroup, rightWing: rightWingGroup, head: canopy };
   }
 
-  // 5. Origami Commercial Airliner (Faltality Airlines FL-404)
+  // 5. Origami Commercial Airliner (Foldtality Airlines FL-404)
   private createOrigamiAirplane() {
     const bodyGroup = new THREE.Group();
     const leftWingGroup = new THREE.Group();
@@ -896,55 +876,22 @@ export class BirdManager {
     if (!bird.alive) return false;
 
     if (bird.type === 'iphone_duo') {
-      const isCritical = damage >= 2;
-      if (!isCritical) {
-        // Non-critical throw deflected by Ceramic Shield!
-        bird.iphoneDuoModel?.triggerDamageFlash();
-        sound.playFoilClang();
+      // Phase rules (shields, weak spot, rays) live in BossController. Here we only
+      // apply the final damage number and run the defeat sequence.
+      const hp = Math.max(0, (bird.health ?? 12) - Math.max(0, damage));
+      bird.health = hp;
+      bird.iphoneDuoModel?.triggerDamageFlash();
+      if (hp > 0) {
+        this.spawnPaperExplosion(bird.mesh.position, bird.type);
         return false;
       }
-
-      // Critical Hit!
-      const currentHp = bird.health ?? 3;
-      if (currentHp > 1) {
-        bird.health = currentHp - 1;
-        bird.iphoneDuoModel?.triggerDamageFlash();
-
-        if (bird.health === 2) {
-          // Hit 1: TRIGGER THE UNFOLD MODE! Hinge opens to flat 180° dual-screen!
-          bird.bossPhase = 'unfolded';
-          if (bird.iphoneDuoModel) {
-            bird.iphoneDuoModel.targetFoldAngle = 0; // FULL 180° UNFOLD!
-            bird.iphoneDuoModel.triggerCrashScreen();
-          }
-          sound.playHingeMechanical();
-          sound.playAppleErrorAlert();
-        } else if (bird.health === 1) {
-          // Hit 2: Frantic Mode! Boss accelerates into Zick-Zack with Tim Cook calling
-          bird.bossPhase = 'unfolded';
-          if (bird.iphoneDuoModel) {
-            bird.iphoneDuoModel.targetFoldAngle = 0;
-            bird.iphoneDuoModel.triggerPanicScreen();
-          }
-          bird.speed = (bird.speed > 0 ? 1 : -1) * 5.4;
-          sound.playHingeMechanical();
-          sound.playMacStartupChime();
-        }
-
-        this.spawnPaperExplosion(bird.mesh.position, bird.type);
-        return false; // Multi-phase boss still alive
-      }
-
-      // Final fatal 3rd critical hit!
-      bird.health = 0;
       bird.alive = false;
       bird.bossPhase = 'defeated';
       if (bird.iphoneDuoModel) {
-        bird.iphoneDuoModel.targetFoldAngle = -Math.PI * 0.25; // Hinge breaks backwards!
+        bird.iphoneDuoModel.targetFoldAngle = -Math.PI * 0.25; // Hinge snaps backwards
       }
-      bird.hitVelocity.copy(impactVelocity).multiplyScalar(0.25);
-      bird.hitVelocity.y = 5.0;
-
+      bird.hitVelocity.copy(impactVelocity).multiplyScalar(0.12);
+      bird.hitVelocity.y = 3.0;
       sound.playBossVictoryFanfare();
       this.spawnPaperExplosion(bird.mesh.position, bird.type);
       this.attachParachute(bird);
@@ -1018,35 +965,8 @@ export class BirdManager {
             bird.speed = Math.abs(bird.speed);
           }
         } else if (bird.type === 'iphone_duo') {
-          // Update 3D foldable model animation
+          // Movement and attacks are driven by BossController; only animate the model.
           bird.iphoneDuoModel?.update(delta);
-
-          if (bird.health === 1) {
-            // ⚡ Hit 2 reached: Frantic Zick-Zack Mode!
-            // Fast sinusoidal wave in Y and subtle wave in Z with playful banking
-            bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.mesh.position.x * 0.28) * 1.7;
-            bird.mesh.position.z = -16.0 + Math.cos(bird.mesh.position.x * 0.22) * 2.2;
-            bird.mesh.rotation.z = Math.sin(bird.mesh.position.x * 0.28) * 0.22;
-          } else {
-            // Normal cruise across the sky
-            bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.mesh.position.x * 0.12) * 0.8;
-            bird.mesh.position.z = -16.0;
-            bird.mesh.rotation.z = Math.sin(bird.mesh.position.x * 0.06) * 0.1;
-          }
-
-          // Tilt down towards player on ground so displays are in direct line of sight!
-          bird.mesh.rotation.x = 0.38;
-          // Gentle banking in cruise direction (sleek subtle tilt instead of 90 degrees)
-          bird.mesh.rotation.y = (bird.speed > 0 ? 0.08 : -0.08);
-
-          // Cruise back and forth smoothly across center sky between -20 and +20
-          if (bird.mesh.position.x > 20) {
-            bird.mesh.position.x = 20;
-            bird.speed = -Math.abs(bird.speed);
-          } else if (bird.mesh.position.x < -20) {
-            bird.mesh.position.x = -20;
-            bird.speed = Math.abs(bird.speed);
-          }
         } else if (bird.type === 'airplane') {
           // Airliner gentle bank and cloud cruising
           bird.mesh.rotation.z = Math.sin(bird.mesh.position.x * 0.05) * 0.08;
@@ -1098,8 +1018,10 @@ export class BirdManager {
           this.birds.splice(i, 1);
           const isBossPresent = this.birds.some(b => b.alive && b.type === 'iphone_duo');
           if (bird.type !== 'satellite' && bird.type !== 'iphone_duo' && !isBossPresent) {
+            const gen = this.generation;
             setTimeout(() => {
-              this.spawnBird(bird.type, bird.baseAltitude, 0, -14.5);
+              if (gen !== this.generation) return;
+              this.spawnBird(bird.type, bird.baseAltitude, Math.random() > 0.5 ? -40 : 40, -14 - Math.random() * 6);
             }, 2000);
           }
         }
