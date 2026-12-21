@@ -73,6 +73,8 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
     const before = await page.evaluate(() => {
       const g = (window as any).__foldtality_game;
       if (g.phase !== 'aiming') g.enterAimingMode();
+      // Isolate mouse input from the iAim tracking loop, which re-acquires targets every frame.
+      g.autoAim = false;
       g.targetedBird = null;
       g.currentTarget = null;
       return { pitch: g.pitchDeg, yaw: g.yawDeg, phase: g.phase };

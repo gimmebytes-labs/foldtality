@@ -1191,7 +1191,7 @@ export class FoldtalityGame {
       this.targetedBird = null;
       this.currentTarget = null;
     }
-    if (!this.targetedBird && !this.currentTarget) {
+    if (this.autoAim && !this.targetedBird && !this.currentTarget) {
       const t = this.defaultTarget();
       if (t) this.selectTarget(t);
     }
