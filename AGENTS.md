@@ -6,7 +6,7 @@ This document contains persistent operational guidelines for AI agents working i
 
 ## 1. Build, Execution & Deployment Workflows
 
-**Core Rule:** AI agents MUST strictly use the predefined `make` targets from the [`Makefile`](file:///Users/marvin.kruse/Source/personal/faltality/Makefile) for all tasks (building, checking, running, deploying) instead of invoking ad-hoc `npm` or `docker` commands directly.
+**Core Rule:** AI agents MUST strictly use the predefined `make` targets from the [`Makefile`](Makefile) for all tasks (building, checking, running, deploying) instead of invoking ad-hoc `npm` or `docker` commands directly.
 
 ### Standard Make Targets:
 * **`make dev`**: Start the local Vite development server.
@@ -21,8 +21,8 @@ This document contains persistent operational guidelines for AI agents working i
 ## 2. Secrets & Environment Configuration
 
 * **Zero-Leak Policy:** Never commit secrets, container IDs, internal infrastructure URLs, or private project identifiers into git history or public files.
-* Environment variables belong exclusively in `.env` (which is ignored by [`.gitignore`](file:///Users/marvin.kruse/Source/personal/faltality/.gitignore)).
-* Public templates or dummy variables belong in [`.env.example`](file:///Users/marvin.kruse/Source/personal/faltality/.env.example).
+* Environment variables belong exclusively in `.env` (which is ignored by [`.gitignore`](.gitignore)).
+* Public templates or dummy variables belong in [`.env.example`](.env.example).
 
 ---
 
@@ -30,5 +30,5 @@ This document contains persistent operational guidelines for AI agents working i
 
 * **Engine:** Three.js (r186+) with TypeScript and Vite.
 * **Art Style:** Stylized cel-shading (*Untitled Goose Game* aesthetic).
-  * Use `createToonMaterial()` from [`src/materials.ts`](file:///Users/marvin.kruse/Source/personal/faltality/src/materials.ts) for procedural meshes.
-  * Use `modelLoader.load()` from [`src/assetLoader.ts`](file:///Users/marvin.kruse/Source/personal/faltality/src/assetLoader.ts) for GLTF/GLB models to automatically apply the toon shader gradient.
+  * Use `createToonMaterial()` from [`src/materials.ts`](src/materials.ts) for procedural meshes.
+  * Use `modelLoader.load()` from [`src/assetLoader.ts`](src/assetLoader.ts) for GLTF/GLB models to automatically apply the toon shader gradient.
