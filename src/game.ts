@@ -13,50 +13,18 @@ import { PostFX } from './postfx';
 import { SkyDome, CloudField, SKY_PRESETS } from './sky';
 import type { SkyPreset } from './sky';
 import { FXSystem } from './fx';
-import { BossController, PHASE_INFO } from './boss';
-import type { BossPhase } from './boss';
+import type { BossController } from './boss';
 import { GameClock } from './game/clock';
 import { CameraRig } from './game/cameraRig';
 import { CreaseChain, MAX_FOLDS } from './game/creaseChain';
 import { FocusLock } from './game/focusLock';
+import { BossEncounter } from './game/bossEncounter';
+import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
 export { FOCUS_PERIOD, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE } from './game/focusLock';
 
-export type GamePhase = 'folding' | 'aiming' | 'flying';
-
-export interface TargetItem {
-  id: string;
-  kind: string;
-  name: string;
-  position: THREE.Vector3;
-  speed: number;
-  bird?: BirdData;
-  special?: SpecialTarget;
-}
-
-export interface GameState {
-  score: number;
-  birdsHitCount: number;
-  bestCombo: number;
-  currentCombo: number;
-  paperCount: number;
-}
-
-export type BannerTone = 'hit' | 'gold' | 'boss' | 'warn' | 'fail' | 'info';
-
-export type GameEvent =
-  | { type: 'banner'; title: string; sub: string; tone: BannerTone; points?: string; duration?: number }
-  | { type: 'crease-start'; duration: number; start: number; end: number }
-  | { type: 'crease-result'; quality: CreaseQuality; chain: number }
-  | { type: 'tear' }
-  | { type: 'level-start'; level: CampaignLevel }
-  | { type: 'level-complete'; level: CampaignLevel; stars: number; score: number; isNewRecord: boolean; newlyUnlocked?: number }
-  | { type: 'level-failed'; level: CampaignLevel; reason: string }
-  | { type: 'boss-phase'; phase: BossPhase }
-  | { type: 'ray-warning' }
-  | { type: 'ray-fire'; hitPlayer: boolean }
-  | { type: 'focus-release'; accuracy: number; perfect: boolean };
+export type { GamePhase, TargetItem, GameState, BannerTone, GameEvent } from './game/types';
 
 const ARCHETYPE_DAMAGE: Record<OrigamiArchetype, number> = { sheet: 1, glider: 1, dart: 2, comet: 3 };
 
@@ -80,7 +48,9 @@ export class FoldtalityGame {
   public environment: Environment;
   public birdManager: BirdManager;
   public paper: PaperSheet;
-  public boss: BossController | null = null;
+  public readonly encounter: BossEncounter;
+  /** Active boss controller (null outside the boss level). */
+  get boss(): BossController | null { return this.encounter.controller; }
 
   public phase: GamePhase = 'folding';
   public autoAim = true;
@@ -185,6 +155,7 @@ export class FoldtalityGame {
     this.environment = new Environment(this.scene);
     this.birdManager = new BirdManager(this.scene);
     this.paper = new PaperSheet(this.scene);
+    this.encounter = new BossEncounter(this);
     this.paper.onHeavyFold = (folds) => {
       this.addTrauma(folds >= 9 ? 0.5 : 0.3);
       this.environment.shakeMug(folds >= 9 ? 1.6 : 1.1);
@@ -337,11 +308,13 @@ export class FoldtalityGame {
     if (best) this.selectTarget(best);
   }
 
-  private emit(e: GameEvent) {
+  /** @internal used by game modules */
+  public emit(e: GameEvent) {
     this.onEvent?.(e);
   }
 
-  private stats() {
+  /** @internal used by game modules */
+  public stats() {
     this.onStatsChanged?.();
   }
 
@@ -353,11 +326,13 @@ export class FoldtalityGame {
     this.rig.addTrauma(amount);
   }
 
-  private freeze(seconds: number) {
+  /** @internal used by game modules */
+  public freeze(seconds: number) {
     this.clock.freeze(seconds);
   }
 
-  private slowMo(scale: number, seconds: number) {
+  /** @internal used by game modules */
+  public slowMo(scale: number, seconds: number) {
     this.clock.slowMo(scale, seconds);
   }
 
@@ -710,7 +685,8 @@ export class FoldtalityGame {
     return dmg;
   }
 
-  private impactJuice(pos: THREE.Vector3, weight: number, color: number) {
+  /** @internal used by game modules */
+  public impactJuice(pos: THREE.Vector3, weight: number, color: number) {
     this.freeze(0.07 + weight * 0.09);
     this.addTrauma(0.25 + weight * 0.45);
     this.rig.kickFov(3 + weight * 5);
@@ -759,46 +735,6 @@ export class FoldtalityGame {
     this.emit({ type: 'banner', title, sub, tone: this.lastShotPerfect ? 'gold' : 'hit', points: `+${points.toLocaleString('en-US')}` });
   }
 
-  private onBossHit(bird: BirdData) {
-    if (!this.boss) return;
-    const pos = this.paper.mesh.position.clone();
-    const result = this.boss.resolveHit({
-      baseDamage: this.shotDamage(),
-      folds: this.paper.folds,
-      focusPerfect: this.lastShotPerfect,
-      impactPos: pos,
-      velocity: this.paper.velocity.clone()
-    });
-    this.hitTargetThisFlight = true;
-
-    if (result.blocked) {
-      this.freeze(0.08);
-      this.addTrauma(0.3);
-      this.fx.floatText(pos, 'BLOCKED', 'ft-block', 1.0);
-      this.emit({ type: 'banner', title: '🛡️ CERAMIC SHIELD', sub: PHASE_INFO[1].hint, tone: 'warn', points: 'NO DAMAGE', duration: 2200 });
-      this.paper.velocity.multiplyScalar(-0.3);
-      return;
-    }
-
-    const damage = Math.min(4, result.damage);
-    const destroyed = this.birdManager.hitBird(bird, this.paper.velocity, damage);
-    const weight = Math.min(1, damage / 4 + 0.2);
-    this.impactJuice(pos, weight, result.weakSpot ? 0xffd34d : 0xff4d8d);
-    this.slowMo(0.25, 0.7);
-    const points = Math.round(1500 * damage * (1 + this.chain * 0.25) * (result.interrupted ? 2 : 1));
-    this.state.score += points;
-    this.fx.floatText(pos, `-${damage}`, result.weakSpot ? 'ft-crit ft-big' : 'ft-dmg ft-big', 1.3);
-    if (result.label) this.fx.floatText(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), result.label, 'ft-gold', 1.2);
-
-    if (destroyed) {
-      this.startFinale(bird);
-      return;
-    }
-    this.boss.syncPhase();
-    const title = result.interrupted ? '⚡ RAY INTERRUPTED!' : result.weakSpot ? '💥 WEAK SPOT CRIT!' : '💥 DIRECT HIT!';
-    this.emit({ type: 'banner', title, sub: `${damage} damage · ${this.boss.hp}/${bird.maxHealth} HP left`, tone: 'boss', points: `+${points.toLocaleString('en-US')}`, duration: 1600 });
-  }
-
   private onSpecialHit(st: SpecialTarget, points: number) {
     this.hitTargetThisFlight = true;
     const pos = st.getPosition();
@@ -818,75 +754,23 @@ export class FoldtalityGame {
     this.emit({ type: 'banner', title: st.banner.title, sub: st.banner.sub, tone: 'hit', points: pointsLabel, duration: 2600 });
   }
 
-  // ---------------------------------------------------------------------------
-  // Boss fight
-  // ---------------------------------------------------------------------------
-
-  private setupBoss() {
-    this.boss?.dispose();
-    this.boss = null;
-    const bird = this.birdManager.birds.find((b) => b.type === 'iphone_duo');
-    if (!bird) return;
-    this.boss = new BossController(this.scene, this.fx, bird, new THREE.Vector3(0, 1.26, 0));
-    this.boss.onPhaseChange = (phase) => {
-      this.environment.applePark.setAlertLevel(phase - 1);
-      this.emit({ type: 'boss-phase', phase });
-      this.emit({ type: 'banner', title: PHASE_INFO[phase].name.toUpperCase(), sub: PHASE_INFO[phase].hint, tone: 'boss', duration: 3000 });
-      this.addTrauma(0.6);
-      this.postfx.flash(phase === 3 ? 0xff2d55 : 0x7fe7ff, 0.35);
-      this.stats();
-    };
-    this.boss.onRayCharge = () => {
-      this.emit({ type: 'ray-warning' });
-    };
-    this.boss.onRayFire = () => this.onUnfoldRay();
-    this.boss.onRayInterrupted = () => this.stats();
+  // BossEncounterHost
+  public markTargetHit() {
+    this.hitTargetThisFlight = true;
   }
 
-  /** The boss ray flattens whatever is lying on the table. */
-  private onUnfoldRay() {
-    this.addTrauma(0.7);
-    this.postfx.flash(0xff2d7a, 0.45);
-    this.postfx.kick(1.5);
-    const onTable = this.phase !== 'flying';
-    if (onTable && this.paper.folds > 0) {
-      const lost = this.paper.folds;
-      this.cancelFocus();
-      this.paper.resetNewSheet();
-      this.crease.resetSheet();
-      sound.playUnfold();
-      this.fx.floatText(this.paper.mesh.position.clone(), 'UNFOLDED!', 'ft-bad ft-big', 1.4);
-      if (this.phase === 'aiming') this.enterFoldingMode();
-      this.emit({ type: 'banner', title: '📄 UNFOLDED!', sub: `The Unfold Ray flattened your ${lost}-fold sheet. Rude.`, tone: 'fail', duration: 2400 });
-    } else if (!onTable) {
-      this.emit({ type: 'banner', title: '😎 DODGED', sub: 'Your sheet was already airborne.', tone: 'info', duration: 1400 });
-    }
-    this.emit({ type: 'ray-fire', hitPlayer: onTable });
-    this.stats();
-  }
-
-  private startFinale(bird: BirdData) {
+  public completeObjective() {
     this.levelObjectiveMet = true;
     this.levelTargetsHit = 1;
-    this.rig.startFinale(bird.mesh.position);
-    this.freeze(0.3);
-    this.slowMo(0.25, 2.6);
-    this.addTrauma(1);
-    this.postfx.flash(0xffffff, 0.8);
-    this.postfx.kick(2.5);
-    for (let i = 0; i < 4; i++) {
-      window.setTimeout(() => {
-        const p = this.rig.finalePoint.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, 0));
-        this.fx.shockwave(p, i % 2 ? 0xff2d55 : 0x7fe7ff, 10 + i * 4, 0.9);
-        this.fx.burst(p, i % 2 ? 0xffd34d : 0xff4d8d, 140, 24, 0.8);
-        sound.playImpact(1);
-      }, 250 + i * 380);
-    }
-    for (let i = 0; i < 3; i++) {
-      window.setTimeout(() => confetti({ particleCount: 160, spread: 120, startVelocity: 55, origin: { x: 0.2 + i * 0.3, y: 0.55 }, colors: ['#ff2d55', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff'] }), 600 + i * 450);
-    }
-    this.environment.applePark.setAlertLevel(2);
-    this.emit({ type: 'banner', title: 'F O L D T A L I T Y', sub: 'The iPhone Duo has been folded. Permanently.', tone: 'gold', points: 'BOSS DEFEATED', duration: 4200 });
+  }
+
+  public unfoldTableSheet(): number {
+    const lost = this.paper.folds;
+    this.cancelFocus();
+    this.paper.resetNewSheet();
+    this.crease.resetSheet();
+    if (this.phase === 'aiming') this.enterFoldingMode();
+    return lost;
   }
 
   public summonBoss(): BirdData {
@@ -1053,7 +937,7 @@ export class FoldtalityGame {
     this.environment.setLevel(lvl.id);
     this.applyPreset(SKY_PRESETS[lvl.sky]);
     this.birdManager.loadLevelSpawns([...lvl.spawns, ...lvl.ambient]);
-    this.setupBoss();
+    this.encounter.setup();
     if (lvl.id === 3) this.environment.applePark.setAlertLevel(0);
 
     if (this.paper.isFlying) this.paper.isFlying = false;
@@ -1244,7 +1128,7 @@ export class FoldtalityGame {
         const hitPos = bird.type === 'iphone_duo' && this.boss && this.boss.phase >= 2 ? this.boss.weakSpotPosition() : bird.mesh.position;
         const radius = bird.type === 'iphone_duo' && this.boss && this.boss.phase >= 2 ? bird.radius * 0.7 : bird.radius;
         if (paperPos.distanceTo(hitPos) < radius + paperRadius + tolerance) {
-          if (bird.type === 'iphone_duo') this.onBossHit(bird);
+          if (bird.type === 'iphone_duo') this.encounter.onBossHit(bird);
           else if (this.birdManager.hitBird(bird, this.paper.velocity, 1)) this.onBirdHit(bird);
           this.paper.velocity.multiplyScalar(0.3);
           this.paper.velocity.y = -3;

@@ -1,0 +1,156 @@
+import * as THREE from 'three';
+import confetti from 'canvas-confetti';
+import { BossController, PHASE_INFO } from '../boss';
+import type { BirdData, BirdManager } from '../models/birds';
+import type { Environment } from '../models/environment';
+import type { PaperSheet } from '../models/paper';
+import type { PostFX } from '../postfx';
+import type { FXSystem } from '../fx';
+import { sound } from '../sound';
+import type { CameraRig } from './cameraRig';
+import type { GameEvent, GamePhase, GameState } from './types';
+
+/** The slice of the game facade the boss fight needs. Keeps this module free of FoldtalityGame. */
+export interface BossEncounterHost {
+  readonly scene: THREE.Scene;
+  readonly fx: FXSystem;
+  readonly postfx: PostFX;
+  readonly rig: CameraRig;
+  readonly birdManager: BirdManager;
+  readonly environment: Environment;
+  readonly paper: PaperSheet;
+  readonly state: GameState;
+  readonly phase: GamePhase;
+  readonly chain: number;
+  readonly lastShotPerfect: boolean;
+  emit(e: GameEvent): void;
+  stats(): void;
+  freeze(seconds: number): void;
+  slowMo(scale: number, seconds: number): void;
+  impactJuice(pos: THREE.Vector3, weight: number, color: number): void;
+  shotDamage(): number;
+  /** Mark the current flight as having hit something. */
+  markTargetHit(): void;
+  /** The boss is down: the level objective is met. */
+  completeObjective(): void;
+  /** Flatten the sheet lying on the table (Unfold Ray). Returns the folds lost. */
+  unfoldTableSheet(): number;
+}
+
+/** Wires the BossController into the game: hits, phase changes, Unfold Ray and the finale. */
+export class BossEncounter {
+  public controller: BossController | null = null;
+
+  private host: BossEncounterHost;
+
+  constructor(host: BossEncounterHost) {
+    this.host = host;
+  }
+
+  /** Create a controller for the level's boss bird (or none if the level has no boss). */
+  public setup() {
+    this.controller?.dispose();
+    this.controller = null;
+    const h = this.host;
+    const bird = h.birdManager.birds.find((b) => b.type === 'iphone_duo');
+    if (!bird) return;
+    const boss = new BossController(h.scene, h.fx, bird, new THREE.Vector3(0, 1.26, 0));
+    boss.onPhaseChange = (phase) => {
+      h.environment.applePark.setAlertLevel(phase - 1);
+      h.emit({ type: 'boss-phase', phase });
+      h.emit({ type: 'banner', title: PHASE_INFO[phase].name.toUpperCase(), sub: PHASE_INFO[phase].hint, tone: 'boss', duration: 3000 });
+      h.rig.addTrauma(0.6);
+      h.postfx.flash(phase === 3 ? 0xff2d55 : 0x7fe7ff, 0.35);
+      h.stats();
+    };
+    boss.onRayCharge = () => h.emit({ type: 'ray-warning' });
+    boss.onRayFire = () => this.onUnfoldRay();
+    boss.onRayInterrupted = () => h.stats();
+    this.controller = boss;
+  }
+
+  public onBossHit(bird: BirdData) {
+    const boss = this.controller;
+    if (!boss) return;
+    const h = this.host;
+    const pos = h.paper.mesh.position.clone();
+    const result = boss.resolveHit({
+      baseDamage: h.shotDamage(),
+      folds: h.paper.folds,
+      focusPerfect: h.lastShotPerfect,
+      impactPos: pos,
+      velocity: h.paper.velocity.clone()
+    });
+    h.markTargetHit();
+
+    if (result.blocked) {
+      h.freeze(0.08);
+      h.rig.addTrauma(0.3);
+      h.fx.floatText(pos, 'BLOCKED', 'ft-block', 1.0);
+      h.emit({ type: 'banner', title: '🛡️ CERAMIC SHIELD', sub: PHASE_INFO[1].hint, tone: 'warn', points: 'NO DAMAGE', duration: 2200 });
+      h.paper.velocity.multiplyScalar(-0.3);
+      return;
+    }
+
+    const damage = Math.min(4, result.damage);
+    const destroyed = h.birdManager.hitBird(bird, h.paper.velocity, damage);
+    const weight = Math.min(1, damage / 4 + 0.2);
+    h.impactJuice(pos, weight, result.weakSpot ? 0xffd34d : 0xff4d8d);
+    h.slowMo(0.25, 0.7);
+    const points = Math.round(1500 * damage * (1 + h.chain * 0.25) * (result.interrupted ? 2 : 1));
+    h.state.score += points;
+    h.fx.floatText(pos, `-${damage}`, result.weakSpot ? 'ft-crit ft-big' : 'ft-dmg ft-big', 1.3);
+    if (result.label) h.fx.floatText(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), result.label, 'ft-gold', 1.2);
+
+    if (destroyed) {
+      this.startFinale(bird);
+      return;
+    }
+    boss.syncPhase();
+    const title = result.interrupted ? '⚡ RAY INTERRUPTED!' : result.weakSpot ? '💥 WEAK SPOT CRIT!' : '💥 DIRECT HIT!';
+    h.emit({ type: 'banner', title, sub: `${damage} damage · ${boss.hp}/${bird.maxHealth} HP left`, tone: 'boss', points: `+${points.toLocaleString('en-US')}`, duration: 1600 });
+  }
+
+  /** The boss ray flattens whatever is lying on the table. */
+  private onUnfoldRay() {
+    const h = this.host;
+    h.rig.addTrauma(0.7);
+    h.postfx.flash(0xff2d7a, 0.45);
+    h.postfx.kick(1.5);
+    const onTable = h.phase !== 'flying';
+    if (onTable && h.paper.folds > 0) {
+      const lost = h.unfoldTableSheet();
+      sound.playUnfold();
+      h.fx.floatText(h.paper.mesh.position.clone(), 'UNFOLDED!', 'ft-bad ft-big', 1.4);
+      h.emit({ type: 'banner', title: '📄 UNFOLDED!', sub: `The Unfold Ray flattened your ${lost}-fold sheet. Rude.`, tone: 'fail', duration: 2400 });
+    } else if (!onTable) {
+      h.emit({ type: 'banner', title: '😎 DODGED', sub: 'Your sheet was already airborne.', tone: 'info', duration: 1400 });
+    }
+    h.emit({ type: 'ray-fire', hitPlayer: onTable });
+    h.stats();
+  }
+
+  private startFinale(bird: BirdData) {
+    const h = this.host;
+    h.completeObjective();
+    h.rig.startFinale(bird.mesh.position);
+    h.freeze(0.3);
+    h.slowMo(0.25, 2.6);
+    h.rig.addTrauma(1);
+    h.postfx.flash(0xffffff, 0.8);
+    h.postfx.kick(2.5);
+    for (let i = 0; i < 4; i++) {
+      window.setTimeout(() => {
+        const p = h.rig.finalePoint.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, 0));
+        h.fx.shockwave(p, i % 2 ? 0xff2d55 : 0x7fe7ff, 10 + i * 4, 0.9);
+        h.fx.burst(p, i % 2 ? 0xffd34d : 0xff4d8d, 140, 24, 0.8);
+        sound.playImpact(1);
+      }, 250 + i * 380);
+    }
+    for (let i = 0; i < 3; i++) {
+      window.setTimeout(() => confetti({ particleCount: 160, spread: 120, startVelocity: 55, origin: { x: 0.2 + i * 0.3, y: 0.55 }, colors: ['#ff2d55', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff'] }), 600 + i * 450);
+    }
+    h.environment.applePark.setAlertLevel(2);
+    h.emit({ type: 'banner', title: 'F O L D T A L I T Y', sub: 'The iPhone Duo has been folded. Permanently.', tone: 'gold', points: 'BOSS DEFEATED', duration: 4200 });
+  }
+}

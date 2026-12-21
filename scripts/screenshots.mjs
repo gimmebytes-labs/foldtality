@@ -109,7 +109,7 @@ await game(() => {
   // times make a real flight unreliable in CI).
   g.launchPaper(true);
   g.lastShotPerfect = true;
-  g.onBossHit(g.boss.boss);
+  g.encounter.onBossHit(g.boss.boss);
 });
 await wait(1300);
 await shot('l3-9-finale');
