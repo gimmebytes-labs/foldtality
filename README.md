@@ -1,105 +1,89 @@
-# 🪶 FALTALITY (iFold Edition)
+# 🪶 FOLDTALITY (iFold Edition)
 
-Ein satirisch-physikalisches 3D-Browsergame im charmanten Low-Poly Flat-Shading Stil von **Untitled Goose Game**, gewidmet dem Mythos des exponentiellen Papierfaltens und dem Erscheinen des neuen *iPhone Fold*.
-
----
+A satirical physics browser game in a toon / low-poly style. You fold a sheet of paper exponentially thicker ($d = 0.1\,\text{mm} \cdot 2^n$), then throw it at origami birds, drones, an airliner and finally a folding iPhone that really does not want to be folded.
 
 ## 🌐 Live URL
+
 👉 **[https://faltality.gimmebytes.com](https://faltality.gimmebytes.com)**
 
----
+## 🎯 How it plays
 
-## 🎯 Das 2-Phasen-Spielprinzip
+Every throw has three beats:
 
-> *"Ein normales Blatt Papier kann man nur 7 Mal falten – aber was passiert, wenn du es weiter faltest?"*
+1. **Fold (table view).** Press <kbd>F</kbd> to start a crease and <kbd>F</kbd> again to commit it while the needle is in the sweet spot.
+   - **Crease Chain:** perfect creases stack a chain (+25 % points per step, +1 damage from ×3). A sloppy crease breaks it. The sweet spot gets narrower with every fold and every chain step.
+   - **Tear stress:** every fold adds stress, more for sloppy creases. At 100 % the sheet tears and you lose it.
+   - The fold count decides the archetype: sheet, glider, dart, comet. Higher archetypes deal more damage but drift less with the wind.
+2. **Aim (sky view).** Press <kbd>Space</kbd> to look up. iAim locks onto a target, <kbd>T</kbd> cycles targets, the arrow keys nudge the aim.
+3. **Focus & fire.** Hold <kbd>Space</kbd>: the focus ring pulses. Release it when the ring meets the inner circle for a **Perfect Focus** (×1.5 points, +1 damage, strong homing). Wind is shown at the top right and pushes light sheets off course.
 
-In **FALTALITY** startest du mit einem frischen Blatt Papier auf einem gemütlichen Gartentisch. 
+Hits trigger hit-stop, screen shake, sparks, shockwaves and damage numbers. The follow cam chases the sheet and the impact cam frames the hit.
 
-1. **Phase 1: Faltmodus (Tischperspektive)**
-   - Du sitzt am Tisch und faltest dein Blatt (`Taste F`).
-   - Jede Faltung verdoppelt die Schichten und Dicke exponentiell ($d = 0.1\,\text{mm} \cdot 2^n$).
-   - Die Live-Eskalationskarte verrät dir genau, welches Feature bei wie vielen Faltungen aktiv wird.
-   - Nach ausreichend Faltungen drückst du die **Leertaste** (oder Klick auf **ZIELEN**), um in den Zielmodus zu wechseln.
+## 🗺️ Campaign
 
-2. **Phase 2: Zielmodus (Himmelsperspektive)**
-   - Die Kamera schwenkt majestätisch hoch in den Himmel über den Garten.
-   - Am Himmel ziehen gefaltete japanische Origami-Kraniche, Origami-Tauben, Möwen, die *iFold Origami Stealth Dart*, in den Wolken **Faltality Airlines Flug FL-404** und im Erdorbit **Tim Cooks Apple Keynote-Satellit** ihre Bahnen.
-   - Steuere deinen Schuss flüssig mit den **Pfeiltasten [↑ ↓ ← →]** oder der Maus.
-   - Drücke die **Leertaste** zum blitzschnellen Moorhuhn-Abschuss!
+| # | Level | Setting | Goal |
+| --- | --- | --- | --- |
+| 1 | **Backyard Blitz** | Sunny English garden | Hit 3 origami birds with 6 sheets. Bonus targets: cat, car, sheep, grill. |
+| 2 | **Skyline Express** | Rooftop at golden hour, strong crosswind | Down the FL-404 airliner and 2 drones. Bonus targets: billboard, blimp, flamingo. |
+| 3 | **One More Thing** | Apple Park keynote at night | Defeat the iPhone Duo boss with 14 sheets. |
 
-3. **Phase 3: Flug & Faltality**
-   - Das Papier pfeift zischend durch den Himmel!
-   - Bei Vogel-Treffern: Slow-Motion, Konfetti, Papierschnipsel und Fallschirme.
-   - Bei Airliner-Treffern: Cartoon-Crash & bunter Reisekoffer-Regen!
-   - Bei Fehlwürfen mit $\ge 5$ Faltungen: Kinetischer Meteoriten-Krater, Erdbeben-Shake und Nachbars Autoalarmanlage!
+**Boss: iPhone Duo (12 HP, three phases)**
 
----
+- **Phase 1 · Ceramic Shield:** sheets with fewer than 4 folds bounce off unless the shot is a Perfect Focus.
+- **Phase 2 · The Unfolding:** the phone opens and exposes its hinge core. A Perfect Focus hits it for double damage.
+- **Phase 3 · Overclocked:** faster movement and faster rays.
+- **Unfold Ray:** the boss charges a ray at your table that unfolds your sheet. Hit the boss while it charges to interrupt it (+1 damage, bonus points).
 
-## ⌨️ Tastenbelegung (Key Map)
+Each level awards up to 3 stars. The star criteria are shown in the mission panel.
 
-| Taste | Aktion |
+## ⌨️ Controls
+
+| Key | Action |
 | --- | --- |
-| <kbd>F</kbd> | Papier falten / Zurück zum Tisch wechseln |
-| <kbd>Leertaste</kbd> | Zielmodus aktivieren / Papiergeschoss abfeuern |
-| <kbd>T</kbd> | Nächstes Ziel erfassen (Lock-On Zyklen) |
-| <kbd>U</kbd> | Material wechseln (Papier / Alufolie ab 500 Pkt.) |
-| <kbd>C</kbd> | Kamera-Fokus auf Papier auf dem Tisch zentrieren |
-| <kbd>↑</kbd> <kbd>↓</kbd> | Steigung (Pitch) erhöhen / senken |
-| <kbd>←</kbd> <kbd>→</kbd> | Richtung (Yaw) links / rechts steuern |
-| <kbd>A</kbd> | iAim-Gag: blinkt kurz „iAim: AUS" und springt sofort zurück auf „AN" (lässt sich nie wirklich abschalten) |
-| <kbd>M</kbd> | Menü ein-/ausblenden |
-| <kbd>K</kbd> | Tastenbelegung Overlay (Key Map) ein-/ausblenden |
-| <kbd>R</kbd> | Frisches Blatt Papier nehmen |
-| <kbd>Esc</kbd> | Menüs und Overlays schließen |
+| <kbd>F</kbd> | Start / commit a crease; back to the table while aiming |
+| <kbd>Space</kbd> | Aim; hold to focus, release to throw |
+| <kbd>T</kbd> | Next target |
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Nudge pitch / yaw |
+| <kbd>U</kbd> | Switch material (paper / tin foil, unlocked at 1,500 points) |
+| <kbd>C</kbd> | Re-center the camera on the table |
+| <kbd>A</kbd> | iAim gag: shows "iAim: OFF" for a moment and turns itself back on |
+| <kbd>R</kbd> | Take a fresh sheet |
+| <kbd>M</kbd> | Menu |
+| <kbd>K</kbd> | Controls overlay |
+| <kbd>Esc</kbd> | Close overlays / back to the table |
 
----
+On touch devices, hold anywhere to focus and release to throw.
 
-## 🛠️ Technologie
+## 🛠️ Technology
 
-- **WebGL & Three.js** mit geometrischen Origami-3D-Skulpturen, custom Flat-Shading und weichen Schatten
-- **Vite & TypeScript** für blitzschnelle Performance und HMR
-- **Web Audio API Synth**: Knusprige Papier-Faltgeräusche, dynamische Flug-Whooshes, Gans-Honks, generative Debussy-Klaviertöne, quietschende Autoalarmanlagen und Sub-Bass-Kraterwumms ohne externe Asset-Downloads
-- **Canvas-Confetti & Origami-Partikel / Koffer** für den Triumph-Moment bei einem Treffer
+- **Three.js** with a custom toon material, ink outlines (depth-edge pass), bloom and a color-grade pass (`src/postfx.ts`). Add `?fx=0` to the URL to turn post-processing off.
+- Gradient sky dome, procedural clouds and canvas textures (`src/sky.ts`, `src/textures.ts`), one preset per level.
+- **Vite & TypeScript.**
+- **Web Audio API**: all sounds are synthesized at runtime (`src/sound.ts`). There are no audio files.
 
----
+## 🚀 Local development
 
-## 🚀 Lokale Entwicklung
-
-```bash
-# Abhängigkeiten installieren
-npm install
-
-# Dev-Server starten
-npm run dev
-
-# Produktions-Build erstellen
-npm run build
-```
-
----
-
-## 🐳 Docker Deployment
-
-Das Spiel ist vollständig containerisiert und kann als leichtgewichtiger Nginx-Container betrieben werden.
+Use the make targets (see [AGENTS.md](AGENTS.md)):
 
 ```bash
-# Docker Image bauen
-docker build -t faltality:latest .
-
-# Container starten
-docker run -d -p 8080:8080 --name faltality faltality:latest
+make install   # install dependencies
+make dev       # start the dev server
+make build     # type-check and build
+make test      # Playwright end-to-end tests
 ```
 
----
+`scripts/shoot.sh <outdir>` captures QA screenshots of all three levels, the boss phases and the finale.
 
-## 🎨 Credits & Lizenzen
+## 🐳 Docker
 
-* **3D-Modelle (Umgebung & Props)**:
-  * Gebäude, Auto, Zaun, Bänke, Tische & Bäume stammen aus den fantastischen Asset-Packs von [Kenney](https://kenney.nl) (*City, Suburb, Car & Nature Kits*).
-  * Lizenziert unter **[CC0 1.0 Universal (Public Domain)](https://creativecommons.org/publicdomain/zero/1.0/)**. Vielen Dank an Kenney für die Open-Source Game-Assets!
-* **Origami-Vögel & Flugobjekte**:
-  * Kranich, Gans, Taube, Möwe, Origami-Drohne und der Keynote-Satellit sind maßgeschneiderte, prozedurale Three.js-Geometrien (`src/models/birds.ts`).
-  * Verkehrsflugzeug (*Airliner FL-404*) & Low-Poly Schaf: Low-Poly Stylized 3D-Modelle (CC0).
-* **Audio**:
-  * Prozedural synthetisierte Klänge, Falt-Geräusche, Flug-Whooshes, Honks und Alarmanlagen über die native Web Audio API (`src/sound.ts`).
+```bash
+make docker-build
+make docker-run   # serves on http://localhost:8080
+```
 
+## 🎨 Credits & licenses
+
+- **3D models (environment & props):** buildings, car, fence, benches, tables and trees come from [Kenney](https://kenney.nl) (*City, Suburb, Car & Nature Kits*), licensed **[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)**.
+- **Origami birds, drones, the iPhone Duo and the level biomes** are procedural Three.js geometry (`src/models/`).
+- **Airliner and sheep:** low-poly stylized models (CC0).
+- **Audio:** procedurally synthesized with the Web Audio API.
