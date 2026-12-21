@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { sound } from '../sound';
 import { createToonMaterial, GOOSE_PALETTE } from '../materials';
-import type { SupportedLang } from '../i18n';
 
 export type OrigamiArchetype = 'sheet' | 'glider' | 'dart' | 'comet';
 export type CreaseQuality = 'perfect' | 'good' | 'imperfect';
@@ -178,7 +177,7 @@ export class PaperSheet {
   }
 
   // Calculate exponential statistics: 2^N layers, halving dimensions, exponential thickness
-  public getStats(lang: SupportedLang = 'de'): FoldStats {
+  public getStats(): FoldStats {
     const folds = this.folds;
     const layers = Math.pow(2, folds);
     const thicknessMm = 0.1 * layers; // Standard 80g paper: 0.1mm base
@@ -201,130 +200,66 @@ export class PaperSheet {
     let comparison = '';
     let foldName = '';
 
-    if (lang === 'en') {
-      if (folds === 0) {
-        maxDistanceM = 3;
-        maxAltitudeM = 1.5;
-        comparison = 'Fluttering note sheet (drops limply into the grass)';
-        foldName = 'Unfolded Sheet';
-      } else if (folds === 1) {
-        maxDistanceM = 16;
-        maxAltitudeM = 8;
-        comparison = 'Double layer – still flutters wildly';
-        foldName = 'Single Fold';
-      } else if (folds === 2) {
-        maxDistanceM = 32;
-        maxAltitudeM = 14;
-        comparison = 'Thickness of standard cardboard – Pigeon range!';
-        foldName = 'Pigeon Glider';
-      } else if (folds === 3) {
-        maxDistanceM = 65;
-        maxAltitudeM = 28;
-        comparison = 'Thickness of shipping box – Crane range!';
-        foldName = 'Pocket Dart';
-      } else if (folds === 4) {
-        maxDistanceM = 120;
-        maxAltitudeM = 55;
-        comparison = 'Stack of credit cards – Seagull & Goose range!';
-        foldName = 'Aerodynamic Wedge';
-      } else if (folds === 5) {
-        maxDistanceM = 220;
-        maxAltitudeM = 95;
-        comparison = 'Thickness of iPhone Fold – Crater & car alarm!';
-        foldName = 'iFold Mini';
-      } else if (folds === 6) {
-        maxDistanceM = 380;
-        maxAltitudeM = 160;
-        comparison = 'Extremely rigid – Bone-crusher level';
-        foldName = 'Origami Bullet';
-      } else if (folds === 7) {
-        maxDistanceM = 650;
-        maxAltitudeM = 280;
-        comparison = 'Mythical Limit: Absolute peak of human hands!';
-        foldName = 'Human Peak Fold';
-      } else if (folds === 8) {
-        maxDistanceM = 1100;
-        maxAltitudeM = 450;
-        comparison = 'Hydraulic press required – Smashes high drones!';
-        foldName = 'Hydraulic Crusher';
-      } else if (folds === 9) {
-        maxDistanceM = 1800;
-        maxAltitudeM = 750;
-        comparison = 'Solid titanium-paper block – Airliner FL-404 range!';
-        foldName = 'iFold Pro Max';
-      } else if (folds === 10) {
-        maxDistanceM = 2800;
-        maxAltitudeM = 1100;
-        comparison = 'Stratosphere projectile: Density of solid granite!';
-        foldName = 'Stratosphere Piercer';
-      } else {
-        maxDistanceM = 4500;
-        maxAltitudeM = 1800;
-        comparison = 'ORBITAL SINGULARITY: Reaches Tim Cook’s Satellite!';
-        foldName = 'Black Hole of Paper';
-      }
+    if (folds === 0) {
+      maxDistanceM = 3;
+      maxAltitudeM = 1.5;
+      comparison = 'Fluttering note sheet (drops limply into the grass)';
+      foldName = 'Unfolded Sheet';
+    } else if (folds === 1) {
+      maxDistanceM = 16;
+      maxAltitudeM = 8;
+      comparison = 'Double layer – still flutters wildly';
+      foldName = 'Single Fold';
+    } else if (folds === 2) {
+      maxDistanceM = 32;
+      maxAltitudeM = 14;
+      comparison = 'Thickness of standard cardboard – Pigeon range!';
+      foldName = 'Pigeon Glider';
+    } else if (folds === 3) {
+      maxDistanceM = 65;
+      maxAltitudeM = 28;
+      comparison = 'Thickness of shipping box – Crane range!';
+      foldName = 'Pocket Dart';
+    } else if (folds === 4) {
+      maxDistanceM = 120;
+      maxAltitudeM = 55;
+      comparison = 'Stack of credit cards – Seagull & Goose range!';
+      foldName = 'Aerodynamic Wedge';
+    } else if (folds === 5) {
+      maxDistanceM = 220;
+      maxAltitudeM = 95;
+      comparison = 'Thickness of iPhone Fold – Crater & car alarm!';
+      foldName = 'iFold Mini';
+    } else if (folds === 6) {
+      maxDistanceM = 380;
+      maxAltitudeM = 160;
+      comparison = 'Extremely rigid – Bone-crusher level';
+      foldName = 'Origami Bullet';
+    } else if (folds === 7) {
+      maxDistanceM = 650;
+      maxAltitudeM = 280;
+      comparison = 'Mythical Limit: Absolute peak of human hands!';
+      foldName = 'Human Peak Fold';
+    } else if (folds === 8) {
+      maxDistanceM = 1100;
+      maxAltitudeM = 450;
+      comparison = 'Hydraulic press required – Smashes high drones!';
+      foldName = 'Hydraulic Crusher';
+    } else if (folds === 9) {
+      maxDistanceM = 1800;
+      maxAltitudeM = 750;
+      comparison = 'Solid titanium-paper block – Airliner FL-404 range!';
+      foldName = 'iFold Pro Max';
+    } else if (folds === 10) {
+      maxDistanceM = 2800;
+      maxAltitudeM = 1100;
+      comparison = 'Stratosphere projectile: Density of solid granite!';
+      foldName = 'Stratosphere Piercer';
     } else {
-      if (folds === 0) {
-        maxDistanceM = 3;
-        maxAltitudeM = 1.5;
-        comparison = 'Flatterndes Notizblatt (trudelt kraftlos ins Gras)';
-        foldName = 'Ungefalteter Bogen';
-      } else if (folds === 1) {
-        maxDistanceM = 16;
-        maxAltitudeM = 8;
-        comparison = 'Zweifach-Lage – flattert noch wild';
-        foldName = 'Einfacher Falz';
-      } else if (folds === 2) {
-        maxDistanceM = 32;
-        maxAltitudeM = 14;
-        comparison = 'Dicke wie 1 Spielkarte – Tauben-Reichweite!';
-        foldName = 'Tauben-Gleiter';
-      } else if (folds === 3) {
-        maxDistanceM = 65;
-        maxAltitudeM = 28;
-        comparison = 'Dicke wie 1 Pappkarton – erreicht Tauben & Kraniche!';
-        foldName = 'Pocket Dart';
-      } else if (folds === 4) {
-        maxDistanceM = 120;
-        maxAltitudeM = 55;
-        comparison = 'Dicke wie ein Kreditkartenstapel – Gänse- & Möwen-Reichweite!';
-        foldName = 'Aerodynamischer Keil';
-      } else if (folds === 5) {
-        maxDistanceM = 220;
-        maxAltitudeM = 95;
-        comparison = 'Dicke wie das neue iPhone Fold – Krater & Autoalarm!';
-        foldName = 'iFold Mini';
-      } else if (folds === 6) {
-        maxDistanceM = 380;
-        maxAltitudeM = 160;
-        comparison = 'Extrem steif – Knochenbrecher-Level';
-        foldName = 'Origami Bullet';
-      } else if (folds === 7) {
-        maxDistanceM = 650;
-        maxAltitudeM = 280;
-        comparison = 'Mythos-Grenze: Das Limit menschlicher Hände!';
-        foldName = 'Human Peak Fold';
-      } else if (folds === 8) {
-        maxDistanceM = 1100;
-        maxAltitudeM = 450;
-        comparison = 'Hydraulische Presse erforderlich – zerschmettert Drohnen!';
-        foldName = 'Hydraulic Crusher';
-      } else if (folds === 9) {
-        maxDistanceM = 1800;
-        maxAltitudeM = 750;
-        comparison = 'Massiver Block aus Zellulose-Titan – Airliner-Reichweite!';
-        foldName = 'iFold Pro Max';
-      } else if (folds === 10) {
-        maxDistanceM = 2800;
-        maxAltitudeM = 1100;
-        comparison = 'Stratosphären-Projektil: Dichte wie Granit!';
-        foldName = 'Stratosphere Piercer';
-      } else {
-        maxDistanceM = 4500;
-        maxAltitudeM = 1800;
-        comparison = 'ORBIT-SINGULARITÄT: Erreicht Tim Cooks Keynote-Satellit!';
-        foldName = 'Black Hole of Paper';
-      }
+      maxDistanceM = 4500;
+      maxAltitudeM = 1800;
+      comparison = 'ORBITAL SINGULARITY: Reaches Tim Cook’s Satellite!';
+      foldName = 'Black Hole of Paper';
     }
 
     // Determine Origami Archetype based on fold level and material
@@ -339,40 +274,32 @@ export class PaperSheet {
     if (this.materialType === 'foil' || folds >= 7) {
       archetype = 'comet';
       archetypeIcon = '☄️';
-      archetypeName = lang === 'en' ? 'Titan Comet' : 'Titan-Komet';
-      archetypeDesc = lang === 'en' 
-        ? 'Ballistic mortar arc, crushes armor & craters the lawn' 
-        : 'Ballistischer Meteorit, zerschmettert Rüstung & schlägt Krater';
+      archetypeName = 'Titan Comet';
+      archetypeDesc = 'Ballistic mortar arc, crushes armor & craters the lawn';
       liftRating = 1;
       speedRating = 5;
       impactRating = 5;
     } else if (folds >= 4) {
       archetype = 'dart';
       archetypeIcon = '🎯';
-      archetypeName = lang === 'en' ? 'Acrobatic Dart' : 'Akrobatik-Dart';
-      archetypeDesc = lang === 'en'
-        ? 'Supersonic needle trajectory, slices straight through wind'
-        : 'Pfeilschnelle Nadel-Flugbahn, schneidet durch den Wind';
+      archetypeName = 'Acrobatic Dart';
+      archetypeDesc = 'Supersonic needle trajectory, slices straight through wind';
       liftRating = 3;
       speedRating = 4;
       impactRating = 3;
     } else if (folds >= 1) {
       archetype = 'glider';
       archetypeIcon = '🪶';
-      archetypeName = lang === 'en' ? 'Glider' : 'Gleiter';
-      archetypeDesc = lang === 'en'
-        ? 'High aerodynamic lift, gentle glide, long hang-time'
-        : 'Hoher Auftrieb, sanftes Segeln, lange Flugzeit';
+      archetypeName = 'Glider';
+      archetypeDesc = 'High aerodynamic lift, gentle glide, long hang-time';
       liftRating = 5;
       speedRating = 2;
       impactRating = 2;
     } else {
       archetype = 'sheet';
       archetypeIcon = '📄';
-      archetypeName = lang === 'en' ? 'Unfolded' : 'Ungefaltet';
-      archetypeDesc = lang === 'en'
-        ? 'Fluttering raw note sheet with zero aerodynamics'
-        : 'Reines Flatterblatt ohne aerodynamische Form';
+      archetypeName = 'Unfolded';
+      archetypeDesc = 'Fluttering raw note sheet with zero aerodynamics';
       liftRating = 1;
       speedRating = 1;
       impactRating = 1;
@@ -841,7 +768,7 @@ export class PaperSheet {
   }
 
   // Update real-time physics per frame during flight
-  public updatePhysics(delta: number, homingTarget?: THREE.Vector3 | null): boolean {
+  public updatePhysics(delta: number, homingTarget?: THREE.Vector3 | null, homingStrength: number = 1, wind?: THREE.Vector3 | null): boolean {
     if (!this.isFlying) return false;
 
     const stats = this.getStats();
@@ -852,7 +779,7 @@ export class PaperSheet {
       const currentDir = this.velocity.clone().normalize();
       const speed = this.velocity.length();
 
-      const trackingStrength = Math.min(1.0, (0.35 + stats.folds * 0.04) * delta * 12.0);
+      const trackingStrength = Math.min(1.0, (0.35 + stats.folds * 0.04) * delta * 12.0 * homingStrength);
       currentDir.lerp(dirToTarget, trackingStrength);
       this.velocity.copy(currentDir.multiplyScalar(speed));
     }
@@ -879,6 +806,12 @@ export class PaperSheet {
       // Raw sheet: flutters wildly and drops
       gravity = -9.81 * delta * 0.85;
       drag = 1.0 - 0.035 * (delta * 60);
+    }
+
+    // Crosswind: light sheets drift a lot, dense folded blocks barely notice it.
+    if (wind) {
+      const windFactor = 1.6 / (1 + this.folds * 0.55) * (this.materialType === 'foil' ? 0.6 : 1.0);
+      this.velocity.addScaledVector(wind, windFactor * delta);
     }
 
     // Imperfect fold wobble penalty
