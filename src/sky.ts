@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import { createToonMaterial } from './materials';
+import type { PostFXGrade } from './postfx';
+
+/** Per-level atmosphere: sky gradient, sun, fog, light rig and color grade. */
+export interface SkyPreset {
+  zenith: number;
+  horizon: number;
+  ground: number;
+  sunColor: number;
+  sunDir: THREE.Vector3;
+  sunSize: number;
+  fogColor: number;
+  fogNear: number;
+  fogFar: number;
+  sunLight: number;
+  sunIntensity: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemiIntensity: number;
+  ambient: number;
+  ambientIntensity: number;
+  exposure: number;
+  cloudTint: number;
+  cloudShadow: number;
+  stars: number;
+  grade: PostFXGrade;
+}
+
+export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> = {
+  // Warm late-morning English garden.
+  garden: {
+    zenith: 0x2f86e0,
+    horizon: 0xa9d6f5,
+    ground: 0x9cc48a,
+    sunColor: 0xfff4d6,
+    sunDir: new THREE.Vector3(0.45, 0.62, -0.64).normalize(),
+    sunSize: 0.035,
+    fogColor: 0xb4daf3,
+    fogNear: 110,
+    fogFar: 420,
+    sunLight: 0xfff0d4,
+    sunIntensity: 2.1,
+    hemiSky: 0xd8ecff,
+    hemiGround: 0x7c9a5c,
+    hemiIntensity: 0.95,
+    ambient: 0xfff8ee,
+    ambientIntensity: 0.2,
+    exposure: 1.05,
+    cloudTint: 0xffffff,
+    cloudShadow: 0xb9cde6,
+    stars: 0,
+    grade: {
+      vignette: 0.28, saturation: 1.2, contrast: 1.1,
+      shadowTint: 0x3c4a7a, highlightTint: 0xfff0d2, tintAmount: 0.12,
+      bloomStrength: 0.22, bloomThreshold: 0.98, bloomRadius: 0.45, inkStrength: 0.8
+    }
+  },
+  // Golden-hour downtown rooftop: long orange light, glowing windows.
+  skyline: {
+    zenith: 0x2b3f86,
+    horizon: 0xff9a5a,
+    ground: 0x3a2f4a,
+    sunColor: 0xffc27a,
+    sunDir: new THREE.Vector3(-0.62, 0.16, -0.77).normalize(),
+    sunSize: 0.06,
+    fogColor: 0xe9967a,
+    fogNear: 60,
+    fogFar: 340,
+    sunLight: 0xffb070,
+    sunIntensity: 2.3,
+    hemiSky: 0x9fb2ff,
+    hemiGround: 0x6b4a52,
+    hemiIntensity: 0.75,
+    ambient: 0xffd9c0,
+    ambientIntensity: 0.18,
+    exposure: 1.0,
+    cloudTint: 0xffc6a0,
+    cloudShadow: 0x8a6ea8,
+    stars: 0,
+    grade: {
+      vignette: 0.38, saturation: 1.2, contrast: 1.1,
+      shadowTint: 0x2c2a6a, highlightTint: 0xffd2a0, tintAmount: 0.18,
+      bloomStrength: 0.5, bloomThreshold: 0.85, bloomRadius: 0.6, inkStrength: 0.85
+    }
+  },
+  // Keynote twilight over Cupertino: deep indigo sky, magenta horizon, stage lights.
+  applePark: {
+    zenith: 0x0b0d2e,
+    horizon: 0xc04a8c,
+    ground: 0x1a1430,
+    sunColor: 0x9a4a8a,
+    sunDir: new THREE.Vector3(-0.55, 0.04, -0.83).normalize(),
+    sunSize: 0.03,
+    fogColor: 0x4a2a66,
+    fogNear: 70,
+    fogFar: 330,
+    sunLight: 0xc8d4ff,
+    sunIntensity: 1.5,
+    hemiSky: 0x7c7cff,
+    hemiGround: 0x3a2048,
+    hemiIntensity: 0.9,
+    ambient: 0xb0a0ff,
+    ambientIntensity: 0.22,
+    exposure: 1.1,
+    cloudTint: 0xd59ad8,
+    cloudShadow: 0x40306e,
+    stars: 1,
+    grade: {
+      vignette: 0.42, saturation: 1.18, contrast: 1.12,
+      shadowTint: 0x1d1650, highlightTint: 0xffd6f4, tintAmount: 0.16,
+      bloomStrength: 0.6, bloomThreshold: 0.78, bloomRadius: 0.6, inkStrength: 0.75
+    }
+  }
+};
+
+/** Gradient sky dome with a soft sun disc and optional star field. */
+export class SkyDome {
+  public mesh: THREE.Mesh;
+  private material: THREE.ShaderMaterial;
+
+  constructor(scene: THREE.Scene) {
+    this.material = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        zenith: { value: new THREE.Color() },
+        horizon: { value: new THREE.Color() },
+        ground: { value: new THREE.Color() },
+        sunColor: { value: new THREE.Color() },
+        sunDir: { value: new THREE.Vector3(0, 1, 0) },
+        sunSize: { value: 0.04 },
+        stars: { value: 0 },
+        time: { value: 0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          gl_Position = p.xyww;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 zenith;
+        uniform vec3 horizon;
+        uniform vec3 ground;
+        uniform vec3 sunColor;
+        uniform vec3 sunDir;
+        uniform float sunSize;
+        uniform float stars;
+        uniform float time;
+        varying vec3 vDir;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        void main() {
+          vec3 d = normalize(vDir);
+          float h = d.y;
+          vec3 col = mix(horizon, zenith, pow(smoothstep(0.0, 1.0, h), 0.55));
+          col = mix(col, ground, smoothstep(0.0, -0.25, h));
+          // Horizon haze band
+          col += horizon * 0.08 * exp(-abs(h) * 18.0);
+
+          float sd = dot(d, normalize(sunDir));
+          float disc = smoothstep(1.0 - sunSize * 0.12, 1.0 - sunSize * 0.08, sd);
+          float glow = pow(max(sd, 0.0), 24.0) * 0.35 + pow(max(sd, 0.0), 4.0) * 0.07;
+          col += sunColor * (glow + disc * 1.6);
+
+          if (stars > 0.0 && h > 0.05) {
+            vec3 cell = floor(d * 220.0);
+            float s = hash(cell);
+            float twinkle = 0.6 + 0.4 * sin(time * 2.0 + s * 40.0);
+            col += vec3(step(0.9965, s) * twinkle * stars * smoothstep(0.05, 0.4, h)) * 1.4;
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), this.material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -10;
+    scene.add(this.mesh);
+  }
+
+  public apply(p: SkyPreset) {
+    const u = this.material.uniforms;
+    (u.zenith.value as THREE.Color).setHex(p.zenith);
+    (u.horizon.value as THREE.Color).setHex(p.horizon);
+    (u.ground.value as THREE.Color).setHex(p.ground);
+    (u.sunColor.value as THREE.Color).setHex(p.sunColor);
+    (u.sunDir.value as THREE.Vector3).copy(p.sunDir);
+    u.sunSize.value = p.sunSize;
+    u.stars.value = p.stars;
+  }
+
+  public update(camera: THREE.Camera) {
+    this.mesh.position.copy(camera.position);
+    this.material.uniforms.time.value = performance.now() * 0.001;
+  }
+}
+
+/**
+ * Procedural cumulus clouds built from flattened icosahedron puffs with a toon
+ * gradient. Replaces the old GLB cloud (which failed to load its texture).
+ */
+export class CloudField {
+  public group = new THREE.Group();
+  private clouds: { obj: THREE.Group; speed: number }[] = [];
+  private topMat: THREE.MeshToonMaterial;
+  private baseMat: THREE.MeshToonMaterial;
+
+  constructor(scene: THREE.Scene, count = 16) {
+    // Clouds get a strong self-illumination so their shaded side stays soft and bright
+    // instead of reading as grey rocks.
+    this.topMat = createToonMaterial({ color: 0xffffff, steps: 3, emissive: 0xffffff, emissiveIntensity: 0.45 });
+    this.baseMat = createToonMaterial({ color: 0xdfe8f5, steps: 3, emissive: 0xdfe8f5, emissiveIntensity: 0.35 });
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < count; i++) {
+      const cloud = new THREE.Group();
+      const puffs = 4 + Math.floor(rnd() * 4);
+      for (let j = 0; j < puffs; j++) {
+        const r = 2.2 + rnd() * 2.4;
+        const geo = new THREE.IcosahedronGeometry(r, 1);
+        const mesh = new THREE.Mesh(geo, j === 0 ? this.baseMat : this.topMat);
+        mesh.position.set((j - puffs / 2) * r * 0.95 + rnd() * 2, rnd() * r * 0.6, rnd() * 3 - 1.5);
+        mesh.scale.set(1, 0.72, 0.9);
+        cloud.add(mesh);
+      }
+      const s = 0.8 + rnd() * 0.9;
+      cloud.scale.setScalar(s);
+      cloud.position.set((rnd() - 0.5) * 380, 42 + rnd() * 40, -70 - rnd() * 230);
+      cloud.rotation.y = rnd() * Math.PI;
+      this.group.add(cloud);
+      this.clouds.push({ obj: cloud, speed: 1.2 + rnd() * 1.8 });
+    }
+    scene.add(this.group);
+  }
+
+  public setTint(top: number, base: number) {
+    this.topMat.color.setHex(top);
+    this.topMat.emissive.setHex(top);
+    this.baseMat.color.setHex(base);
+    this.baseMat.emissive.setHex(base);
+  }
+
+  public update(delta: number, windX: number) {
+    for (const c of this.clouds) {
+      c.obj.position.x += (c.speed + windX * 0.35) * delta;
+      if (c.obj.position.x > 190) c.obj.position.x = -190;
+      if (c.obj.position.x < -190) c.obj.position.x = 190;
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Shared 3-step toon lighting gradient texture for "Untitled Goose Game" cel-shaded look
+// Shared 3-step toon lighting gradient texture for the cel-shaded picture-book look
 let sharedGradient3: THREE.DataTexture | null = null;
 let sharedGradient4: THREE.DataTexture | null = null;
 
@@ -45,6 +45,10 @@ export interface ToonMaterialOptions {
   opacity?: number;
   wireframe?: boolean;
   steps?: 3 | 4;
+  map?: THREE.Texture | null;
+  emissive?: THREE.ColorRepresentation;
+  emissiveMap?: THREE.Texture | null;
+  emissiveIntensity?: number;
 }
 
 /**
@@ -58,7 +62,11 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.MeshToon
     side: options.side ?? THREE.FrontSide,
     transparent: options.transparent ?? false,
     opacity: options.opacity ?? 1.0,
-    wireframe: options.wireframe ?? false
+    wireframe: options.wireframe ?? false,
+    map: options.map ?? null,
+    emissive: options.emissive ?? 0x000000,
+    emissiveMap: options.emissiveMap ?? null,
+    emissiveIntensity: options.emissiveIntensity ?? 1.0
   });
 }
 
