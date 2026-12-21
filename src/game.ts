@@ -17,6 +17,11 @@ import { BossController, PHASE_INFO } from './boss';
 import type { BossPhase } from './boss';
 import { GameClock } from './game/clock';
 import { CameraRig } from './game/cameraRig';
+import { CreaseChain, MAX_FOLDS } from './game/creaseChain';
+import { FocusLock } from './game/focusLock';
+
+export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
+export { FOCUS_PERIOD, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE } from './game/focusLock';
 
 export type GamePhase = 'folding' | 'aiming' | 'flying';
 
@@ -52,18 +57,6 @@ export type GameEvent =
   | { type: 'ray-warning' }
   | { type: 'ray-fire'; hitPlayer: boolean }
   | { type: 'focus-release'; accuracy: number; perfect: boolean };
-
-/** Stress added by one fold, before the quality multiplier. */
-export function foldStress(foldsAfter: number): number {
-  return foldsAfter <= 3 ? 4 : (foldsAfter - 3) * 7;
-}
-export const STRESS_QUALITY_MULT: Record<CreaseQuality, number> = { perfect: 0.35, good: 1.0, imperfect: 1.8 };
-export const MAX_FOLDS = 12;
-
-/** Focus ring: scale oscillates between FOCUS_MAX_SCALE and 1.0 (perfect) with this period. */
-export const FOCUS_PERIOD = 1.1;
-export const FOCUS_MAX_SCALE = 2.6;
-export const FOCUS_PERFECT_SCALE = 1.16;
 
 const ARCHETYPE_DAMAGE: Record<OrigamiArchetype, number> = { sheet: 1, glider: 1, dart: 2, comet: 3 };
 
@@ -107,25 +100,11 @@ export class FoldtalityGame {
   public isChaosSpectating = false;
   private trailTimer = 0;
 
-  // Fold mechanics: Crease Chain + tear stress
-  public isCreasing = false;
-  public creaseStartTime = 0;
-  public creaseDuration = 650;
-  public sweetspotStart = 0.5;
-  public sweetspotEnd = 0.75;
-  public creaseProgress = 0;
-  public chain = 0;
-  public bestChain = 0;
-  public stress = 0;
-  private stressCreakTimer = 0;
-
-  // Fire mechanics: Focus Lock
-  public isCharging = false; // focus is being held
-  public focusTime = 0;
-  public focusScale = FOCUS_MAX_SCALE;
+  // Fold mechanics (Crease Chain + tear stress) and fire mechanics (Focus Lock).
+  public readonly crease = new CreaseChain();
+  public readonly focus = new FocusLock();
   public lastShotAccuracy = 0.5;
   public lastShotPerfect = false;
-  private lastFocusTick = 0;
 
   // Wind
   public wind = new THREE.Vector3();
@@ -160,6 +139,23 @@ export class FoldtalityGame {
   public onEvent?: (e: GameEvent) => void;
 
   private lastTime = 0;
+
+  // Facade accessors: the HUD and tests read and write these directly.
+  get isCreasing() { return this.crease.isCreasing; }
+  set isCreasing(v: boolean) { this.crease.isCreasing = v; }
+  get creaseStartTime() { return this.crease.creaseStartTime; }
+  get creaseDuration() { return this.crease.creaseDuration; }
+  get sweetspotStart() { return this.crease.sweetspotStart; }
+  get sweetspotEnd() { return this.crease.sweetspotEnd; }
+  get creaseProgress() { return this.crease.creaseProgress; }
+  get chain() { return this.crease.chain; }
+  set chain(v: number) { this.crease.chain = v; }
+  get bestChain() { return this.crease.bestChain; }
+  get stress() { return this.crease.stress; }
+  set stress(v: number) { this.crease.stress = v; }
+  get isCharging() { return this.focus.isCharging; }
+  get focusTime() { return this.focus.focusTime; }
+  get focusScale() { return this.focus.focusScale; }
   private mouse = new THREE.Vector2();
 
   constructor(container: HTMLElement) {
@@ -512,7 +508,7 @@ export class FoldtalityGame {
 
   /** Stress the next fold would add for a given quality (for HUD previews). */
   public previewStress(quality: CreaseQuality = 'good'): number {
-    return foldStress(this.paper.folds + 1) * STRESS_QUALITY_MULT[quality];
+    return this.crease.preview(this.paper.folds, quality);
   }
 
   public startCreaseMinigame() {
@@ -521,47 +517,22 @@ export class FoldtalityGame {
       this.emit({ type: 'banner', title: 'MAXIMUM DENSITY', sub: 'This sheet cannot physically fold any further. Throw it!', tone: 'info', duration: 1800 });
       return;
     }
-    this.isCreasing = true;
-    this.creaseStartTime = performance.now();
-    this.creaseProgress = 0;
-
-    // Escalation: every chain step and every fold narrows the window and speeds the needle.
-    const folds = this.paper.folds;
-    const width = THREE.MathUtils.clamp(0.26 - folds * 0.012 - this.chain * 0.018, 0.09, 0.26);
-    const minStart = 0.28;
-    const maxStart = 0.92 - width;
-    this.sweetspotStart = minStart + Math.random() * (maxStart - minStart);
-    this.sweetspotEnd = this.sweetspotStart + width;
-    this.creaseDuration = Math.round(THREE.MathUtils.clamp(820 - folds * 26 - this.chain * 45, 430, 900));
-
+    const win = this.crease.start(this.paper.folds);
     sound.playPaperNoise(0.05, 0.12);
-    this.emit({ type: 'crease-start', duration: this.creaseDuration, start: this.sweetspotStart, end: this.sweetspotEnd });
+    this.emit({ type: 'crease-start', ...win });
   }
 
   public commitCreaseMinigame() {
     if (!this.isCreasing) return;
-    this.isCreasing = false;
-    const p = Math.min(1, (performance.now() - this.creaseStartTime) / this.creaseDuration);
-    let quality: CreaseQuality;
-    if (p >= this.sweetspotStart && p <= this.sweetspotEnd) quality = 'perfect';
-    else if (p >= this.sweetspotStart - 0.1 && p <= this.sweetspotEnd + 0.1) quality = 'good';
-    else quality = 'imperfect';
+    const quality = this.crease.commit();
     this.executeFold(quality);
   }
 
   public executeFold(quality: CreaseQuality = 'good') {
     if (this.paper.isFolding || this.paper.isFlying) return;
-    this.isCreasing = false;
-
-    // Crease Chain: perfects stack, goods hold, sloppy folds break the chain.
-    if (quality === 'perfect') this.chain++;
-    else if (quality === 'imperfect') this.chain = 0;
-    this.bestChain = Math.max(this.bestChain, this.chain);
-
-    this.stress += foldStress(this.paper.folds + 1) * STRESS_QUALITY_MULT[quality];
-    this.emit({ type: 'crease-result', quality, chain: this.chain });
-
-    if (this.stress >= 100) {
+    const outcome = this.crease.apply(quality, this.paper.folds);
+    this.emit({ type: 'crease-result', quality, chain: outcome.chain });
+    if (outcome.tear) {
       this.tearSheet();
       return;
     }
@@ -604,8 +575,7 @@ export class FoldtalityGame {
     this.postfx.flash(0xffffff, 0.35);
     this.fx.burst(pos, 0xffffff, 90, 4, 0.12);
     this.birdManager.spawnPaperExplosion(pos, 'pigeon');
-    this.chain = 0;
-    this.stress = 0;
+    this.crease.resetSheet();
     if (this.currentLevel) {
       this.levelSheetsRemaining = Math.max(0, this.levelSheetsRemaining - 1);
       this.levelSheetsUsed++;
@@ -621,9 +591,7 @@ export class FoldtalityGame {
   }
 
   public resetNewSheet() {
-    this.isCreasing = false;
-    this.chain = 0;
-    this.stress = 0;
+    this.crease.resetSheet();
     this.state.paperCount++;
     if (!this.isFoilUnlocked()) this.paper.materialType = 'paper';
     this.paper.resetNewSheet();
@@ -638,13 +606,9 @@ export class FoldtalityGame {
   // Firing: Focus Lock
   // ---------------------------------------------------------------------------
 
-  private focusScaleAt(t: number): number {
-    return 1 + (FOCUS_MAX_SCALE - 1) * Math.abs(Math.cos((Math.PI * t) / FOCUS_PERIOD));
-  }
-
   /** Accuracy 0..1 for a given ring scale. */
   public static accuracyForScale(scale: number): number {
-    return THREE.MathUtils.clamp(1 - (scale - 1) / (FOCUS_MAX_SCALE - 1), 0, 1);
+    return FocusLock.accuracyForScale(scale);
   }
 
   /** Begin holding focus (Space down / touch down). */
@@ -654,10 +618,7 @@ export class FoldtalityGame {
     if (this.paper.isFlying || this.paper.isFolding || this.levelEnded) return false;
     if (this.phase === 'folding') this.enterAimingMode();
     if (this.phase !== 'aiming') return false;
-    this.isCharging = true;
-    this.focusTime = 0;
-    this.focusScale = FOCUS_MAX_SCALE;
-    this.lastFocusTick = 0;
+    this.focus.start();
     this.stats();
     return true;
   }
@@ -665,10 +626,8 @@ export class FoldtalityGame {
   /** Release focus and throw. */
   public releaseChargeShot(): boolean {
     if (!this.isCharging) return false;
-    this.isCharging = false;
-    const accuracy = FoldtalityGame.accuracyForScale(this.focusScale);
-    const perfect = this.focusScale <= FOCUS_PERFECT_SCALE;
-    this.lastShotAccuracy = perfect ? 1 : accuracy;
+    const { accuracy, perfect } = this.focus.release();
+    this.lastShotAccuracy = accuracy;
     this.lastShotPerfect = perfect;
     if (perfect) {
       this.levelFocusPerfects++;
@@ -684,8 +643,7 @@ export class FoldtalityGame {
   }
 
   public cancelChargingShot() {
-    this.isCharging = false;
-    this.focusScale = FOCUS_MAX_SCALE;
+    this.focus.cancel();
     this.paper.setSlingshotPull(null, 0);
   }
 
@@ -711,7 +669,7 @@ export class FoldtalityGame {
       this.lastShotAccuracy = 0.45;
       this.lastShotPerfect = false;
     }
-    this.isCharging = false;
+    this.focus.isCharging = false;
     this.hitTargetThisFlight = false;
     this.isChaosSpectating = false;
     this.phase = 'flying';
@@ -893,11 +851,9 @@ export class FoldtalityGame {
     const onTable = this.phase !== 'flying';
     if (onTable && this.paper.folds > 0) {
       const lost = this.paper.folds;
-      this.isCreasing = false;
       this.cancelFocus();
       this.paper.resetNewSheet();
-      this.chain = 0;
-      this.stress = 0;
+      this.crease.resetSheet();
       sound.playUnfold();
       this.fx.floatText(this.paper.mesh.position.clone(), 'UNFOLDED!', 'ft-bad ft-big', 1.4);
       if (this.phase === 'aiming') this.enterFoldingMode();
@@ -1015,8 +971,7 @@ export class FoldtalityGame {
       this.state.paperCount++;
       if (!this.isFoilUnlocked()) this.paper.materialType = 'paper';
       this.paper.resetNewSheet();
-      this.chain = 0;
-      this.stress = 0;
+      this.crease.resetSheet();
       this.birdManager.despawnSatellite();
       if (this.targetedBird && !this.targetedBird.alive) {
         this.targetedBird = null;
@@ -1088,11 +1043,8 @@ export class FoldtalityGame {
     this.isResettingCam = false;
     this.rig.clearImpact();
     this.rig.clearFinale();
-    this.chain = 0;
-    this.bestChain = 0;
-    this.stress = 0;
-    this.isCreasing = false;
-    this.isCharging = false;
+    this.crease.resetLevel();
+    this.focus.isCharging = false;
     this.targetedBird = null;
     this.currentTarget = null;
     this.clock.reset();
@@ -1189,7 +1141,7 @@ export class FoldtalityGame {
     else if (this.currentTarget?.special) { color = 0xff9f0a; scale = Math.max(1, (this.currentTarget.special.radius) / 1.6); }
     if (this.isCharging) {
       const acc = FoldtalityGame.accuracyForScale(this.focusScale);
-      color = this.focusScale <= FOCUS_PERFECT_SCALE ? 0xffd60a : new THREE.Color(0xff453a).lerp(new THREE.Color(0x30d158), acc).getHex();
+      color = this.focus.isPerfect ? 0xffd60a : new THREE.Color(0xff453a).lerp(new THREE.Color(0x30d158), acc).getHex();
     }
     this.reticleMat.color.setHex(color);
     const dist = this.camera.position.distanceTo(lock);
@@ -1219,16 +1171,11 @@ export class FoldtalityGame {
   }
 
   private updateFocus(realDelta: number) {
-    if (!this.isCharging) return;
-    this.focusTime += realDelta;
-    this.focusScale = this.focusScaleAt(this.focusTime);
-    const acc = FoldtalityGame.accuracyForScale(this.focusScale);
+    if (!this.focus.isCharging) return;
+    const tick = this.focus.update(realDelta);
+    const acc = this.focus.accuracy;
     this.paper.setSlingshotPull(new THREE.Vector3(0, -acc * 0.05, acc * 0.3), acc);
-    const tickStep = Math.floor(this.focusTime / 0.09);
-    if (tickStep !== this.lastFocusTick) {
-      this.lastFocusTick = tickStep;
-      sound.playFocusTick(acc);
-    }
+    if (tick) sound.playFocusTick(acc);
   }
 
   private updateWind(delta: number) {
@@ -1368,23 +1315,15 @@ export class FoldtalityGame {
     this.updateAim(realDelta);
     this.updateFocus(realDelta);
 
-    if (this.isCreasing) {
-      this.creaseProgress = Math.min(1, (performance.now() - this.creaseStartTime) / this.creaseDuration);
-      if (this.creaseProgress >= 1) {
-        // Letting the needle run out is a sloppy fold.
-        this.isCreasing = false;
-        this.executeFold('imperfect');
-      }
-    }
+    // Letting the needle run out is a sloppy fold.
+    if (this.crease.update()) this.executeFold('imperfect');
 
     // Stress tremble on the table when close to tearing.
-    if (this.phase === 'folding' && !this.paper.isFolding && !this.paper.isFlying && this.stress > 60) {
-      const s = (this.stress - 60) / 40;
-      this.paper.mesh.rotation.z = Math.sin(now * 0.06) * 0.012 * s;
-      this.stressCreakTimer -= realDelta;
-      if (this.stressCreakTimer <= 0) {
-        this.stressCreakTimer = 1.6 - s;
-        sound.playStressCreak(s);
+    if (this.phase === 'folding' && !this.paper.isFolding && !this.paper.isFlying) {
+      const tremble = this.crease.tremble(realDelta);
+      if (tremble) {
+        this.paper.mesh.rotation.z = Math.sin(now * 0.06) * 0.012 * tremble.level;
+        if (tremble.creak) sound.playStressCreak(tremble.level);
       }
     }
 
