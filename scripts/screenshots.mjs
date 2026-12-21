@@ -17,7 +17,7 @@ page.on('console', (m) => { if (m.type() === 'error') console.error('[console]',
 // JPEG keeps review images small (~150 KB); a failing shot must not abort the run.
 const shot = async (name) => {
   try {
-    await page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 72, timeout: 20000 });
+    await page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 72, timeout: 45000 });
   } catch (e) {
     console.error(`[shot] ${name} failed: ${e.message.split('\n')[0]}`);
   }
@@ -70,6 +70,10 @@ for (const id of [1, 2, 3]) {
   await shot(`l${id}-5-flight`);
   await wait(500);
   await shot(`l${id}-6-impact`);
+  // Manga ink frame (normally ~0.12 s on Perfect Focus); held longer so the capture lands on it.
+  await game(() => window.__foldtality_game.postfx.inkFrame(1.5));
+  await wait(200);
+  await shot(`l${id}-7-ink`);
   await wait(1800);
 }
 
@@ -90,9 +94,9 @@ await game(() => window.__foldtality_game.enterAimingMode());
 await wait(1200);
 await game(() => { window.__foldtality_game.boss.rayCooldown = 0.1; });
 await wait(900);
-await shot('l3-7-boss-phase2-ray');
+await shot('l3-8-boss-phase2-ray');
 await wait(1400);
-await shot('l3-8-ray-fired');
+await shot('l3-9-ray-fired');
 
 // Finale
 await game(() => {
@@ -112,11 +116,11 @@ await game(() => {
   g.encounter.onBossHit(g.boss.boss);
 });
 await wait(1300);
-await shot('l3-9-finale');
+await shot('l3-10-finale');
 await wait(2500);
-await shot('l3-10-finale-orbit');
+await shot('l3-11-finale-orbit');
 await wait(4000);
-await shot('l3-11-result');
+await shot('l3-12-result');
 
 await browser.close();
 console.log('done');

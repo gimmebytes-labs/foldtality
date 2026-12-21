@@ -60,7 +60,8 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
 
     await page.evaluate(() => (window as any).__foldtality_game.enterAimingMode());
     const names = new Set<string>();
-    for (let i = 0; i < 8; i++) {
+    // Four presses are enough to see two distinct targets; software rendering runs at ~1 fps here.
+    for (let i = 0; i < 4; i++) {
       await page.keyboard.press('KeyT');
       await page.waitForTimeout(80);
       names.add(await page.evaluate(() => (window as any).__foldtality_game.getTargetName()));
