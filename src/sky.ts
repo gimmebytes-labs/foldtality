@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createToonMaterial } from './materials';
+import { glowTexture } from './textures';
 import type { PostFXGrade } from './postfx';
 
 /** Per-level atmosphere: sky gradient, sun, fog, light rig and color grade. */
@@ -224,6 +225,9 @@ export class CloudField {
   private clouds: { obj: THREE.Group; speed: number }[] = [];
   private topMat: THREE.MeshToonMaterial;
   private baseMat: THREE.MeshToonMaterial;
+  /** Low, soft mist banks at flight altitude: parallax for the aim view, the sheet flies through them. */
+  private mist: { sprite: THREE.Sprite; speed: number; radius: number }[] = [];
+  private mistMat: THREE.SpriteMaterial;
 
   constructor(scene: THREE.Scene, count = 16) {
     // Clouds get a strong self-illumination so their shaded side stays soft and bright
@@ -253,7 +257,35 @@ export class CloudField {
       this.group.add(cloud);
       this.clouds.push({ obj: cloud, speed: 1.2 + rnd() * 1.8 });
     }
+
+    // Sprites, not meshes: depthWrite stays off so the ink pass draws no outline around them.
+    this.mistMat = new THREE.SpriteMaterial({
+      map: glowTexture(), color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false
+    });
+    for (let i = 0; i < 18; i++) {
+      const layer = i % 3; // three depth layers for parallax
+      const radius = 5 + rnd() * 4 + layer * 2;
+      const sprite = new THREE.Sprite(this.mistMat);
+      sprite.scale.set(radius * 2.6, radius * 1.3, 1);
+      sprite.position.set((rnd() - 0.5) * 90, 9 + layer * 6 + rnd() * 5, -18 - layer * 18 - rnd() * 14);
+      sprite.renderOrder = 2;
+      this.group.add(sprite);
+      this.mist.push({ sprite, speed: 0.6 + layer * 0.5 + rnd() * 0.6, radius });
+    }
     scene.add(this.group);
+  }
+
+  /** 0..1: how deep `pos` sits inside a mist bank (used to trigger a fly-through puff). */
+  public mistDensityAt(pos: THREE.Vector3): number {
+    let best = 0;
+    for (const m of this.mist) {
+      const p = m.sprite.position;
+      const dx = (pos.x - p.x) / (m.radius * 1.3);
+      const dy = (pos.y - p.y) / (m.radius * 0.65);
+      const dz = (pos.z - p.z) / 3;
+      best = Math.max(best, 1 - Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    return best;
   }
 
   public setTint(top: number, base: number) {
@@ -261,6 +293,7 @@ export class CloudField {
     this.topMat.emissive.setHex(top);
     this.baseMat.color.setHex(base);
     this.baseMat.emissive.setHex(base);
+    this.mistMat.color.setHex(top);
   }
 
   public update(delta: number, windX: number) {
@@ -268,6 +301,11 @@ export class CloudField {
       c.obj.position.x += (c.speed + windX * 0.35) * delta;
       if (c.obj.position.x > 190) c.obj.position.x = -190;
       if (c.obj.position.x < -190) c.obj.position.x = 190;
+    }
+    for (const m of this.mist) {
+      m.sprite.position.x += (m.speed + windX * 0.6) * delta;
+      if (m.sprite.position.x > 50) m.sprite.position.x = -50;
+      if (m.sprite.position.x < -50) m.sprite.position.x = 50;
     }
   }
 }

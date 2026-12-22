@@ -106,6 +106,7 @@ export class FoldtalityGame {
 
   private lastTime = 0;
   private focusY = 0.4;
+  private inMist = false;
 
   // Facade accessors: the HUD and tests read and write these directly.
   get isCreasing() { return this.crease.isCreasing; }
@@ -924,6 +925,15 @@ export class FoldtalityGame {
     const homing = (0.15 + 0.85 * Math.pow(acc, 1.5)) * (this.lastShotPerfect ? 1.25 : 1);
     const windScale = 1 - 0.8 * acc;
     let finished = this.paper.updatePhysics(delta, lock, homing, this.wind.clone().multiplyScalar(windScale));
+
+    // Punching through a mist bank: a soft white-out puff and a little shake.
+    const inMist = this.atmosphere.clouds.mistDensityAt(this.paper.mesh.position) > 0.35;
+    if (inMist && !this.inMist) {
+      this.postfx.flash(this.preset.cloudTint, 0.22);
+      this.addTrauma(0.08);
+      this.fx.burst(this.paper.mesh.position.clone(), 0xffffff, 24, 3, 0.25);
+    }
+    this.inMist = inMist;
 
     // Flight trail
     this.trailTimer -= delta;

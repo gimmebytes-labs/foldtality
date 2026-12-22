@@ -52,6 +52,6 @@ graph LR
 | 7 | Manga ink frames on Perfect Focus, chain ×3+, boss phase change and finale (`postfx.inkFrame`) | `src/postfx.ts` | ✅ |
 | 8 | Diorama tilt-shift in the table view, sharp band follows the sheet (`SkyPreset.tiltShift`) | `src/postfx.ts`, `src/sky.ts` | ✅ |
 | 9 | Image-based lighting baked from each sky (`SkyEnvironment`, `SkyPreset.envIntensity`); MeshStandardMaterial only, skipped on software renderers or with `?ibl=0` | `src/sky.ts` | ✅ |
-| 10 | Layered clouds the sheet flies through | `src/sky.ts` | open |
+| 10 | Mist banks at flight altitude in three parallax layers; flying through one gives a soft white-out puff (`CloudField.mistDensityAt`) | `src/sky.ts`, `src/game.ts` | ✅ |
 | 11 | Macro shot with real depth of field at fold 9+ (needs a GPU measurement first) | `src/game/cameraRig.ts` | open |
 | 12 | Performance pass (stable 60 FPS on mid-range laptops) | all | open |
