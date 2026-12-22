@@ -174,6 +174,7 @@ function meshFiles(data) {
 async function storeResult(epKey, name, data) {
   const m = meshFiles(data);
   if (!m) throw new Error(`${epKey}/${name}: response has no mesh: ${JSON.stringify(data).slice(0, 300)}`);
+  mkdirSync(join(BUILD, 'models', epKey), { recursive: true });
   writeFileSync(join(BUILD, 'models', epKey, `${name}.response.json`), JSON.stringify(data, null, 2));
   if (m.kind === 'glb') return download(m.files[0][0], rawModelFile(epKey, name));
   const dir = join(BUILD, 'models', epKey, name);
