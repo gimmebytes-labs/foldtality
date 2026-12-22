@@ -47,6 +47,8 @@ export interface CampaignLevel {
   /** Birds that keep the sky busy but do not count for the objective. */
   ambient: LevelSpawnConfig[];
   wind: WindConfig;
+  /** Optional fairness help for manual aiming (extra contact radius in metres). */
+  assist?: { hitTolerance: number };
   sky: SkyKey;
   starHints: [string, string, string];
   checkStars: (stats: StarStats) => number;
@@ -72,13 +74,16 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     targetAction: 'hit_birds',
     requiredTargetCount: 3,
     targetBirdTypes: ['pigeon', 'goose'],
+    // Tuned for manual aiming (no auto-lock since GIMME-82): slower, slightly lower birds,
+    // calmer wind and a forgiving contact radius, so the first level teaches instead of punishing.
     spawns: [
-      { type: 'pigeon', altitude: 4.4, x: -9, z: -11, speed: 3.0 },
-      { type: 'pigeon', altitude: 6.0, x: 11, z: -13, speed: 3.4 },
-      { type: 'goose', altitude: 9.5, x: -2, z: -16, speed: 4.2 }
+      { type: 'pigeon', altitude: 4.2, x: -9, z: -11, speed: 2.5 },
+      { type: 'pigeon', altitude: 5.6, x: 11, z: -13, speed: 2.8 },
+      { type: 'goose', altitude: 8.6, x: -2, z: -15, speed: 3.6 }
     ],
     ambient: [],
-    wind: { base: 0.6, gust: 0.6, frequency: 0.12 },
+    wind: { base: 0.4, gust: 0.4, frequency: 0.1 },
+    assist: { hitTolerance: 0.9 },
     sky: 'garden',
     starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land a crease chain of 3'],
     checkStars: ({ objectiveMet, sheetsUsed, bestChain }) => {

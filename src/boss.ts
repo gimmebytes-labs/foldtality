@@ -64,6 +64,9 @@ export class BossController {
   private shieldMat: THREE.MeshBasicMaterial;
   private coreGlow: THREE.Sprite;
   private core: THREE.Mesh;
+  /** Hex plates of the procedural shield (hidden once the GLB shield is in). */
+  private plates: THREE.Mesh[] = [];
+  private exposed = false;
   private beam: THREE.Mesh;
   private beamMat: THREE.MeshBasicMaterial;
   private chargeGlow: THREE.Sprite;
@@ -99,6 +102,7 @@ export class BossController {
       plate.position.set(Math.cos(a) * 1.3, Math.sin(a) * 1.3, 0.35);
       plate.rotation.z = a;
       this.shieldGroup.add(plate);
+      this.plates.push(plate);
     }
     const halo = new THREE.Mesh(new THREE.RingGeometry(1.28, 1.33, 64), this.shieldMat);
     halo.position.z = 0.34;
@@ -205,6 +209,7 @@ export class BossController {
     if (next === this.phase || !this.alive) return;
     this.phase = next;
     const model = this.boss.iphoneDuoModel;
+    model?.setPhase(next);
     if (next === 2) {
       this.boss.bossPhase = 'unfolded';
       if (model) {
@@ -212,7 +217,8 @@ export class BossController {
         model.triggerCrashScreen();
       }
       this.shieldGroup.visible = false;
-      this.core.visible = true;
+      this.exposed = true;
+      this.core.visible = !model?.weakRing;
       this.coreGlow.visible = true;
       this.rayCooldown = 3.5;
       sound.playHingeMechanical();
@@ -252,17 +258,27 @@ export class BossController {
     this.time += delta;
     const m = this.boss.mesh;
 
+    const model = this.boss.iphoneDuoModel;
     if (!this.alive) {
       this.cancelRay();
       this.shieldGroup.visible = false;
+      if (model?.shield) model.shield.visible = false;
       return;
     }
 
     // Shield spin and fade back after a flash.
     this.shieldGroup.rotation.z += delta * (0.8 + (12 - this.hp) * 0.05);
     this.shieldMat.opacity = THREE.MathUtils.lerp(this.shieldMat.opacity, 0.32 + Math.sin(this.time * 3) * 0.06, delta * 4);
+    // The GLB shield (phase1_shield) orbits in sync and flashes with the procedural halo.
+    if (model?.shield) {
+      for (const p of this.plates) p.visible = false;
+      model.shield.rotation.z = this.shieldGroup.rotation.z;
+      model.shield.visible = this.shieldGroup.visible && this.phase === 1;
+      model.setShieldGlow(this.shieldMat.opacity);
+    }
+    if (model?.weakRing && this.exposed) this.core.visible = false;
 
-    if (this.core.visible) {
+    if (this.exposed) {
       const pulse = 1 + Math.sin(this.time * 9) * 0.25;
       this.core.scale.setScalar(pulse);
       this.coreGlow.scale.setScalar(1.4 * pulse);

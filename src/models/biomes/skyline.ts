@@ -3,6 +3,8 @@ import { createStylizedMaterial } from '../../materials';
 import { sound } from '../../sound';
 import { billboardTexture, facadeTexture, gravelTexture } from '../../textures';
 import { makeGlow } from './props';
+import { ASSETS, instanceAll, modelLoader } from '../../assetLoader';
+import { buildHorizon } from '../horizon';
 import type { Biome, SpecialTarget } from './types';
 
 /**
@@ -88,13 +90,44 @@ export class SkylineBiome implements Biome {
       [-18, -4, 0.5, 32],
       [18, -4, 0.5, 32]
     ];
+    const wallMeshes: THREE.Object3D[] = [];
     for (const [x, z, w, d] of walls) {
       const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), parapetMat);
       wall.position.set(x, 0.55, z);
       wall.castShadow = true;
       wall.receiveShadow = true;
       this.group.add(wall);
+      wallMeshes.push(wall);
     }
+    // fal.ai parapet segment (4.0 × 2.2 × 1.25 m) instanced around the roof edge at 55 %,
+    // so the wall stays about 1.2 m high and the view over the city stays open.
+    modelLoader.loadShared(ASSETS.props.rooftop_parapet).then((seg) => {
+      const scale = 0.55;
+      const len = 3.98 * scale;
+      const transforms: THREE.Matrix4[] = [];
+      const side = (x0: number, z0: number, x1: number, z1: number) => {
+        const dx = x1 - x0;
+        const dz = z1 - z0;
+        const total = Math.hypot(dx, dz);
+        const n = Math.ceil(total / len);
+        const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(dz, dx));
+        const sx = total / (n * len);
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          transforms.push(new THREE.Matrix4().compose(
+            new THREE.Vector3(x0 + dx * t, 0, z0 + dz * t), rot, new THREE.Vector3(scale * sx, scale, scale)
+          ));
+        }
+      };
+      side(-18, -20, 18, -20);
+      side(18, 12, -18, 12);
+      side(-18, 12, -18, -20);
+      side(18, -20, 18, 12);
+      const parapet = instanceAll(seg, transforms);
+      parapet.name = 'rooftop_parapet_ring';
+      wallMeshes.forEach((w) => w.removeFromParent());
+      this.group.add(parapet);
+    }).catch(() => undefined);
 
     // The building we stand on, dropping to the street far below.
     const facade = facadeTexture(3, 0.35).clone();
@@ -128,18 +161,28 @@ export class SkylineBiome implements Biome {
     }
     wt.position.set(-11, 0, -13);
     this.group.add(wt);
+    modelLoader.swapIn(wt, ASSETS.props.rooftop_water_tank, (tank) => {
+      tank.scale.setScalar(1.5);
+    }, [...wt.children]);
 
     // AC units and vents.
     const acMat = createStylizedMaterial({ color: 0xb8bcc8 });
     const fanMat = createStylizedMaterial({ color: 0x3a3e4a });
-    for (const [x, z] of [[6, -6], [8.5, -6], [-4, 6], [12, 4]]) {
+    [[6, -6], [8.5, -6], [-4, 6], [12, 4]].forEach(([x, z], i) => {
+      const unit = new THREE.Group();
+      unit.position.set(x, 0, z);
       const ac = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 1.6), acMat);
-      ac.position.set(x, 0.6, z);
+      ac.position.y = 0.6;
       ac.castShadow = true;
       const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 12), fanMat);
-      fan.position.set(x, 1.23, z);
-      this.group.add(ac, fan);
-    }
+      fan.position.y = 1.23;
+      unit.add(ac, fan);
+      this.group.add(unit);
+      modelLoader.swapIn(unit, ASSETS.props.rooftop_ac_unit, (m) => {
+        m.scale.setScalar(1.25);
+        m.rotation.y = i * 1.3;
+      }, [ac, fan]);
+    });
 
     // Radio mast with blinking aviation beacons.
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 12, 6), legMat);
@@ -216,11 +259,77 @@ export class SkylineBiome implements Biome {
       place(x, z, 10 + rnd() * 12, 10 + rnd() * 12, -20 + rnd() * 50);
     }
 
+    this.buildKitTowers(rnd);
+
+    // Distant city silhouettes dissolving into the golden-hour haze hide the street's edge.
+    this.group.add(buildHorizon({
+      style: 'city',
+      baseY: -90,
+      mistColor: 0xe9967a,
+      mistHeight: 70,
+      layers: [
+        { radius: 270, height: 140, color: 0x8a5a78, seed: 5 },
+        { radius: 330, height: 175, color: 0xb07888, seed: 8 }
+      ]
+    }));
+
     // Street grid far below.
     const street = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), createStylizedMaterial({ color: 0x2a2433 }));
     street.rotation.x = -Math.PI / 2;
     street.position.y = -90;
     this.group.add(street);
+  }
+
+  /**
+   * Mid-rise towers right next to our roof, stacked from the bpy skyline kit
+   * (base → floors → roof → optional crown), one InstancedMesh per kit mesh.
+   */
+  private buildKitTowers(rnd: () => number) {
+    const spots: { x: number; z: number; s: number; floors: number; crown: boolean }[] = [];
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      spots.push({
+        x: side * (30 + (i >> 1) * 13 + rnd() * 3),
+        z: -6 - rnd() * 34,
+        s: 1.6 + rnd() * 0.5,
+        floors: 1 + Math.floor(rnd() * 3),
+        crown: rnd() > 0.6
+      });
+    }
+    modelLoader.loadShared(ASSETS.skylineKit).then((kit) => {
+      const mod = (name: string) => {
+        const m = kit.getObjectByName(name)!.clone();
+        m.position.set(0, 0, 0);
+        return m;
+      };
+      const heights = { base: 4.2, floor: 3.2, roof: 1 };
+      const place: Record<string, THREE.Matrix4[]> = { facade_base: [], facade_floor: [], facade_roof: [], facade_crown: [] };
+      const q = new THREE.Quaternion();
+      for (const t of spots) {
+        // The kit stack tops out just below our roof; a plain tower runs down to the street.
+        const kitHeight = (heights.base + t.floors * heights.floor + heights.roof) * t.s;
+        let y = -2 - kitHeight - rnd() * 6;
+        const scale = new THREE.Vector3(t.s, t.s, t.s);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.x < 0 ? Math.PI / 2 : -Math.PI / 2);
+        const at = (name: string, h: number) => {
+          place[name].push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y, t.z), q, scale));
+          y += h * t.s;
+        };
+        const plinth = new THREE.Mesh(
+          new THREE.BoxGeometry(6 * t.s, y + 90, 6 * t.s),
+          createStylizedMaterial({ color: 0x6b4a5e })
+        );
+        plinth.position.set(t.x, (y - 90) / 2, t.z);
+        this.group.add(plinth);
+        at('facade_base', heights.base);
+        for (let f = 0; f < t.floors; f++) at('facade_floor', heights.floor);
+        at('facade_roof', heights.roof);
+        if (t.crown) at('facade_crown', 0);
+      }
+      for (const [name, list] of Object.entries(place)) {
+        if (list.length) this.group.add(instanceAll(mod(name), list));
+      }
+    }).catch(() => undefined);
   }
 
   private buildBillboard() {
@@ -241,6 +350,14 @@ export class SkylineBiome implements Biome {
     g.rotation.y = -0.35;
     this.billboard = g;
     this.group.add(g);
+    // fal.ai billboard (8 × 7.6 m) carries the structure; the iFold ad stays a canvas
+    // panel mounted on its face so the hit flicker still works.
+    const placeholder = g.children.filter((c) => c !== screen);
+    modelLoader.swapIn(g, ASSETS.props.billboard, (board) => {
+      board.scale.setScalar(0.85);
+      screen.position.set(0, 4.45, 0.75);
+      screen.scale.set(0.95, 1.0, 0.4);
+    }, placeholder);
   }
 
   private buildBlimp() {
@@ -269,6 +386,13 @@ export class SkylineBiome implements Biome {
     g.position.set(-40, 32, -78);
     this.blimp = g;
     this.group.add(g);
+    // fal.ai blimp (40 m long, nose +Z): turned so the nose leads along +X, centred on the hull.
+    modelLoader.swapIn(g, ASSETS.props.blimp, (blimp) => {
+      const s = 0.45;
+      blimp.scale.setScalar(s);
+      blimp.rotation.y = Math.PI / 2;
+      blimp.position.y = -14.7 * s * 0.55;
+    }, [...g.children]);
   }
 
   private buildFlamingoPool() {

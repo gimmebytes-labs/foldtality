@@ -1113,7 +1113,7 @@ export class FoldtalityGame {
       const query: ContactQuery = {
         paperPos: this.paper.mesh.position,
         paperRadius: Math.max(stats.width, stats.length) * 0.5,
-        tolerance: 0.5 + 1.5 * acc,
+        tolerance: 0.5 + 1.5 * acc + (this.currentLevel?.assist?.hitTolerance ?? 0),
         exclusiveTarget: locked && (locked.type === 'iphone_duo' || locked.type === 'satellite') ? locked : null,
         hitSphere: (b) => b.type === 'iphone_duo' && this.boss && this.boss.phase >= 2
           ? { pos: this.boss.weakSpotPosition(), radius: b.radius * 0.7 }

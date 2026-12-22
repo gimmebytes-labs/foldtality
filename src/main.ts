@@ -6,6 +6,7 @@ import { sound } from './sound';
 import { CAMPAIGN_LEVELS, CampaignProgressManager } from './levels';
 import type { CampaignLevel } from './levels';
 import { BOSS_MAX_HP, PHASE_INFO } from './boss';
+import { modelLoader } from './assetLoader';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -20,6 +21,7 @@ window.addEventListener('DOMContentLoaded', () => {
     (window as any).__foldtality_game = game;
     (window as any).__foldtality_progress = CampaignProgressManager;
     (window as any).__foldtality_levels = CAMPAIGN_LEVELS;
+    (window as any).__foldtality_assets = modelLoader;
   } catch (err) {
     console.error('Failed to initialize WebGL:', err);
     const banner = document.createElement('div');

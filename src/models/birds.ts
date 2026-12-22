@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sound } from '../sound';
 import { createStylizedMaterial, boostRim } from '../materials';
-import { modelLoader } from '../assetLoader';
+import { ASSETS, modelLoader } from '../assetLoader';
 import { IPhoneDuoModel } from './iphoneDuo';
 import type { LevelSpawnConfig } from '../levels';
 
@@ -199,7 +199,7 @@ export class BirdManager {
       title = '🛰️ Keynote Satellite (iSat One)';
     } else if (type === 'iphone_duo') {
       const phone = new IPhoneDuoModel();
-      group.add(phone.rootGroup);
+      group.add(phone.rootGroup, phone.overlay);
       iphoneDuoModel = phone;
       leftWing = phone.leftHalf;
       rightWing = phone.rightHalf;
@@ -512,7 +512,7 @@ export class BirdManager {
     const rightWingGroup = new THREE.Group();
     const nose = new THREE.Group();
 
-    modelLoader.load('/models/airplane.glb').then((plane) => {
+    modelLoader.load(ASSETS.props.fl404_airliner).then((plane) => {
       const box = new THREE.Box3().setFromObject(plane);
       const size = new THREE.Vector3();
       box.getSize(size);
@@ -521,8 +521,7 @@ export class BirdManager {
       plane.scale.set(s, s, s);
       const center = box.getCenter(new THREE.Vector3());
       plane.position.set(-center.x * s, -center.y * s, -center.z * s);
-      // Face forward (+Z) aligned with flight direction, upright with horizontal wings
-      plane.rotation.y = Math.PI;
+      // The fal.ai airliner already faces +Z (flight direction), wings horizontal.
       boostRim(plane);
       bodyGroup.add(plane);
     }).catch(() => {
