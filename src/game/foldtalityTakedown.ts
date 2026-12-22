@@ -120,7 +120,8 @@ export class FoldtalityTakedown {
         },
         look: () => this.hingePosition() ?? paper.mesh.position,
         duration: 0.3,
-        hold: 30,
+        // Hold until the takedown moves on (`advance()` / next `play()`) or aborts.
+        hold: Infinity,
         fov: 46,
         label: { title: '🚀 FOLDTALITY', sub: 'Straight into the hinge.' }
       }]

@@ -79,6 +79,27 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
     await expect(page.locator('#cinematic-overlay')).not.toHaveClass(/active/);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('1');
 
+    // A held F at level start doesn't eat the intro: it is only marked once it really plays.
+    const held = await page.evaluate(() => {
+      const g = (window as any).__foldtality_game;
+      localStorage.removeItem('foldtality_intro_seen_v1');
+      const holding = g.beginFoldHold(performance.now());
+      const started = g.playLevelIntro();
+      const seen = JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]');
+      g.releaseFoldHold(performance.now());
+      return { holding, started, seen };
+    });
+    expect(held).toEqual({ holding: true, started: false, seen: [] });
+    await expect.poll(() => page.evaluate(() => {
+      const g = (window as any).__foldtality_game;
+      return !g.isBurstFolding && !g.isFoldHolding;
+    }), { timeout: 60_000 }).toBe(true);
+    expect(await page.evaluate(() => (window as any).__foldtality_game.playLevelIntro())).toBe(true);
+    expect((await director(page)).shot).toBe('intro-1');
+    await page.keyboard.press('Space');
+    expect((await director(page)).active).toBe(false);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('1');
+
     // Revisit (reload, retry): no unasked replay.
     await page.reload();
     await expect.poll(() => page.evaluate(() => !!(window as any).__foldtality_game)).toBe(true);

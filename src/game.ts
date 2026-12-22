@@ -48,9 +48,13 @@ export { STORM } from './game/paperStorm';
 export type { GamePhase, TargetItem, GameState, BannerTone, GameEvent } from './game/types';
 
 const ARCHETYPE_DAMAGE: Record<Exclude<OrigamiArchetype, 'rocket'>, number> = { sheet: 1, glider: 1, dart: 2, comet: 3 };
-/** Paper Rocket (GIMME-95): extra boss damage on top of what the folds give, and solid targets it punches through. */
+/** Paper Rocket (GIMME-95): extra boss damage on top of what the folds give. */
 const ROCKET_DAMAGE_BONUS = 1;
-const ROCKET_SOLID_PIERCE = 2;
+/**
+ * Solid targets (non-swarm birds, bonus targets) one rocket flight can hit: it hits up to 2 and
+ * punches through 1; the last hit stops it. Swarm birds don't count against this budget.
+ */
+const ROCKET_SOLID_HITS = 2;
 const ROCKET_MAX_FLIGHT = 2.2;
 
 /** Manual aim limits and feel. */
@@ -106,6 +110,7 @@ export class FoldtalityGame {
   public readonly takedown: FoldtalityTakedown;
   /** The current flight is a Paper Rocket. */
   public rocketFlight = false;
+  /** Solid hits left on the current rocket flight; above 1 the rocket punches through. */
   private rocketSolidLeft = 0;
   private rocketHits = new Set<string>();
   /** Active boss controller (null outside the boss level). */
@@ -707,7 +712,7 @@ export class FoldtalityGame {
     this.paper.launch(this.pitchDeg, this.yawDeg, this.powerPercent);
     if (this.rocketFlight) {
       this.pierceLeft = 99;
-      this.rocketSolidLeft = ROCKET_SOLID_PIERCE;
+      this.rocketSolidLeft = ROCKET_SOLID_HITS;
       sound.playRocketLaunch();
       this.rig.kickFov(6);
       this.addTrauma(0.3);
@@ -1048,8 +1053,9 @@ export class FoldtalityGame {
     const lvl = this.currentLevel;
     if (!lvl || this.levelEnded || this.director.isActive || this.phase === 'flying') return false;
     if (!force && introSeen.has(lvl.id)) return false;
-    introSeen.mark(lvl.id);
     if (this.isFoldHolding || this.isBurstFolding) return false;
+    // Mark only once the intro really plays, so a held F at level start doesn't eat it.
+    introSeen.mark(lvl.id);
     this.cancelFocus();
     this.cancelAutoAim();
     if (this.phase === 'aiming') this.enterFoldingMode();

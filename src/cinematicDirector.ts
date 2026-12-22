@@ -11,7 +11,10 @@ export interface CinematicKeyframe {
   look: CinePoint;
   /** Real-time seconds to travel from the previous keyframe (or the start pose) to this one. */
   duration: number;
-  /** Real-time seconds to stay on this keyframe after arriving. */
+  /**
+   * Real-time seconds to stay on this keyframe after arriving. `Infinity` holds until the owner
+   * calls `advance()`, `play()` or `stop()`.
+   */
   hold?: number;
   /** Field of view while on this keyframe (default: the rig's base FOV). */
   fov?: number;
