@@ -13,14 +13,12 @@ Voraussetzungen: Blender 5.x (`brew install --cask blender --appdir=~/Applicatio
 ## Ablauf
 
 1. **Modell** (`models/*.py`): baut Geometrie mit den Helfern aus `lib/ftasset.py`. Materialien kommen aus `palette.json`.
-2. **Finish** (`ftasset.finish`, gleicher Schritt für eigene Modelle und Importe):
+2. **Finish** (`ftasset.finish` in `lib/ftasset.py`):
    - Modifier anwenden, Rotation/Skalierung einbacken (überall Skalierung 1)
-   - optional einheitlich auf Zielhöhe skalieren (`--height`, Meter)
    - Pivot unten-mittig (x/y zentriert, min z = 0)
-   - Normalen: geschlossene, invertierte Meshes werden gedreht (Import) bzw. brechen den Build ab (eigene Modelle)
+   - Normalen: geschlossene, invertierte Meshes brechen den Build ab
    - Bevel-Check: Kanten über 65° werden gezählt, Ziel sind 0. Alle eigenen Modelle haben 0.
-   - Polycount-Budget: Import → Decimate aufs Budget, eigenes Modell → Build schlägt fehl
-   - Import: Roughness/Metallic auf Palette-Default (0.8 / 0)
+   - Polycount-Budget: über dem Budget schlägt der Build fehl
 3. **Export** als GLB (Blender ist Z-up, der Exporter dreht auf Y-up). Custom Properties werden zu `userData` in three.js.
 4. **Optimize**: `gltf-transform optimize --compress draco --texture-compress webp`. Für eigene Modelle sind `flatten/join/instance/palette/simplify` aus, damit benannte Teile animierbar bleiben (Flags in `manifest.json`).
 5. **Validate**: Khronos-Validator auf das rohe und das optimierte GLB. Jeder Fehler (Severity 0) bricht ab.
@@ -29,13 +27,25 @@ Zwischenstände (rohe GLBs, JSON-Reports, Previews) liegen in `scripts/assets/.b
 
 ## Image→3D-GLBs einspielen
 
+Importe (fal.ai-Props und alles andere von außen) laufen durch genau einen Finish: `finish_import.py`, aufgerufen über `finishImport()` in `pipeline.mjs`. `fal-props.mjs` nutzt dieselbe Funktion, ein eigenes Finish-Skript gibt es nicht mehr.
+
 ```
 node scripts/assets/pipeline.mjs import ~/Downloads/rodin_sheep.glb --name sheep --height 0.9 --budget 6000
 ```
 
-Das schreibt `public/assets/sheep.glb` und den Report `scripts/assets/.build/report/sheep.json`. Mit `--keep-nodes` bleibt die Node-Struktur erhalten, das braucht z. B. ein Grill mit separatem Deckel. Ohne den Flag dürfen Meshes zusammengeführt werden (weniger Draw Calls). Getestet mit `public/models/sedan.glb` (2032 → 484 Dreiecke bei `--budget 500`).
+Das schreibt `public/assets/sheep.glb` (anderes Ziel mit `--out`) und den Report `scripts/assets/.build/report/sheep.json`. Schritte:
 
-Einschränkung: Viele Image→3D-Meshes haben getrennte Vertices pro Fläche. Dort findet der Bevel-Check keine Kanten, für Importe ist er also nur ein Hinweis.
+- Meshes zu einem Objekt `<name>` zusammenführen (`--keep-nodes`: getrennt lassen, Namen aus der Quelldatei)
+- optional Grundriss ausrichten (`--long-axis x|y`) plus `--yaw <Grad>`
+- einheitlich skalieren: `--fit height|max --size <m>`, Kurzform `--height <m>`
+- Pivot unten-mittig, Vertices verschweißen, lose Splitter entfernen, Decimate aufs `--budget`, Smooth-by-Angle (50°)
+- matte PBR: Metallic 0, Roughness in 0.78–0.85, keine Metallic-Roughness- oder Emissive-Maps
+- `--split-lid`: Deckel an der breitesten Naht als `<name>_lid` abtrennen (Grill)
+- Optimize mit `manifest.json` → `optimize.import` und `--texture-size` (`--texture`, Default 1024), danach Validator auf rohes und optimiertes GLB
+
+Getestet mit `public/models/sedan.glb` (2032 → 490 Dreiecke bei `--budget 500`; mit `--keep-nodes` bleiben Karosserie und 4 Räder getrennt). Die 18 Props in `public/assets/props/` kommen mit dem gemeinsamen Finish byte-identisch heraus (`node scripts/assets/fal-props.mjs finish`).
+
+Einschränkung: Viele Image→3D-Meshes haben getrennte Vertices pro Fläche. Das Verschweißen fängt das größtenteils ab, einen Bevel-Check gibt es für Importe nicht.
 
 ## Assets
 

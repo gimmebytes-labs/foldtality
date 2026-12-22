@@ -5,7 +5,7 @@ Pipeline: Konzeptbild (`fal-ai/flux-pro/v1.1`, ein gemeinsamer Stil-Anker) → I
 ## Dateien
 - `fal-props.json`: Stil-Prompt, Endpoints mit Listenpreisen, Budget, Prop-Liste (Motiv, Zielgröße in m, Tri-Budget, Texturgröße, `longAxis`/`yaw`/`splitLid`)
 - `fal-props.mjs`: Orchestrierung (`compare`, `generate`, `finish`, `preview`, `all`, `cost`, dazu `--dry-run`, `--force`, `--endpoint`, `--budget`)
-- `fal-props-finish.py`: Join, Ausrichtung, Skalierung, Pivot unten-mittig, Specks entfernen, Decimate, Smooth-by-Angle, matte PBR (metallic 0, roughness 0.78–0.85, keine MR-/Emissive-Maps), Grill-Deckel-Split
+- Finish: kein eigenes Skript, `fal-props.mjs` ruft `finishImport()` aus `pipeline.mjs` auf (→ `finish_import.py`, siehe `README.md`, Abschnitt „Image→3D-GLBs einspielen“). Zwischenstände landen in `.fal-build/clean` und `.fal-build/report`.
 - `fal-props-preview.py`: EEVEE-Previews der *optimierten* GLBs plus Kontaktbogen
 - `fal-props.lock.json`: Seeds, Request-IDs, Kosten-Ledger (ohne Secrets). Abgeschlossene Requests werden bei Cache-Verlust kostenlos neu geladen.
 - `public/assets/props/props.json`: Index mit Datei, Gruppe, Nodes, Maßen und Tris
@@ -21,5 +21,3 @@ Die Budget-Sperre lehnt jeden Request ab, der den Ledger über `budgetUSD` heben
 
 ## Konventionen
 1 Einheit = 1 m, Pivot unten-mittig, Front zeigt nach +Z (three.js). Der Kugelgrill hat zwei Nodes: `kettle_grill_body` und `kettle_grill_lid`. Der Ursprung des Deckels liegt in der Mitte der Naht, er lässt sich also direkt anheben oder kippen. Die Schnittkanten sind dunkel geschlossen.
-
-Das gemeinsame `bpy`→`gltf-transform`-Finish aus GIMME-83 (`pipeline.mjs import`) ist noch nicht auf `next`. Bis es dort liegt, hat dieses Skript ein eigenes Finish nach denselben Konventionen. Später lassen sich beide zusammenführen.
