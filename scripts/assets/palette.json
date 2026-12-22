@@ -37,6 +37,23 @@
     "roof_plum":     { "hex": "#D7774F" },
     "awning":        { "hex": "#E8735D" },
     "window_lit":    { "hex": "#FFDB8E", "emissive": "#FFC765", "emissiveStrength": 0.9 },
-    "window_dark":   { "hex": "#516270", "roughness": 0.4 }
+    "window_dark":   { "hex": "#516270", "roughness": 0.4 },
+
+    "paper_white":   { "hex": "#F7F0E4", "roughness": 0.86 },
+    "paper_grey":    { "hex": "#CEC8C1", "roughness": 0.86 },
+    "paper_slate":   { "hex": "#A9B4BD", "roughness": 0.86 },
+    "paper_slate_dk":{ "hex": "#7F8D99", "roughness": 0.86 },
+    "paper_teal":    { "hex": "#7FB3A8", "roughness": 0.86 },
+    "paper_charcoal":{ "hex": "#4C4447", "roughness": 0.86 },
+    "paper_coral":   { "hex": "#E8735D", "roughness": 0.86 },
+    "paper_gold":    { "hex": "#F2B84B", "roughness": 0.86 },
+
+    "drone_shell":   { "hex": "#E8735D", "roughness": 0.6 },
+    "drone_cream":   { "hex": "#F4EBDA", "roughness": 0.65 },
+    "drone_teal":    { "hex": "#8EBDB1", "roughness": 0.6 },
+    "drone_rubber":  { "hex": "#4C4447", "roughness": 0.8 },
+    "kraft":         { "hex": "#C99A68", "roughness": 0.9 },
+    "tape":          { "hex": "#E9D9B4", "roughness": 0.7 },
+    "drone_eye":     { "hex": "#BFEFE4", "roughness": 0.3, "emissive": "#8FE3D2", "emissiveStrength": 1.2 }
   }
 }

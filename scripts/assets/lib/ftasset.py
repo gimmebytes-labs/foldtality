@@ -434,7 +434,8 @@ def _bake_scale_rotation(obj):
 
 
 def finish(name, args, pivot="bottom-center", target_height=None, decimate=False,
-           fix_normals=False, restyle=False, allow_hard_edges=0, extras=None, pivot_filter=None):
+           fix_normals=False, restyle=False, allow_hard_edges=0, extras=None, pivot_filter=None,
+           vertex_colors=False):
     """Shared cleanup + checks + GLB export. Returns the report dict.
 
     1. apply modifiers, bake rotation/scale (unit scale everywhere)
@@ -444,6 +445,9 @@ def finish(name, args, pivot="bottom-center", target_height=None, decimate=False
     5. bevel check: hard edges above HARD_EDGE_DEG are counted and reported
     6. triangle budget: decimate (imports) or fail (authored models)
     7. restyle (imports): roughness/metallic snapped to palette defaults
+
+    pivot="origin" keeps the authored origin (flying assets pivot on their body centre).
+    vertex_colors=True exports the active colour attribute as COLOR_0 (baked crease AO).
     """
     warnings = []
     objs = _mesh_objects()
@@ -535,10 +539,12 @@ def finish(name, args, pivot="bottom-center", target_height=None, decimate=False
     dims = [round(v, 4) for v in (hi - lo)]
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    color_opts = {"export_vertex_color": "ACTIVE", "export_all_vertex_colors": False} if vertex_colors else {}
     bpy.ops.export_scene.gltf(
         filepath=args.out, export_format="GLB", export_yup=True, export_apply=True,
         export_extras=True, export_cameras=False, export_lights=False,
         export_animations=False, export_image_format="AUTO", use_selection=False,
+        **color_opts,
     )
 
     report = {
