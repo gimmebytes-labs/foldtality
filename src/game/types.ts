@@ -39,4 +39,5 @@ export type GameEvent =
   | { type: 'boss-phase'; phase: BossPhase }
   | { type: 'ray-warning' }
   | { type: 'ray-fire'; hitPlayer: boolean }
-  | { type: 'focus-release'; accuracy: number; perfect: boolean };
+  | { type: 'focus-release'; accuracy: number; perfect: boolean }
+  | { type: 'storm'; state: 'ready' | 'active' | 'ended' };

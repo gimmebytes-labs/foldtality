@@ -29,14 +29,27 @@ export interface BossEncounterHost {
   /** Level-scoped timeout; dropped when the level restarts. */
   schedule(fn: () => void, ms: number): number;
   slowMo(scale: number, seconds: number): void;
-  impactJuice(pos: THREE.Vector3, weight: number, color: number): void;
+  impactJuice(pos: THREE.Vector3, weight: number, color: number, cinematic?: boolean): void;
   shotDamage(): number;
+  /** Score a hit through the hit chain / Paper Storm multipliers (spawns the points popup). */
+  scoreHit(pos: THREE.Vector3, base: number, source: 'boss', fromPaper?: boolean): number;
   /** Mark the current flight as having hit something. */
   markTargetHit(): void;
   /** The boss is down: the level objective is met. */
   completeObjective(): void;
   /** Flatten the sheet lying on the table (Unfold Ray). Returns the folds lost. */
   unfoldTableSheet(): number;
+}
+
+/** A hit that is not the thrown sheet (Paper Storm auto-dart). */
+export interface BossShotOverride {
+  pos: THREE.Vector3;
+  velocity: THREE.Vector3;
+  folds: number;
+  focusPerfect: boolean;
+  baseDamage: number;
+  /** No banners, no flight bookkeeping (rapid fire). */
+  quiet: boolean;
 }
 
 /** Wires the BossController into the game: hits, phase changes, Unfold Ray and the finale. */
@@ -72,21 +85,27 @@ export class BossEncounter {
     this.controller = boss;
   }
 
-  public onBossHit(bird: BirdData) {
+  public onBossHit(bird: BirdData, shot?: BossShotOverride) {
     const boss = this.controller;
     if (!boss) return;
     const h = this.host;
-    const pos = h.paper.mesh.position.clone();
+    const quiet = shot?.quiet ?? false;
+    const pos = shot ? shot.pos.clone() : h.paper.mesh.position.clone();
+    const velocity = shot ? shot.velocity.clone() : h.paper.velocity.clone();
     const result = boss.resolveHit({
-      baseDamage: h.shotDamage(),
-      folds: h.paper.folds,
-      focusPerfect: h.lastShotPerfect,
+      baseDamage: shot?.baseDamage ?? h.shotDamage(),
+      folds: shot?.folds ?? h.paper.folds,
+      focusPerfect: shot?.focusPerfect ?? h.lastShotPerfect,
       impactPos: pos,
-      velocity: h.paper.velocity.clone()
+      velocity
     });
-    h.markTargetHit();
+    if (!shot) h.markTargetHit();
 
     if (result.blocked) {
+      if (quiet) {
+        h.fx.floatText(pos, 'BLOCKED', 'ft-block', 0.6);
+        return;
+      }
       h.freeze(0.08);
       h.rig.addTrauma(0.3);
       h.fx.floatText(pos, 'BLOCKED', 'ft-block', 1.0);
@@ -96,12 +115,13 @@ export class BossEncounter {
     }
 
     const damage = Math.min(4, result.damage);
-    const destroyed = h.birdManager.hitBird(bird, h.paper.velocity, damage);
-    const weight = Math.min(1, damage / 4 + 0.2);
-    h.impactJuice(pos, weight, result.weakSpot ? 0xffd34d : 0xff4d8d);
-    h.slowMo(0.25, 0.7);
-    const points = Math.round(1500 * damage * (1 + h.chain * 0.25) * (result.interrupted ? 2 : 1));
-    h.state.score += points;
+    const destroyed = h.birdManager.hitBird(bird, velocity, damage);
+    // The boss is the biggest thing in the sky: the hardest camera kick in the game.
+    const weight = Math.min(1, 0.75 + damage * 0.06);
+    h.impactJuice(pos, quiet ? 0.55 : weight, result.weakSpot ? 0xffd34d : 0xff4d8d, !quiet);
+    if (!quiet) h.slowMo(0.25, 0.7);
+    // Folds still pay off here through damage (shotDamage); the score runs through the hit chain.
+    const points = h.scoreHit(pos.clone().add(new THREE.Vector3(0, 2.2, 0)), 1500 * damage * (result.interrupted ? 2 : 1), 'boss', !shot);
     h.fx.floatText(pos, `-${damage}`, result.weakSpot ? 'ft-crit ft-big' : 'ft-dmg ft-big', 1.3);
     if (result.label) h.fx.floatText(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), result.label, 'ft-gold', 1.2);
 
@@ -110,6 +130,7 @@ export class BossEncounter {
       return;
     }
     boss.syncPhase();
+    if (quiet) return;
     const title = result.interrupted ? '⚡ RAY INTERRUPTED!' : result.weakSpot ? '💥 WEAK SPOT CRIT!' : '💥 DIRECT HIT!';
     h.emit({ type: 'banner', title, sub: `${damage} damage · ${boss.hp}/${bird.maxHealth} HP left`, tone: 'boss', points: `+${points.toLocaleString('en-US')}`, duration: 1600 });
   }
