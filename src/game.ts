@@ -34,6 +34,10 @@ import { PaperStorm, STORM } from './game/paperStorm';
 import type { StormChargeSource } from './game/paperStorm';
 import { birdWeight, specialWeight, foldPunch, SWARM_WEIGHT } from './game/juice';
 import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
+import { CinematicDirector } from './cinematicDirector';
+import { buildLevelIntro } from './game/levelIntro';
+import { introSeen } from './game/introSeen';
+import { FoldtalityTakedown } from './game/foldtalityTakedown';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
 export { FoldBurst } from './game/foldBurst';
@@ -43,7 +47,11 @@ export { STORM } from './game/paperStorm';
 
 export type { GamePhase, TargetItem, GameState, BannerTone, GameEvent } from './game/types';
 
-const ARCHETYPE_DAMAGE: Record<OrigamiArchetype, number> = { sheet: 1, glider: 1, dart: 2, comet: 3 };
+const ARCHETYPE_DAMAGE: Record<Exclude<OrigamiArchetype, 'rocket'>, number> = { sheet: 1, glider: 1, dart: 2, comet: 3 };
+/** Paper Rocket (GIMME-95): extra boss damage on top of what the folds give, and solid targets it punches through. */
+const ROCKET_DAMAGE_BONUS = 1;
+const ROCKET_SOLID_PIERCE = 2;
+const ROCKET_MAX_FLIGHT = 2.2;
 
 /** Manual aim limits and feel. */
 export const AIM = {
@@ -92,6 +100,14 @@ export class FoldtalityGame {
   /** Paper Storm frenzy: hits charge it, full = 4 s of auto-darts at ×2. */
   public readonly storm = new PaperStorm();
   public readonly encounter: BossEncounter;
+  /** Keyframed camera shots with letterbox and Space skip (level intro, FOLDTALITY takedown). */
+  public readonly director: CinematicDirector;
+  /** FOLDTALITY finisher: at 1-2 boss HP a Paper Rocket flies a slow-mo shot into the hinge. */
+  public readonly takedown: FoldtalityTakedown;
+  /** The current flight is a Paper Rocket. */
+  public rocketFlight = false;
+  private rocketSolidLeft = 0;
+  private rocketHits = new Set<string>();
   /** Active boss controller (null outside the boss level). */
   get boss(): BossController | null { return this.encounter.controller; }
 
@@ -212,6 +228,8 @@ export class FoldtalityGame {
     this.flock.onChainKnock = (bird) => this.onSwarmHit(bird, 'chain');
     this.darts = new DartVolley(this.scene);
     this.encounter = new BossEncounter(this);
+    this.director = new CinematicDirector(this.rig);
+    this.takedown = new FoldtalityTakedown(this);
     this.paper.onHeavyFold = (folds) => {
       this.addTrauma(folds >= 9 ? 0.5 : 0.3);
       this.environment.shakeMug(folds >= 9 ? 1.6 : 1.1);
@@ -316,6 +334,7 @@ export class FoldtalityGame {
 
   /** Table → aim view. No auto-lock: the player aims; a marked target only gets the reticle. */
   public enterAimingMode() {
+    if (this.director.isActive) return;
     if (this.phase === 'flying' || this.isBurstFolding || this.isFoldHolding || this.levelEnded) return;
     this.cancelAutoAim();
     this.isChaosSpectating = false;
@@ -412,7 +431,7 @@ export class FoldtalityGame {
    * so F always means "fold".
    */
   public beginFoldHold(now = performance.now()): boolean {
-    if (this.phase === 'flying' || this.paper.isFlying || this.levelEnded) return false;
+    if (this.phase === 'flying' || this.paper.isFlying || this.levelEnded || this.director.isActive) return false;
     if (this.isBurstFolding || this.isFoldHolding) return false;
     // Paper Storm: no folding needed (or allowed) while the volley runs.
     if (this.storm.isActive) return false;
@@ -435,7 +454,9 @@ export class FoldtalityGame {
     if (!this.burst.isHolding) return false;
     const { count, quality } = this.burst.release(now);
     this.emit({ type: 'fold-burst', count, quality, chain: quality === 'perfect' ? this.chain + count : quality === 'imperfect' ? 0 : this.chain });
-    this.runFoldBurst(count, quality);
+    // 3 Perfect releases in a row ignite the Paper Rocket once the burst has creased (max once per sheet).
+    const ignite = this.crease.registerRelease(quality);
+    this.runFoldBurst(count, quality, ignite);
     return true;
   }
 
@@ -450,13 +471,14 @@ export class FoldtalityGame {
     return this.crease.previewBurst(this.paper.folds, n, quality);
   }
 
-  private runFoldBurst(count: number, quality: CreaseQuality) {
+  private runFoldBurst(count: number, quality: CreaseQuality, ignite = false) {
     const token = ++this.foldToken;
     this.foldQueue = count;
     this.foldQueueQuality = quality;
     const next = () => {
       if (token !== this.foldToken) return;
       if (this.foldQueue <= 0) {
+        if (ignite) this.igniteRocket();
         this.onBurstDone();
         return;
       }
@@ -477,6 +499,26 @@ export class FoldtalityGame {
       this.autoAimTimer = null;
       if (this.phase === 'folding' && !this.isFoldHolding && !this.isBurstFolding) this.enterAimingMode();
     }, AUTO_AIM_DELAY_MS);
+  }
+
+  /** Paper Rocket ignition on the table: smoke, flame, a sound punch. The next throw flies straight. */
+  private igniteRocket() {
+    if (this.paper.rocketArmed || this.paper.folds === 0) return;
+    this.paper.rocketArmed = true;
+    const pos = this.paper.mesh.position.clone().add(new THREE.Vector3(0, 0.12, 0));
+    sound.playRocketIgnite();
+    this.freeze(0.08);
+    this.addTrauma(0.35);
+    this.rig.setFovKick(5);
+    this.postfx.flash(0xffb340, 0.28);
+    this.postfx.inkFrame(0.14);
+    this.fx.shockwave(pos, 0xff8a3d, 2.2, 0.45);
+    this.fx.burst(pos, 0xff8a3d, 60, 3.2, 0.12);
+    this.fx.burst(pos, 0xd9d2c6, 40, 1.6, 0.22);
+    this.fx.floatText(pos.clone().add(new THREE.Vector3(0, 0.25, 0)), '🚀 ROCKET IGNITED', 'ft-gold ft-big', 1.2);
+    this.emit({ type: 'rocket', state: 'armed' });
+    this.emit({ type: 'banner', title: '🚀 PAPER ROCKET!', sub: '3 Perfect releases in a row. Next throw flies dead straight and pierces. Once per sheet.', tone: 'gold', duration: 2200 });
+    this.stats();
   }
 
   private cancelAutoAim() {
@@ -582,7 +624,7 @@ export class FoldtalityGame {
 
   /** Begin holding focus (Space down / touch down). */
   public startChargingShot(): boolean {
-    if (this.paper.isFlying || this.paper.isFolding || this.levelEnded) return false;
+    if (this.paper.isFlying || this.paper.isFolding || this.levelEnded || this.director.isActive) return false;
     if (this.phase !== 'aiming' || this.storm.isActive) return false;
     this.focus.start();
     this.stats();
@@ -628,7 +670,7 @@ export class FoldtalityGame {
    * Only a Perfect Focus lets iAim steer (homing) toward a target near the aimed path.
    */
   public launchPaper(fromFocus = false) {
-    if (this.paper.isFlying || this.paper.isFolding || this.levelEnded || this.storm.isActive) return;
+    if (this.paper.isFlying || this.paper.isFolding || this.levelEnded || this.storm.isActive || this.director.isActive) return;
     if (this.phase === 'folding') {
       this.enterAimingMode();
       return;
@@ -654,12 +696,26 @@ export class FoldtalityGame {
     this.addTrauma(0.12 + this.paper.folds * 0.02);
     this.rig.kickFov(3);
     this.reticle.hide();
-    this.homingTarget = this.lastShotPerfect ? this.pickHomingTarget() : null;
+    this.rocketFlight = this.paper.rocketArmed;
+    this.rocketHits.clear();
+    // A rocket flies dead straight: no iAim homing. It punches through the swarm and up to 2 solid targets.
+    this.homingTarget = this.lastShotPerfect && !this.rocketFlight ? this.pickHomingTarget() : null;
     if (this.homingTarget) {
       this.fx.floatText(this.paper.mesh.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 'iAim™ ENGAGED', 'ft-gold', 0.9);
     }
     this.paper.hideTrajectory();
     this.paper.launch(this.pitchDeg, this.yawDeg, this.powerPercent);
+    if (this.rocketFlight) {
+      this.pierceLeft = 99;
+      this.rocketSolidLeft = ROCKET_SOLID_PIERCE;
+      sound.playRocketLaunch();
+      this.rig.kickFov(6);
+      this.addTrauma(0.3);
+      this.fx.burst(this.paper.mesh.position.clone(), 0xff8a3d, 50, 4, 0.18);
+      this.fx.burst(this.paper.mesh.position.clone(), 0xd9d2c6, 36, 2, 0.3);
+      this.emit({ type: 'rocket', state: 'launched' });
+      if (this.takedown.isReady) this.takedown.start();
+    }
     this.onPhaseChange?.(this.phase);
     this.stats();
   }
@@ -684,8 +740,8 @@ export class FoldtalityGame {
 
   /** Base damage of the current throw against the boss (before shield / weak spot rules). */
   public shotDamage(): number {
-    const arche = this.paper.getStats().archetype;
-    let dmg = ARCHETYPE_DAMAGE[arche];
+    let dmg = ARCHETYPE_DAMAGE[this.paper.foldArchetype()];
+    if (this.paper.rocketArmed) dmg += ROCKET_DAMAGE_BONUS;
     if (this.lastShotPerfect) dmg += 1;
     if (this.chain >= 3) dmg += 1;
     if (this.paper.folds >= 6) dmg += 1;
@@ -977,6 +1033,32 @@ export class FoldtalityGame {
     return lost;
   }
 
+  /** TakedownHost: the rocket reached the hinge. */
+  public finishBoss(pos: THREE.Vector3, velocity: THREE.Vector3) {
+    const bird = this.boss?.boss;
+    if (bird) this.encounter.foldtalityFinish(bird, pos, velocity);
+    this.stats();
+  }
+
+  /**
+   * Level intro flyover along the level's targets and bonus targets (GIMME-95). Plays once per
+   * level; `force` replays it on request. Returns true if it started.
+   */
+  public playLevelIntro(force = false): boolean {
+    const lvl = this.currentLevel;
+    if (!lvl || this.levelEnded || this.director.isActive || this.phase === 'flying') return false;
+    if (!force && introSeen.has(lvl.id)) return false;
+    introSeen.mark(lvl.id);
+    if (this.isFoldHolding || this.isBurstFolding) return false;
+    this.cancelFocus();
+    this.cancelAutoAim();
+    if (this.phase === 'aiming') this.enterFoldingMode();
+    const shot = buildLevelIntro(lvl, this.birdManager.birds, this.environment.getSpecialTargets(), this.rig.foldCamPos, () => this.stats());
+    this.director.play(shot);
+    this.stats();
+    return true;
+  }
+
   public summonBoss(): BirdData {
     const finale = finaleLevel();
     if (finale) this.startCampaignLevel(finale.id);
@@ -988,7 +1070,7 @@ export class FoldtalityGame {
   // ---------------------------------------------------------------------------
 
   public fastResetFlight() {
-    if (this.phase !== 'flying') return;
+    if (this.phase !== 'flying' || this.takedown.isChasing) return;
     this.clock.cancel(this.hitEndFlightTimer);
     this.hitEndFlightTimer = null;
     this.clock.cancel(this.flightResetTimer);
@@ -1064,6 +1146,7 @@ export class FoldtalityGame {
       this.isChaosSpectating = false;
       this.hitTargetThisFlight = false;
       this.flightLocked = false;
+      this.rocketFlight = false;
       this.rig.clearImpact();
       this.phase = 'folding';
       this.isResettingCam = false;
@@ -1092,6 +1175,8 @@ export class FoldtalityGame {
       score: scoreDelta
     });
     const { isNewRecord, newlyUnlockedLevel } = CampaignProgressManager.saveLevelCompletion(lvl.id, stars, scoreDelta);
+    // The result screen takes over: no letterbox left on top of it.
+    this.director.stop();
     sound.playLevelVictoryFanfare();
     this.emit({ type: 'level-complete', level: lvl, stars, score: scoreDelta, isNewRecord, newlyUnlocked: newlyUnlockedLevel });
   }
@@ -1099,6 +1184,7 @@ export class FoldtalityGame {
   private failLevel(reason: string) {
     if (!this.currentLevel || this.levelEnded) return;
     this.levelEnded = true;
+    this.director.stop();
     sound.playLevelFailed();
     const lvl = this.currentLevel;
     this.clock.schedule(() => this.emit({ type: 'level-failed', level: lvl, reason }), 700);
@@ -1118,6 +1204,9 @@ export class FoldtalityGame {
     this.clock.cancelAll();
     this.flightResetTimer = null;
     this.hitEndFlightTimer = null;
+    this.director.stop();
+    this.takedown.reset();
+    this.rocketFlight = false;
 
     this.currentLevel = lvl;
     this.levelSheetsRemaining = lvl.maxSheets;
@@ -1353,10 +1442,11 @@ export class FoldtalityGame {
     this.flightDuration += delta;
 
     // Manual throws fly unassisted. Only a Perfect Focus lets iAim home in on its target.
-    const homing = this.homingStrength();
+    const chasing = this.takedown.isChasing;
+    const homing = chasing ? 40 : this.homingStrength();
     const ht = this.homingTarget;
     const alive = ht && (!ht.bird || ht.bird.alive);
-    const lock = homing > 0 && ht && alive ? this.targetAimPosition(ht) : null;
+    const lock = chasing ? this.takedown.hingePosition() : homing > 0 && ht && alive ? this.targetAimPosition(ht) : null;
     const acc = this.lastShotAccuracy;
     const windScale = 1 - 0.8 * acc;
     let finished = this.paper.updatePhysics(delta, lock, homing, this.wind.clone().multiplyScalar(windScale));
@@ -1374,11 +1464,26 @@ export class FoldtalityGame {
     this.trailTimer -= delta;
     if (this.trailTimer <= 0) {
       this.trailTimer = 0.016;
-      const col = this.lastShotPerfect ? 0xffd34d : this.paper.folds >= 7 ? 0xff8a3d : 0xffffff;
-      this.fx.trail(this.paper.mesh.position, col, 0.25 + this.paper.folds * 0.03);
+      if (this.rocketFlight) {
+        // Rocket: flame at the nozzle, a fat smoke trail behind it.
+        this.dartTrailFlip = !this.dartTrailFlip;
+        this.fx.trail(this.paper.mesh.position, this.dartTrailFlip ? 0xff8a3d : 0xd9d2c6, this.dartTrailFlip ? 0.35 : 0.6);
+      } else {
+        const col = this.lastShotPerfect ? 0xffd34d : this.paper.folds >= 7 ? 0xff8a3d : 0xffffff;
+        this.fx.trail(this.paper.mesh.position, col, 0.25 + this.paper.folds * 0.03);
+      }
     }
 
-    const maxFlight = this.paper.getStats().archetype === 'glider' ? 4 : 3;
+    // The takedown rocket ends in the hinge, not in a contact test.
+    if (chasing && !this.flightLocked && this.takedown.checkImpact(this.paper.velocity.length() * delta)) {
+      this.flightLocked = true;
+      this.hitTargetThisFlight = true;
+      this.paper.velocity.multiplyScalar(0.2);
+      this.paper.velocity.y = -2;
+      this.scheduleHitEnd();
+    }
+
+    const maxFlight = this.rocketFlight ? ROCKET_MAX_FLIGHT : this.paper.getStats().archetype === 'glider' ? 4 : 3;
     const pastHorizon = this.paper.mesh.position.z < -80 || this.paper.mesh.position.length() > 110;
     if (!this.flightLocked && (this.flightDuration > maxFlight || pastHorizon)) {
       this.paper.isFlying = false;
@@ -1416,8 +1521,13 @@ export class FoldtalityGame {
           ? { pos: this.boss.weakSpotPosition(), radius: b.radius * 0.7 }
           : { pos: b.mesh.position, radius: b.radius }
       };
-      const bird = findBirdContact(this.birdManager.birds, query);
-      if (bird) {
+      const bird = chasing ? null : findBirdContact(this.birdManager.birds, query);
+      if (bird && this.rocketFlight && bird.type !== 'iphone_duo' && this.rocketSolidLeft > 1) {
+        // Rocket pierce: score it and keep flying straight.
+        this.rocketSolidLeft--;
+        if (this.birdManager.hitBird(bird, this.paper.velocity, 1)) this.onBirdHit(bird);
+        this.stats();
+      } else if (bird) {
         this.flightLocked = true;
         if (bird.type === 'iphone_duo') this.encounter.onBossHit(bird);
         else if (this.birdManager.hitBird(bird, this.paper.velocity, 1)) this.onBirdHit(bird);
@@ -1426,22 +1536,31 @@ export class FoldtalityGame {
         this.scheduleHitEnd();
         this.stats();
       }
-      if (!this.flightLocked) {
+      if (!this.flightLocked && !chasing) {
         for (const st of specialsInReach(this.environment.getSpecialTargets(), query)) {
+          if (this.rocketFlight && this.rocketHits.has(st.id)) continue;
           const pts = st.hit();
           if (pts > 0) {
-            this.flightLocked = true;
             this.onSpecialHit(st, pts);
+            this.stats();
+            if (this.rocketFlight && this.rocketSolidLeft > 1) {
+              this.rocketSolidLeft--;
+              this.rocketHits.add(st.id);
+              continue;
+            }
+            this.flightLocked = true;
             this.paper.velocity.multiplyScalar(0.25);
             this.paper.velocity.y = 2;
-            this.stats();
             break;
           }
         }
       }
     }
 
-    if (finished) this.handleFlightFinished();
+    if (finished) {
+      if (this.takedown.isChasing) this.takedown.abort();
+      this.handleFlightFinished();
+    }
   }
 
   private updateCamera(realDelta: number) {
@@ -1459,7 +1578,7 @@ export class FoldtalityGame {
       bossPos: this.boss?.boss.mesh.position
     });
     // Diorama tilt-shift on the table: keep the band of sharpness on the sheet.
-    const tableView = this.phase === 'folding' && !this.isChaosSpectating;
+    const tableView = this.phase === 'folding' && !this.isChaosSpectating && !this.director.isActive;
     this.postfx.setTiltShift(tableView);
     if (tableView) {
       const y = this.paper.mesh.position.clone().project(this.camera).y * 0.5 + 0.5;
@@ -1484,10 +1603,11 @@ export class FoldtalityGame {
     this.tickStorm(realDelta);
     this.darts.update(delta, this.wind);
     this.resolveDarts();
-    this.boss?.update(delta, !this.levelEnded && this.rig.finaleTimer <= 0);
+    this.boss?.update(delta, !this.levelEnded && this.rig.finaleTimer <= 0 && !this.director.isActive);
+    this.takedown.update(delta);
     this.atmosphere.clouds.update(delta, this.wind.x);
     this.windField.update(delta, this.currentLevel?.wind);
-    this.handleArrowKeys(realDelta);
+    if (!this.director.isActive) this.handleArrowKeys(realDelta);
     this.updateAim();
     this.updateFocus(realDelta);
     this.updateFoldHold();
@@ -1503,6 +1623,7 @@ export class FoldtalityGame {
 
     this.updateFlight(delta);
     this.fx.update(delta);
+    this.director.update(realDelta);
     this.updateCamera(realDelta);
     this.atmosphere.sky.update(this.camera);
     this.postfx.render(realDelta);

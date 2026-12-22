@@ -5,6 +5,13 @@ const AIM_CAM_PITCH_FACTOR = 0.7;
 
 export type CameraMode = 'folding' | 'aiming' | 'flying';
 
+/** Pose the CinematicDirector hands the rig every frame while a shot runs. */
+export interface CinematicPose {
+  pos: THREE.Vector3;
+  look: THREE.Vector3;
+  fov: number;
+}
+
 /** Everything the rig needs to know about the game for one frame. */
 export interface CameraContext {
   phase: CameraMode;
@@ -44,6 +51,7 @@ export class CameraRig {
   private impactPoint = new THREE.Vector3();
   private finaleTimerValue = 0;
   private finaleCenter = new THREE.Vector3();
+  private cinematic: CinematicPose | null = null;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.1, 900);
@@ -91,6 +99,26 @@ export class CameraRig {
     this.finaleTimerValue = 0;
   }
 
+  /**
+   * `cinematic` mode: the CinematicDirector owns the camera. Overrides every other camera
+   * (finale orbit included) until `clearCinematic()`; shake still applies on top.
+   */
+  public setCinematicPose(pos: THREE.Vector3, look: THREE.Vector3, fov: number) {
+    if (!this.cinematic) this.cinematic = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov };
+    this.cinematic.pos.copy(pos);
+    this.cinematic.look.copy(look);
+    this.cinematic.fov = fov;
+  }
+
+  public clearCinematic() {
+    this.cinematic = null;
+  }
+
+  /** Current cinematic pose (null outside `cinematic` mode). */
+  public get cinematicPose(): Readonly<CinematicPose> | null {
+    return this.cinematic;
+  }
+
   /** Count down impact / finale timers. Call once per frame before game logic. */
   public tick(realDelta: number) {
     if (this.impactCamTimer > 0) this.impactCamTimer -= realDelta;
@@ -104,7 +132,12 @@ export class CameraRig {
 
   public update(realDelta: number, ctx: CameraContext) {
     let lerp = 0.15;
-    if (this.finaleTimerValue > 0) {
+    if (this.cinematic) {
+      // The director already eases between keyframes: follow it exactly.
+      this.targetCamPos.copy(this.cinematic.pos);
+      this.targetCamLookAt.copy(this.cinematic.look);
+      lerp = 1;
+    } else if (this.finaleTimerValue > 0) {
       // Slow orbit around the falling boss.
       const t = FINALE_DURATION - this.finaleTimerValue;
       const angle = t * 0.45;
@@ -168,7 +201,7 @@ export class CameraRig {
       this.trauma = Math.max(0, this.trauma - realDelta * 1.6);
     }
     this.fovKick = Math.max(0, this.fovKick - realDelta * 18);
-    const fov = this.baseFov - this.fovKick;
+    const fov = (this.cinematic?.fov ?? this.baseFov) - this.fovKick;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();

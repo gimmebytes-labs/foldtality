@@ -41,4 +41,6 @@ export type GameEvent =
   | { type: 'ray-fire'; hitPlayer: boolean }
   | { type: 'focus-release'; accuracy: number; perfect: boolean }
   | { type: 'storm'; state: 'ready' | 'active' | 'ended' }
-  | { type: 'foil-unlocked' };
+  | { type: 'foil-unlocked' }
+  | { type: 'rocket'; state: 'armed' | 'launched' }
+  | { type: 'foldtality'; state: 'ready' | 'off' | 'takedown' | 'impact' };

@@ -897,3 +897,54 @@ body[data-phase='flying'] .crease-hud { display: none; }
   .storm-badge, .storm-badge.pop, body.storm-active #game-canvas::after { animation: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ===== Cinematics (GIMME-95): letterbox, name plates, skip hint ===== */
+.cine-overlay { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.cine-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #20160f; transform: scaleY(0); transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.cine-bar-top { top: 0; transform-origin: top; }
+.cine-bar-bottom { bottom: 0; transform-origin: bottom; }
+.cine-overlay.active .cine-bar { transform: scaleY(1); }
+.cine-plate {
+  position: absolute; left: 6vw; bottom: calc(11vh + 22px);
+  display: flex; flex-direction: column; gap: 4px; max-width: min(560px, 80vw);
+  padding: 10px 18px 12px; border-radius: 14px;
+  background: var(--paper-glass); box-shadow: var(--shadow-lift); color: var(--ink);
+  opacity: 0; transform: translateY(10px) rotate(-1deg);
+  transition: opacity 0.25s, transform 0.3s;
+}
+.cine-plate.show { opacity: 1; transform: translateY(0) rotate(-1deg); }
+.cine-plate-title { font-size: clamp(1.15rem, 2.4vw, 1.7rem); font-weight: 900; line-height: 1.1; }
+.cine-plate-sub { font-family: var(--font-story); font-style: italic; font-weight: 700; font-size: 0.95rem; color: var(--ink-soft); }
+.cine-plate-sub:empty { display: none; }
+.cine-skip { position: absolute; right: 4vw; bottom: calc(11vh - 34px); font-size: 0.8rem; font-weight: 800; color: var(--paper); opacity: 0; transition: opacity 0.3s 0.3s; }
+.cine-overlay.active .cine-skip { opacity: 0.85; }
+.cine-skip.hidden { display: none; }
+/* Gameplay HUD steps aside while the director has the camera. */
+body.cinematic-active .top-bar,
+body.cinematic-active #campaign-hud,
+body.cinematic-active #fold-tower,
+body.cinematic-active #aim-hud,
+body.cinematic-active #active-crease-hud,
+body.cinematic-active #focus-ring,
+body.cinematic-active #target-label,
+body.cinematic-active #boss-hud,
+body.cinematic-active #ray-warning,
+body.cinematic-active #foldtality-ready { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+body.cinematic-active #prompt-bar { opacity: 0.65; }
+
+/* ===== Paper Rocket & FOLDTALITY READY ===== */
+.arch-rocket { color: #e0662a; }
+.foldtality-ready {
+  position: absolute; top: 216px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 22px 9px; border-radius: 16px;
+  background: #2b1820; color: #ffd34d; box-shadow: 0 4px 0 var(--berry-deep), 0 0 26px rgba(255, 45, 85, 0.55);
+  animation: foldtalityPulse 0.55s ease-in-out infinite alternate;
+  white-space: nowrap;
+}
+.foldtality-ready.hidden { display: none; }
+.foldtality-ready b { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.14em; -webkit-text-stroke: 1px #7a3d10; }
+.foldtality-ready span { font-size: 0.8rem; font-weight: 800; color: var(--paper); }
+.foldtality-ready kbd { font-size: 0.7rem; }
+body.rocket-armed .foldtality-ready { box-shadow: 0 4px 0 #b9801a, 0 0 34px rgba(255, 179, 64, 0.85); }
+@keyframes foldtalityPulse { to { transform: translateX(-50%) scale(1.06); } }
