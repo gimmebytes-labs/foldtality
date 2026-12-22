@@ -5,9 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FOLDTALITY — The Exponential Paper Folding Fighter</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#cfe7ec" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
@@ -16,13 +14,13 @@
     <div id="ui-overlay">
       <!-- Intro -->
       <div id="intro-screen" class="intro-screen">
-        <div class="retro-grid-bg"></div>
+        <div class="retro-grid-bg" aria-hidden="true"></div>
         <div class="intro-content">
-          <div class="intro-paper-art"><div class="origami-sheet-anim"><span>📄</span></div></div>
+          <div class="intro-paper-art" aria-hidden="true"><div class="origami-sheet-anim"><span></span></div></div>
           <h1 id="intro-title" class="retro-arcade-title">FOLDTALITY</h1>
-          <p id="intro-subtitle" class="retro-arcade-subtitle">★ FOLD IT. FOCUS IT. FIRE IT. ★</p>
-          <button id="intro-start-btn" class="retro-start-btn">START GAME</button>
-          <div id="intro-press-enter" class="retro-press-enter">▶ PRESS ENTER OR SPACE ◀</div>
+          <p id="intro-subtitle" class="retro-arcade-subtitle">Fold it. Focus it. Fire it.</p>
+          <button id="intro-start-btn" class="retro-start-btn">Start game</button>
+          <div id="intro-press-enter" class="retro-press-enter">or press <kbd>Enter</kbd> / <kbd>Space</kbd></div>
           <div class="intro-controls-card">
             <div class="intro-controls-grid">
               <div class="intro-control-item"><kbd>Hold F</kbd> Fold burst · release in the gold beat</div>
@@ -87,11 +85,11 @@
         <div class="boss-bar"><div id="boss-hp-ghost" class="boss-hp-ghost"></div><div id="boss-hp-fill" class="boss-hp-fill"></div><div id="boss-hp-segments" class="boss-hp-segments"></div></div>
         <div id="boss-hint" class="boss-hint"></div>
       </div>
-      <div id="ray-warning" class="ray-warning hidden">⚠ UNFOLD RAY CHARGING — THROW TO INTERRUPT ⚠</div>
+      <div id="ray-warning" class="ray-warning hidden">Unfold ray charging. Throw now to interrupt it!</div>
 
       <!-- Fold Burst timing (hold F, release in the gold beat) -->
       <div id="active-crease-hud" class="crease-hud hidden ui-interactive">
-        <div class="crease-head"><span class="crease-title">FOLD BURST</span><span id="crease-chain" class="crease-chain"></span><span class="crease-hint">Release <kbd>F</kbd> in the gold</span></div>
+        <div class="crease-head"><span class="crease-title">Fold burst</span><span id="crease-chain" class="crease-chain"></span><span class="crease-hint">Release <kbd>F</kbd> in the gold</span></div>
         <div id="crease-pips" class="crease-pips"></div>
         <div class="crease-track"><div id="crease-goodzone" class="crease-goodzone"></div><div id="crease-sweetspot" class="crease-sweetspot"></div><div id="crease-needle" class="crease-needle"></div></div>
         <div id="crease-rating" class="crease-rating hidden"></div>
