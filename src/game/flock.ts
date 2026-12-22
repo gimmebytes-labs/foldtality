@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { applyRim, RIM_BOOST_TARGET } from '../materials';
+import { ASSETS, modelLoader } from '../assetLoader';
 
 /** One flock cluster: a loose knot of birds following a patrolling anchor. */
 export interface SwarmClusterConfig {
@@ -67,7 +68,10 @@ interface Anchor {
   spread: number;
 }
 
-/** Simple folded-paper bird: a diamond body and two swept wing triangles, facing +Z. */
+/**
+ * Placeholder until the bpy swarm LOD (`bird_swarm.glb`) has loaded: a diamond body and two
+ * swept wing triangles, facing +Z.
+ */
 function createSwarmBirdGeometry(): THREE.BufferGeometry {
   const pos: number[] = [];
   const wing: number[] = [];
@@ -116,6 +120,7 @@ export class FlockSwarm {
   public onChainKnock?: (bird: SwarmBird, by: SwarmBird) => void;
 
   private anchors: Anchor[] = [];
+  private material: THREE.MeshStandardMaterial;
   private time = { value: 0 };
   private phase: THREE.InstancedBufferAttribute;
   private m = new THREE.Matrix4();
@@ -131,8 +136,9 @@ export class FlockSwarm {
     this.phase = new THREE.InstancedBufferAttribute(phases, 1);
     geo.setAttribute('aPhase', this.phase);
 
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0, side: THREE.DoubleSide, flatShading: true });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0, side: THREE.DoubleSide, flatShading: true });
     applyRim(mat, RIM_BOOST_TARGET * 0.8);
+    this.material = mat;
     const rimCompile = mat.onBeforeCompile;
     const time = this.time;
     mat.onBeforeCompile = (shader, renderer) => {
@@ -160,6 +166,41 @@ export class FlockSwarm {
     // Seed instanceColor so the shader compiles with per-instance tint.
     this.mesh.setColorAt(0, new THREE.Color(0xffffff));
     scene.add(this.mesh);
+    this.loadLod();
+  }
+
+  /**
+   * Swap in the origami swarm LOD (24 tris, paper texture, crease AO in vertex colours).
+   * The wing weight for the flap shader comes from each vertex's distance to the body axis,
+   * so the GLB needs no custom attribute. Keeps the placeholder if the load fails.
+   */
+  private loadLod() {
+    modelLoader.loadShared(ASSETS.birds.swarm).then((scene) => {
+      let source: THREE.Mesh | undefined;
+      scene.traverse((o) => { if (!source && (o as THREE.Mesh).isMesh) source = o as THREE.Mesh; });
+      if (!source) return;
+      scene.updateMatrixWorld(true);
+      const geo = source.geometry.clone();
+      geo.applyMatrix4(source.matrixWorld);
+      const pos = geo.attributes.position;
+      const wing = new Float32Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        const t = THREE.MathUtils.clamp((Math.abs(pos.getX(i)) - 0.1) / 0.7, 0, 1);
+        wing[i] = t * t * (3 - 2 * t);
+      }
+      geo.setAttribute('aWing', new THREE.BufferAttribute(wing, 1));
+      geo.setAttribute('aPhase', this.phase);
+      const src = source.material as THREE.MeshStandardMaterial;
+      if (src.map) {
+        this.material.map = src.map;
+        this.material.map.colorSpace = THREE.SRGBColorSpace;
+      }
+      this.material.vertexColors = !!geo.attributes.color;
+      this.material.needsUpdate = true;
+      const old = this.mesh.geometry;
+      this.mesh.geometry = geo;
+      old.dispose();
+    }).catch(() => undefined);
   }
 
   /** Birds that can be hit right now. */

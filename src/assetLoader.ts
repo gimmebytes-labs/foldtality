@@ -16,6 +16,14 @@ export const ASSETS = {
   keynoteStage: `${BASE}assets/keynote_stage.glb`,
   skylineKit: `${BASE}assets/skyline_kit.glb`,
   foldingTable: `${BASE}assets/folding_table.glb`,
+  /** Origami bird family + courier drone (bpy, scripts/assets/models/bird_*.py, courier_drone.py). */
+  birds: {
+    crane: `${BASE}assets/bird_crane.glb`,
+    pigeon: `${BASE}assets/bird_pigeon.glb`,
+    seagull: `${BASE}assets/bird_seagull.glb`,
+    swarm: `${BASE}assets/bird_swarm.glb`,
+    courierDrone: `${BASE}assets/courier_drone.glb`
+  },
   props: {
     table_mug: `${BASE}assets/props/table_mug.glb`,
     table_book: `${BASE}assets/props/table_book.glb`,
