@@ -29,6 +29,6 @@ This document contains persistent operational guidelines for AI agents working i
 ## 3. Technology Stack & Design Conventions
 
 * **Engine:** Three.js (r186+) with TypeScript and Vite.
-* **Art Style:** Stylized cel-shading (*Untitled Goose Game* aesthetic).
-  * Use `createToonMaterial()` from [`src/materials.ts`](src/materials.ts) for procedural meshes.
-  * Use `modelLoader.load()` from [`src/assetLoader.ts`](src/assetLoader.ts) for GLTF/GLB models to automatically apply the toon shader gradient.
+* **Art Style:** Soft Stylized PBR (warm, matte clay-diorama look, Tidepost direction): `MeshStandardMaterial` lit by the sky-baked IBL (`SkyEnvironment`) plus a shared rim/fresnel light. No full-screen ink outlines.
+  * Use `createStylizedMaterial()` from [`src/materials.ts`](src/materials.ts) for procedural meshes (matte by default, `roughness` 0.82, `metalness` 0).
+  * Use `modelLoader.load()` from [`src/assetLoader.ts`](src/assetLoader.ts) for GLTF/GLB models: it keeps the GLB's own PBR materials and adds shadows + rim light.

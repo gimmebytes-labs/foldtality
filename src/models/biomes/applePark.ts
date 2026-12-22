@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonMaterial } from '../../materials';
+import { createStylizedMaterial } from '../../materials';
 import { sound } from '../../sound';
 import { grassTexture } from '../../textures';
 import { makeGlow, makeLightCone, makeToonTree } from './props';
@@ -67,14 +67,14 @@ export class AppleParkBiome implements Biome {
   private buildGround() {
     const lawn = new THREE.Mesh(
       new THREE.CircleGeometry(260, 64),
-      createToonMaterial({ color: 0x3f7a4a, map: grassTexture() })
+      createStylizedMaterial({ color: 0x3f7a4a, map: grassTexture() })
     );
     lawn.rotation.x = -Math.PI / 2;
     lawn.receiveShadow = true;
     this.group.add(lawn);
 
     // Curved stone path from the table to the stage.
-    const pathMat = createToonMaterial({ color: 0xd8cfc0 });
+    const pathMat = createStylizedMaterial({ color: 0xd8cfc0 });
     for (let i = 0; i < 14; i++) {
       const slab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 1.1), pathMat);
       slab.position.set(Math.sin(i * 0.35) * 1.5, 0.03, -3 - i * 1.8);
@@ -101,7 +101,7 @@ export class AppleParkBiome implements Biome {
     // Warm lit interior band, visible through the glass.
     const interior = new THREE.Mesh(
       new THREE.CylinderGeometry(R, R, height - 1, 128, 1, true),
-      createToonMaterial({ color: 0xffe2b8, emissive: 0xffc890, emissiveIntensity: 0.9, side: THREE.DoubleSide })
+      createStylizedMaterial({ color: 0xffe2b8, emissive: 0xffc890, emissiveIntensity: 0.9, side: THREE.DoubleSide })
     );
     interior.position.set(c.x, height / 2, c.z);
     this.group.add(interior);
@@ -124,7 +124,7 @@ export class AppleParkBiome implements Biome {
     }
 
     // White floor slabs and the signature overhanging roof canopy.
-    const slabMat = createToonMaterial({ color: 0xf6f4ef });
+    const slabMat = createStylizedMaterial({ color: 0xf6f4ef });
     for (const y of [0.3, 4.8, 9.6]) {
       const slab = new THREE.Mesh(new THREE.RingGeometry(R - 7, R + 7, 128, 1), slabMat);
       slab.rotation.x = -Math.PI / 2;
@@ -145,14 +145,14 @@ export class AppleParkBiome implements Biome {
     // Solar panel shimmer strip on the roof.
     const solar = new THREE.Mesh(
       new THREE.RingGeometry(R - 5, R + 5, 128, 1),
-      createToonMaterial({ color: 0x2a3150, emissive: 0x1a2a70, emissiveIntensity: 0.4 })
+      createStylizedMaterial({ color: 0x2a3150, emissive: 0x1a2a70, emissiveIntensity: 0.4 })
     );
     solar.rotation.x = -Math.PI / 2;
     solar.position.set(c.x, height + 0.95, c.z);
     this.group.add(solar);
 
     // Vertical mullions for scale.
-    const mullionMat = createToonMaterial({ color: 0xdedbd2 });
+    const mullionMat = createStylizedMaterial({ color: 0xdedbd2 });
     const mullionGeo = new THREE.BoxGeometry(0.25, height, 0.25);
     for (let i = 0; i < 120; i++) {
       const a = (i / 120) * Math.PI * 2;
@@ -183,7 +183,7 @@ export class AppleParkBiome implements Biome {
       // Fruit dots
       if (rnd() > 0.4) {
         for (let k = 0; k < 4; k++) {
-          const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), createToonMaterial({ color: 0xe8453c }));
+          const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), createStylizedMaterial({ color: 0xe8453c }));
           fruit.position.set(x + (rnd() - 0.5) * 2.4, 3 + rnd() * 1.6, z + (rnd() - 0.5) * 2.4);
           this.group.add(fruit);
         }
@@ -193,7 +193,7 @@ export class AppleParkBiome implements Biome {
 
   private buildStage() {
     const stage = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(26, 1.2, 9), createToonMaterial({ color: 0x15131c }));
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(26, 1.2, 9), createStylizedMaterial({ color: 0x15131c }));
     deck.position.y = 0.6;
     deck.receiveShadow = true;
     stage.add(deck);
@@ -211,12 +211,12 @@ export class AppleParkBiome implements Biome {
     this.drawScreen();
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(22, 11), this.stageScreenMat);
     screen.position.set(0, 7.8, -3.6);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(23, 12, 0.4), createToonMaterial({ color: 0x0b0a10 }));
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(23, 12, 0.4), createStylizedMaterial({ color: 0x0b0a10 }));
     frame.position.set(0, 7.8, -3.85);
     stage.add(frame, screen);
 
     // Speaker towers.
-    const spkMat = createToonMaterial({ color: 0x1d1b24 });
+    const spkMat = createStylizedMaterial({ color: 0x1d1b24 });
     for (const x of [-14.5, 14.5]) {
       const tower = new THREE.Mesh(new THREE.BoxGeometry(2, 10, 2), spkMat);
       tower.position.set(x, 5, -2);
@@ -225,7 +225,7 @@ export class AppleParkBiome implements Biome {
 
     // Podium.
     const podium = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.9), createToonMaterial({ color: 0xf2f2f4 }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.9), createStylizedMaterial({ color: 0xf2f2f4 }));
     body.position.y = 0.8;
     const logo = makeGlow(0xffffff, 0.7);
     logo.position.set(0, 1.0, 0.5);
@@ -254,7 +254,7 @@ export class AppleParkBiome implements Biome {
     // Lamp posts along the path.
     for (let i = 0; i < 5; i++) {
       for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3, 6), createToonMaterial({ color: 0x2a2833 }));
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3, 6), createStylizedMaterial({ color: 0x2a2833 }));
         post.position.set(side * 4.2, 1.5, -6 - i * 6);
         const bulb = makeGlow(0xffe0b0, 1.3);
         bulb.position.set(side * 4.2, 3.1, -6 - i * 6);
@@ -265,17 +265,17 @@ export class AppleParkBiome implements Biome {
 
   private buildAppleSculpture() {
     const g = new THREE.Group();
-    const mat = createToonMaterial({ color: 0xd8dbe2, emissive: 0x30324a, emissiveIntensity: 0.4 });
+    const mat = createStylizedMaterial({ color: 0xd8dbe2, emissive: 0x30324a, emissiveIntensity: 0.4 });
     const left = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 14), mat);
     left.position.set(-0.55, 2.2, 0);
     const right = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 14), mat);
     right.position.set(0.55, 2.2, 0);
-    const bite = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10), createToonMaterial({ color: 0x1a1430 }));
+    const bite = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 10), createStylizedMaterial({ color: 0x1a1430 }));
     bite.position.set(1.85, 2.5, 0.2);
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 6), createToonMaterial({ color: 0x4fbf5a }));
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 6), createStylizedMaterial({ color: 0x4fbf5a }));
     leaf.position.set(0.3, 4.0, 0);
     leaf.rotation.z = -0.6;
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.8, 16), createToonMaterial({ color: 0x2a2833 }));
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.8, 16), createStylizedMaterial({ color: 0x2a2833 }));
     plinth.position.y = 0.4;
     g.add(plinth, left, right, bite, leaf);
     g.position.set(-11, 0, -20);

@@ -1,64 +1,102 @@
 import * as THREE from 'three';
 
-// Shared 3-step toon lighting gradient texture for the cel-shaded picture-book look
-let sharedGradient3: THREE.DataTexture | null = null;
-let sharedGradient4: THREE.DataTexture | null = null;
+/**
+ * Soft Stylized PBR (Tidepost direction): warm, matte MeshStandardMaterial lit by the
+ * sky-baked IBL (SkyEnvironment) plus a view-dependent rim/fresnel term, so silhouettes
+ * read against the sky without black ink outlines.
+ */
 
-export function getToonGradient3(): THREE.DataTexture {
-  if (!sharedGradient3) {
-    // 3 discrete lighting steps: Deep Shadow (80), Soft Shadow (165), Highlight (255)
-    const data = new Uint8Array([
-      80, 80, 80, 255,
-      165, 165, 165, 255,
-      255, 255, 255, 255
-    ]);
-    sharedGradient3 = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-    sharedGradient3.minFilter = THREE.NearestFilter;
-    sharedGradient3.magFilter = THREE.NearestFilter;
-    sharedGradient3.generateMipmaps = false;
-    sharedGradient3.needsUpdate = true;
-  }
-  return sharedGradient3;
+/** Rim light shared by every stylized material. Atmosphere sets it per biome. */
+export const RIM_LIGHT = {
+  color: { value: new THREE.Color(0xfff4e0) },
+  strength: { value: 0.22 },
+  power: { value: 2.6 }
+};
+
+export function setRimLight(color: THREE.ColorRepresentation, strength: number, power = 2.6) {
+  RIM_LIGHT.color.value.set(color);
+  RIM_LIGHT.strength.value = strength;
+  RIM_LIGHT.power.value = power;
 }
 
-export function getToonGradient4(): THREE.DataTexture {
-  if (!sharedGradient4) {
-    const data = new Uint8Array([
-      60, 60, 60, 255,
-      130, 130, 130, 255,
-      200, 200, 200, 255,
-      255, 255, 255, 255
-    ]);
-    sharedGradient4 = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
-    sharedGradient4.minFilter = THREE.NearestFilter;
-    sharedGradient4.magFilter = THREE.NearestFilter;
-    sharedGradient4.generateMipmaps = false;
-    sharedGradient4.needsUpdate = true;
+/** Default rim multiplier for scenery. Targets use RIM_BOOST_TARGET so they pop off the sky. */
+export const RIM_BOOST_DEFAULT = 0.45;
+export const RIM_BOOST_TARGET = 3.2;
+
+const RIM_PARS = /* glsl */ `
+uniform vec3 rimColor;
+uniform float rimStrength;
+uniform float rimPower;
+uniform float rimBoost;
+`;
+const RIM_TERM = /* glsl */ `
+{
+  float rimNdV = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  totalEmissiveRadiance += rimColor * pow(1.0 - rimNdV, rimPower) * rimStrength * rimBoost;
+}
+`;
+
+/**
+ * Add the rim/fresnel term to a MeshStandardMaterial (in place). Safe to call twice:
+ * a second call only updates the boost.
+ */
+export function applyRim<T extends THREE.MeshStandardMaterial>(mat: T, boost = RIM_BOOST_DEFAULT): T {
+  const existing = mat.userData.rimBoost as { value: number } | undefined;
+  if (existing) {
+    existing.value = boost;
+    return mat;
   }
-  return sharedGradient4;
+  const rimBoost = { value: boost };
+  mat.userData.rimBoost = rimBoost;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.rimColor = RIM_LIGHT.color;
+    shader.uniforms.rimStrength = RIM_LIGHT.strength;
+    shader.uniforms.rimPower = RIM_LIGHT.power;
+    shader.uniforms.rimBoost = rimBoost;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${RIM_PARS}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${RIM_TERM}`);
+  };
+  mat.customProgramCacheKey = () => 'stylized-rim';
+  mat.needsUpdate = true;
+  return mat;
 }
 
-export interface ToonMaterialOptions {
+/** Set the rim boost on every stylized material under `object` (e.g. a target bird). */
+export function boostRim(object: THREE.Object3D, boost = RIM_BOOST_TARGET) {
+  object.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) applyRim(m as THREE.MeshStandardMaterial, boost);
+    }
+  });
+}
+
+export interface StylizedMaterialOptions {
   color: THREE.ColorRepresentation;
   side?: THREE.Side;
   transparent?: boolean;
   opacity?: number;
   wireframe?: boolean;
-  steps?: 3 | 4;
   map?: THREE.Texture | null;
   emissive?: THREE.ColorRepresentation;
   emissiveMap?: THREE.Texture | null;
   emissiveIntensity?: number;
+  /** Matte by default (0.82). Keep within ~0.78-0.85 for the clay-diorama look. */
+  roughness?: number;
+  metalness?: number;
+  /** Rim multiplier (see RIM_BOOST_*). */
+  rim?: number;
+  flatShading?: boolean;
 }
 
-/**
- * Creates a stylish cel-shaded MeshToonMaterial with banded lighting
- */
-export function createToonMaterial(options: ToonMaterialOptions): THREE.MeshToonMaterial {
-  const gradient = options.steps === 4 ? getToonGradient4() : getToonGradient3();
-  return new THREE.MeshToonMaterial({
+/** Warm, matte stylized PBR material with rim light. Replaces the old toon material. */
+export function createStylizedMaterial(options: StylizedMaterialOptions): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
     color: options.color,
-    gradientMap: gradient,
+    roughness: options.roughness ?? 0.82,
+    metalness: options.metalness ?? 0,
     side: options.side ?? THREE.FrontSide,
     transparent: options.transparent ?? false,
     opacity: options.opacity ?? 1.0,
@@ -66,25 +104,10 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.MeshToon
     map: options.map ?? null,
     emissive: options.emissive ?? 0x000000,
     emissiveMap: options.emissiveMap ?? null,
-    emissiveIntensity: options.emissiveIntensity ?? 1.0
+    emissiveIntensity: options.emissiveIntensity ?? 1.0,
+    flatShading: options.flatShading ?? false
   });
-}
-
-/**
- * Creates a subtle dark inverted-hull outline mesh for any geometry
- */
-export function createOutlineMesh(
-  geometry: THREE.BufferGeometry,
-  outlineColor: THREE.ColorRepresentation = 0x1f2937,
-  thickness: number = 0.018
-): THREE.Mesh {
-  const outlineMat = new THREE.MeshBasicMaterial({
-    color: outlineColor,
-    side: THREE.BackSide
-  });
-  const outlineMesh = new THREE.Mesh(geometry, outlineMat);
-  outlineMesh.scale.multiplyScalar(1 + thickness);
-  return outlineMesh;
+  return applyRim(mat, options.rim ?? RIM_BOOST_DEFAULT);
 }
 
 /**

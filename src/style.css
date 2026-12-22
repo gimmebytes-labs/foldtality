@@ -354,6 +354,11 @@ body:not(.in-game) .boss-hud { opacity: 0; }
 .crease-chain:empty { display: none; }
 .crease-hint { margin-left: auto; color: var(--muted); font-weight: 700; }
 .crease-track { position: relative; height: 22px; border-radius: 8px; background: linear-gradient(90deg, rgba(255, 69, 58, 0.35), rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.12) 70%, rgba(255, 69, 58, 0.35)); overflow: hidden; }
+.crease-goodzone { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.28); }
+.crease-pips { display: flex; gap: 5px; margin-bottom: 8px; min-height: 12px; }
+.crease-pips i { width: 12px; height: 12px; border-radius: 3px; background: #fff7e0; box-shadow: 0 0 8px rgba(255, 211, 77, 0.7); animation: pop 0.2s; }
+.crease-hud.lethal { border-color: var(--red); }
+.crease-hud.lethal .crease-pips i { background: var(--red); box-shadow: 0 0 10px rgba(255, 69, 58, 0.9); }
 .crease-sweetspot { position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, #ffe680, #ffb300); box-shadow: 0 0 18px rgba(255, 211, 77, 0.9); border-radius: 4px; }
 .crease-needle { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 10px #fff; border-radius: 2px; }
 .crease-rating { text-align: center; font-weight: 900; font-size: 1rem; margin-top: 8px; letter-spacing: 0.08em; }
@@ -372,6 +377,30 @@ body:not(.in-game) .boss-hud { opacity: 0; }
 .focus-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 10px; font-weight: 900; font-size: 0.9rem; letter-spacing: 0.1em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); }
 .focus-ring.perfect .focus-label { color: var(--gold); font-size: 1.15rem; }
 .target-label { position: absolute; left: 0; top: 0; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); font-size: 0.75rem; font-weight: 800; white-space: nowrap; pointer-events: none; border: 1px solid rgba(255, 255, 255, 0.2); }
+
+/* ===== Manual aim HUD (power + angles) ===== */
+.aim-hud {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  font-size: 0.78rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+.aim-label { color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+.power-bar { width: 140px; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.power-fill { height: 100%; background: linear-gradient(90deg, #ffe7a8, var(--orange)); border-radius: 999px; }
+.power-val { min-width: 3ch; }
+.aim-angles { color: var(--muted); }
+.iaim-badge { padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--muted); font-size: 0.68rem; }
 
 /* ===== Prompt bar ===== */
 .prompt-bar {

@@ -29,7 +29,8 @@ export type BannerTone = 'hit' | 'gold' | 'boss' | 'warn' | 'fail' | 'info';
 
 export type GameEvent =
   | { type: 'banner'; title: string; sub: string; tone: BannerTone; points?: string; duration?: number }
-  | { type: 'crease-start'; duration: number; start: number; end: number }
+  | { type: 'fold-hold'; beatMs: number; perfectStart: number; goodStart: number }
+  | { type: 'fold-burst'; count: number; quality: CreaseQuality; chain: number }
   | { type: 'crease-result'; quality: CreaseQuality; chain: number }
   | { type: 'tear' }
   | { type: 'level-start'; level: CampaignLevel }

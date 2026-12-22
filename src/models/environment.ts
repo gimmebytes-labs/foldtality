@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonMaterial, GOOSE_PALETTE } from '../materials';
+import { createStylizedMaterial, GOOSE_PALETTE } from '../materials';
 import { woodTexture } from '../textures';
 import { SkylineBiome } from './biomes/skyline';
 import { AppleParkBiome } from './biomes/applePark';
@@ -212,8 +212,8 @@ export class Environment {
 
   // Universal Table Base shared across biomes
   private buildTableBase() {
-    const woodMat = createToonMaterial({ color: GOOSE_PALETTE.tableWood, map: woodTexture() });
-    const darkWoodMat = createToonMaterial({ color: GOOSE_PALETTE.tableLegs });
+    const woodMat = createStylizedMaterial({ color: GOOSE_PALETTE.tableWood, map: woodTexture() });
+    const darkWoodMat = createStylizedMaterial({ color: GOOSE_PALETTE.tableLegs });
 
     // Tabletop planks
     const plankWidth = 0.45;
@@ -253,7 +253,7 @@ export class Environment {
 
     // Origami dark green cutting mat on table for contrast with bright white paper
     const matGeo = new THREE.BoxGeometry(1.1, 0.006, 0.85);
-    const matMat = createToonMaterial({ color: GOOSE_PALETTE.cuttingMat });
+    const matMat = createStylizedMaterial({ color: GOOSE_PALETTE.cuttingMat });
     const cuttingMat = new THREE.Mesh(matGeo, matMat);
     cuttingMat.position.set(0, 1.203, 0);
     cuttingMat.receiveShadow = true;
@@ -269,7 +269,7 @@ export class Environment {
     mugGroup.position.set(0.72, 1.205, -0.55);
 
     const mugBodyGeo = new THREE.CylinderGeometry(0.1, 0.088, 0.22, 12);
-    const mugMat = createToonMaterial({ color: GOOSE_PALETTE.mugEnamel });
+    const mugMat = createStylizedMaterial({ color: GOOSE_PALETTE.mugEnamel });
     const mugMesh = new THREE.Mesh(mugBodyGeo, mugMat);
     mugMesh.position.y = 0.11;
     mugMesh.castShadow = true;
@@ -284,7 +284,7 @@ export class Environment {
 
     // Dark coffee inside the mug
     const coffeeGeo = new THREE.CylinderGeometry(0.088, 0.088, 0.02, 12);
-    const coffeeMat = createToonMaterial({ color: GOOSE_PALETTE.mugCoffee });
+    const coffeeMat = createStylizedMaterial({ color: GOOSE_PALETTE.mugCoffee });
     const coffee = new THREE.Mesh(coffeeGeo, coffeeMat);
     coffee.position.set(0, 0.20, 0);
     mugGroup.add(coffee);
@@ -321,7 +321,7 @@ export class Environment {
     bookGroup.rotation.set(-0.14, 0.12, 0.02);
 
     const pagesGeo = new THREE.BoxGeometry(0.32, 0.052, 0.44);
-    const pagesMat = createToonMaterial({ color: 0xfcf8e3 });
+    const pagesMat = createStylizedMaterial({ color: 0xfcf8e3 });
     const pagesMesh = new THREE.Mesh(pagesGeo, pagesMat);
     pagesMesh.position.set(0.01, 0.026, 0);
     pagesMesh.castShadow = true;
@@ -329,7 +329,7 @@ export class Environment {
 
     const coverTex = createOReillyBookTexture();
     const coverGeo = new THREE.BoxGeometry(0.34, 0.008, 0.46);
-    const coverSideMat = createToonMaterial({ color: 0x800020 });
+    const coverSideMat = createStylizedMaterial({ color: 0x800020 });
     const coverTopMat = new THREE.MeshStandardMaterial({
       map: coverTex,
       roughness: 0.5,
@@ -356,7 +356,7 @@ export class Environment {
 
     const postItTex = createPostItTexture();
     const postItGeo = new THREE.BoxGeometry(0.16, 0.018, 0.16);
-    const postItSideMat = createToonMaterial({ color: 0xf5e838 });
+    const postItSideMat = createStylizedMaterial({ color: 0xf5e838 });
     const postItTopMat = new THREE.MeshStandardMaterial({
       map: postItTex,
       roughness: 0.65,
@@ -375,7 +375,7 @@ export class Environment {
     const appleGroup = new THREE.Group();
     appleGroup.position.set(0.56, 1.205, 0.42);
 
-    const appleMat = createToonMaterial({ color: 0x78c238 });
+    const appleMat = createStylizedMaterial({ color: 0x78c238 });
     const appleGeo = new THREE.SphereGeometry(0.065, 10, 8);
     appleGeo.scale(1, 0.92, 1);
     const appleMesh = new THREE.Mesh(appleGeo, appleMat);
@@ -384,14 +384,14 @@ export class Environment {
     appleGroup.add(appleMesh);
 
     const stemGeo = new THREE.CylinderGeometry(0.004, 0.005, 0.038, 4);
-    const stemMat = createToonMaterial({ color: 0x5d4037 });
+    const stemMat = createStylizedMaterial({ color: 0x5d4037 });
     const appleStem = new THREE.Mesh(stemGeo, stemMat);
     appleStem.position.set(0, 0.135, 0);
     appleStem.rotation.z = 0.18;
     appleGroup.add(appleStem);
 
     const biteGeo = new THREE.SphereGeometry(0.032, 6, 6);
-    const biteFleshMat = createToonMaterial({ color: 0xfef9e7 });
+    const biteFleshMat = createStylizedMaterial({ color: 0xfef9e7 });
     const biteMesh = new THREE.Mesh(biteGeo, biteFleshMat);
     biteMesh.position.set(0.045, 0.075, 0.02);
     appleGroup.add(biteMesh);
@@ -399,7 +399,7 @@ export class Environment {
 
     // Kitchen Aluminium Foil Roll Box
     const foilBoxGeo = new THREE.BoxGeometry(0.55, 0.08, 0.08);
-    const foilBoxMat = createToonMaterial({ color: 0x2c3e50 });
+    const foilBoxMat = createStylizedMaterial({ color: 0x2c3e50 });
     const foilBox = new THREE.Mesh(foilBoxGeo, foilBoxMat);
     foilBox.position.set(-0.68, 1.245, -0.45);
     foilBox.rotation.y = 0.2;

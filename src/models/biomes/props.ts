@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonMaterial } from '../../materials';
+import { createStylizedMaterial } from '../../materials';
 import { glowTexture } from '../../textures';
 
 /** Round, picture-book tree made from a trunk and a few faceted canopy blobs. */
@@ -7,12 +7,12 @@ export function makeToonTree(height: number, canopyColor: number, trunkColor = 0
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(height * 0.05, height * 0.08, height * 0.55, 6),
-    createToonMaterial({ color: trunkColor })
+    createStylizedMaterial({ color: trunkColor })
   );
   trunk.position.y = height * 0.27;
   trunk.castShadow = true;
   g.add(trunk);
-  const leafMat = createToonMaterial({ color: canopyColor });
+  const leafMat = createStylizedMaterial({ color: canopyColor });
   const blobs: [number, number, number, number][] = [
     [0, 0.7, 0, 0.32],
     [0.18, 0.62, 0.08, 0.22],

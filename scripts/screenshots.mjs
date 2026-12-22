@@ -33,9 +33,11 @@ await wait(800);
 
 async function fold(n) {
   for (let i = 0; i < n; i++) {
+    await page.waitForFunction(() => !window.__foldtality_game.paper.isFolding, null, { timeout: 30000 }).catch(() => {});
     await game(() => window.__foldtality_game.executeFold('perfect'));
     await wait(750);
   }
+  await page.waitForFunction(() => !window.__foldtality_game.paper.isFolding, null, { timeout: 30000 }).catch(() => {});
 }
 
 async function focusShot() {
@@ -53,10 +55,12 @@ for (const id of [1, 2, 3]) {
   await shot(`l${id}-1-table`);
 
   await fold(id === 3 ? 5 : 3);
-  await game(() => window.__foldtality_game.startCreaseMinigame());
+  await game(() => window.__foldtality_game.beginFoldHold());
   await wait(250);
   await shot(`l${id}-2-folding`);
-  await game(() => window.__foldtality_game.commitCreaseMinigame());
+  await game(() => window.__foldtality_game.releaseFoldHold());
+  // Fold bursts animate on real frames; on software GL wait until the table is idle.
+  await page.waitForFunction(() => !window.__foldtality_game.isBurstFolding, null, { timeout: 30000 }).catch(() => {});
   await wait(600);
 
   await game(() => window.__foldtality_game.enterAimingMode());

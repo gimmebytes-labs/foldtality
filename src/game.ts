@@ -21,17 +21,36 @@ import { FocusLock } from './game/focusLock';
 import { BossEncounter } from './game/bossEncounter';
 import { Atmosphere } from './game/atmosphere';
 import { WindField } from './game/wind';
-import { LockOnReticle, leadAngles } from './game/aim';
-import { collectTargets, birdTarget, pickTargetAt, listenForTaps, findBirdContact, specialsInReach } from './game/targeting';
+import { LockOnReticle } from './game/aim';
+import { FoldBurst } from './game/foldBurst';
+import { collectTargets, pickTargetAt, listenForTaps, findBirdContact, specialsInReach } from './game/targeting';
 import type { ContactQuery } from './game/targeting';
 import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
+export { FoldBurst } from './game/foldBurst';
 export { FOCUS_PERIOD, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE } from './game/focusLock';
 
 export type { GamePhase, TargetItem, GameState, BannerTone, GameEvent } from './game/types';
 
 const ARCHETYPE_DAMAGE: Record<OrigamiArchetype, number> = { sheet: 1, glider: 1, dart: 2, comet: 3 };
+
+/** Manual aim limits and feel. */
+export const AIM = {
+  pitchMin: 5, pitchMax: 85, yawMax: 88,
+  powerMin: 30, powerMax: 100,
+  /** Degrees per dragged pixel. */
+  dragSensitivity: 0.12,
+  /** Degrees per second for arrow keys, percent per second for W/S. */
+  keySpeed: 40, powerKeySpeed: 60
+};
+
+/** Perfect Focus homing: how far off the preview path (relative to target distance) iAim still catches a target. */
+const HOMING_CONE_MARKED = 0.35;
+const HOMING_CONE_ANY = 0.22;
+const PERFECT_HOMING = 1.25;
+/** Delay before the camera swings from the table to the aim view after a fold burst. */
+const AUTO_AIM_DELAY_MS = 450;
 
 export class FoldtalityGame {
   private container: HTMLElement;
@@ -54,14 +73,17 @@ export class FoldtalityGame {
   get boss(): BossController | null { return this.encounter.controller; }
 
   public phase: GamePhase = 'folding';
+  /** iAim is a UI running gag now: always "on", it only steers on a Perfect Focus throw. */
   public autoAim = true;
+  /** Target Perfect Focus homing steers to on the current throw (null = unassisted). */
+  public homingTarget: TargetItem | null = null;
   public targetedBird: BirdData | null = null;
   public currentTarget: TargetItem | null = null;
   private reticle: LockOnReticle;
 
   public pitchDeg = 32;
   public yawDeg = 0;
-  public powerPercent = 85;
+  public powerPercent = 80;
   public keysPressed: Record<string, boolean> = {};
   public isManualAiming = false;
   public foldYawOffset = 0;
@@ -70,8 +92,14 @@ export class FoldtalityGame {
   public isChaosSpectating = false;
   private trailTimer = 0;
 
-  // Fold mechanics (Crease Chain + tear stress) and fire mechanics (Focus Lock).
+  // Fold mechanics (Fold Burst timing, Crease Chain + tear stress) and fire mechanics (Focus Lock).
   public readonly crease = new CreaseChain();
+  public readonly burst = new FoldBurst();
+  private foldQueue = 0;
+  private foldQueueQuality: CreaseQuality = 'good';
+  private foldToken = 0;
+  private autoAimTimer: number | null = null;
+  private lastPending = 0;
   public readonly focus = new FocusLock();
   public lastShotAccuracy = 0.5;
   public lastShotPerfect = false;
@@ -109,13 +137,14 @@ export class FoldtalityGame {
   private inMist = false;
 
   // Facade accessors: the HUD and tests read and write these directly.
-  get isCreasing() { return this.crease.isCreasing; }
-  set isCreasing(v: boolean) { this.crease.isCreasing = v; }
-  get creaseStartTime() { return this.crease.creaseStartTime; }
-  get creaseDuration() { return this.crease.creaseDuration; }
-  get sweetspotStart() { return this.crease.sweetspotStart; }
-  get sweetspotEnd() { return this.crease.sweetspotEnd; }
-  get creaseProgress() { return this.crease.creaseProgress; }
+  /** F is held: a fold burst is stacking. */
+  get isFoldHolding() { return this.burst.isHolding; }
+  /** Folds a release right now would crease. */
+  get foldPending() { return this.burst.pending(); }
+  /** Position inside the current beat (0..1). */
+  get foldPhase() { return this.burst.phase(); }
+  /** A released burst is still creasing on the table. */
+  get isBurstFolding() { return this.foldQueue > 0 || this.paper.isFolding; }
   get chain() { return this.crease.chain; }
   set chain(v: number) { this.crease.chain = v; }
   get bestChain() { return this.crease.bestChain; }
@@ -158,7 +187,7 @@ export class FoldtalityGame {
     this.windField = new WindField(this.scene);
 
     window.addEventListener('resize', this.onWindowResize.bind(this));
-    // Short tap on a target locks onto it. The mouse never drives pitch/yaw.
+    // Short tap on a target marks it (reticle + preferred Perfect Focus target). Drags aim (see main.ts).
     listenForTaps(() => this.phase === 'aiming', (x, y) => {
       const t = pickTargetAt(this.getAllTargets(), this.camera, x, y);
       if (t) this.selectTarget(t);
@@ -246,42 +275,28 @@ export class FoldtalityGame {
     return null;
   }
 
-  private defaultTarget(): TargetItem | null {
-    const targets = this.getAllTargets();
-    const lvl = this.currentLevel;
-    const objective = targets.find((t) => t.bird && lvl?.targetBirdTypes.includes(t.bird.type));
-    return objective ?? targets[0] ?? null;
-  }
-
   // ---------------------------------------------------------------------------
   // Mode switching
   // ---------------------------------------------------------------------------
 
+  /** Table → aim view. No auto-lock: the player aims; a marked target only gets the reticle. */
   public enterAimingMode() {
-    if (this.phase === 'flying' || this.paper.isFolding || this.levelEnded) return;
-    if (this.isCreasing) this.commitCreaseMinigame();
+    if (this.phase === 'flying' || this.isBurstFolding || this.isFoldHolding || this.levelEnded) return;
+    this.cancelAutoAim();
     this.isChaosSpectating = false;
     this.phase = 'aiming';
     this.isManualAiming = false;
     this.foldYawOffset = 0;
     this.foldPitchOffset = 0;
 
-    const folds = this.paper.folds;
-    if (this.currentLevel?.id !== 3 && folds >= 11) {
-      const sat = this.birdManager.ensureSatelliteSpawned();
-      this.selectTarget(birdTarget(sat));
-    } else {
-      if (this.targetedBird && !this.targetedBird.alive) {
-        this.targetedBird = null;
-        this.currentTarget = null;
-      }
-      if (!this.targetedBird && !this.currentTarget?.special) {
-        const t = this.defaultTarget();
-        if (t) this.selectTarget(t);
-      }
+    if (this.currentLevel?.id !== 3 && this.paper.folds >= 11) this.birdManager.ensureSatelliteSpawned();
+    if (this.targetedBird && !this.targetedBird.alive) {
+      this.targetedBird = null;
+      this.currentTarget = null;
     }
 
     this.paper.setSlingshotVisible(true);
+    this.paper.updateTrajectory(this.pitchDeg, this.yawDeg, this.powerPercent);
     this.onPhaseChange?.(this.phase);
     this.stats();
   }
@@ -289,6 +304,7 @@ export class FoldtalityGame {
   public enterFoldingMode() {
     if (this.phase === 'flying') return;
     this.cancelFocus();
+    this.paper.hideTrajectory();
     this.isChaosSpectating = false;
     this.phase = 'folding';
     this.paper.setSlingshotVisible(false);
@@ -309,7 +325,7 @@ export class FoldtalityGame {
     else this.stats();
   }
 
-  /** iAim is a running gag: it can never actually be turned off. */
+  /** iAim is a running gag: it can never be turned off, and it only ever helps on a Perfect Focus. */
   public toggleAutoAim(): boolean {
     this.autoAim = true;
     return true;
@@ -333,14 +349,34 @@ export class FoldtalityGame {
   // Folding: Crease Chain + tear risk
   // ---------------------------------------------------------------------------
 
-  public triggerFoldAction() {
-    if (this.phase === 'flying' || this.paper.isFolding || this.levelEnded) return;
-    if (this.phase === 'aiming') {
-      this.enterFoldingMode();
-      return;
+  /**
+   * F down: start a Fold Burst. From the aim view this goes back to the table first,
+   * so F always means "fold".
+   */
+  public beginFoldHold(now = performance.now()): boolean {
+    if (this.phase === 'flying' || this.paper.isFlying || this.levelEnded) return false;
+    if (this.isBurstFolding || this.isFoldHolding) return false;
+    if (this.phase === 'aiming') this.enterFoldingMode();
+    if (this.paper.folds >= MAX_FOLDS) {
+      this.emit({ type: 'banner', title: 'MAXIMUM DENSITY', sub: 'This sheet cannot physically fold any further. Throw it!', tone: 'info', duration: 1800 });
+      return false;
     }
-    if (!this.isCreasing) this.startCreaseMinigame();
-    else this.commitCreaseMinigame();
+    this.cancelAutoAim();
+    this.burst.begin(this.paper.folds, MAX_FOLDS, this.chain, now);
+    this.lastPending = 1;
+    sound.playPaperNoise(0.05, 0.12);
+    this.emit({ type: 'fold-hold', beatMs: this.burst.beatMs, perfectStart: this.burst.perfectStart, goodStart: this.burst.goodStart });
+    this.stats();
+    return true;
+  }
+
+  /** F up: crease every pending fold of the burst with one graded quality. */
+  public releaseFoldHold(now = performance.now()): boolean {
+    if (!this.burst.isHolding) return false;
+    const { count, quality } = this.burst.release(now);
+    this.emit({ type: 'fold-burst', count, quality, chain: quality === 'perfect' ? this.chain + count : quality === 'imperfect' ? 0 : this.chain });
+    this.runFoldBurst(count, quality);
+    return true;
   }
 
   /** Stress the next fold would add for a given quality (for HUD previews). */
@@ -348,43 +384,78 @@ export class FoldtalityGame {
     return this.crease.preview(this.paper.folds, quality);
   }
 
-  public startCreaseMinigame() {
-    if (this.phase !== 'folding' || this.paper.isFolding || this.isCreasing) return;
-    if (this.paper.folds >= MAX_FOLDS) {
-      this.emit({ type: 'banner', title: 'MAXIMUM DENSITY', sub: 'This sheet cannot physically fold any further. Throw it!', tone: 'info', duration: 1800 });
-      return;
-    }
-    const win = this.crease.start(this.paper.folds);
-    sound.playPaperNoise(0.05, 0.12);
-    this.emit({ type: 'crease-start', ...win });
+  /** Stress the burst being held would add if released now as `quality`. */
+  public previewBurstStress(quality: CreaseQuality = 'good'): number {
+    const n = this.isFoldHolding ? this.foldPending : 1;
+    return this.crease.previewBurst(this.paper.folds, n, quality);
   }
 
-  public commitCreaseMinigame() {
-    if (!this.isCreasing) return;
-    const quality = this.crease.commit();
-    this.executeFold(quality);
+  private runFoldBurst(count: number, quality: CreaseQuality) {
+    const token = ++this.foldToken;
+    this.foldQueue = count;
+    this.foldQueueQuality = quality;
+    const next = () => {
+      if (token !== this.foldToken) return;
+      if (this.foldQueue <= 0) {
+        this.onBurstDone();
+        return;
+      }
+      this.foldQueue--;
+      const last = this.foldQueue === 0;
+      const ok = this.executeFold(this.foldQueueQuality, next, count > 1 ? 0.6 : 1, !last);
+      if (!ok) this.foldQueue = 0;
+    };
+    next();
   }
 
-  public executeFold(quality: CreaseQuality = 'good') {
-    if (this.paper.isFolding || this.paper.isFlying) return;
+  /** Burst creased: swing to the aim view on its own unless the player starts another burst. */
+  private onBurstDone() {
+    this.stats();
+    if (this.phase !== 'folding' || this.levelEnded || this.paper.folds === 0) return;
+    this.cancelAutoAim();
+    this.autoAimTimer = this.clock.schedule(() => {
+      this.autoAimTimer = null;
+      if (this.phase === 'folding' && !this.isFoldHolding && !this.isBurstFolding) this.enterAimingMode();
+    }, AUTO_AIM_DELAY_MS);
+  }
+
+  private cancelAutoAim() {
+    this.clock.cancel(this.autoAimTimer);
+    this.autoAimTimer = null;
+  }
+
+  /** Drop a held or running burst (new sheet, Unfold Ray, restart). */
+  private cancelFolding() {
+    this.burst.cancel();
+    this.foldQueue = 0;
+    this.foldToken++;
+    this.cancelAutoAim();
+  }
+
+  /**
+   * One fold of the given quality (a burst runs this once per fold). Returns false when the
+   * fold could not start or tore the sheet. `quiet` skips the float text (mid-burst folds).
+   */
+  public executeFold(quality: CreaseQuality = 'good', onDone?: () => void, durationScale = 1, quiet = false): boolean {
+    if (this.paper.isFolding || this.paper.isFlying) return false;
     const outcome = this.crease.apply(quality, this.paper.folds);
     this.emit({ type: 'crease-result', quality, chain: outcome.chain });
     if (outcome.tear) {
       this.tearSheet();
-      return;
+      return false;
     }
 
     const paperPos = this.paper.mesh.position.clone().add(new THREE.Vector3(0, 0.08, 0));
     if (quality === 'perfect') {
-      this.freeze(0.05);
-      this.rig.setFovKick(2.5);
+      this.freeze(quiet ? 0.02 : 0.05);
+      this.rig.setFovKick(quiet ? 1.2 : 2.5);
       this.fx.burst(paperPos, 0xffd34d, 18 + this.chain * 6, 2.2, 0.08);
-      this.fx.floatText(paperPos, this.chain >= 2 ? `PERFECT ×${this.chain}` : 'PERFECT', 'ft-gold', 0.9);
+      if (!quiet) this.fx.floatText(paperPos, this.chain >= 2 ? `PERFECT ×${this.chain}` : 'PERFECT', 'ft-gold', 0.9);
       sound.playChainNote(this.chain);
-      if (this.chain >= 3) this.postfx.inkFrame(0.07);
+      if (!quiet && this.chain >= 3) this.postfx.inkFrame(0.07);
     } else if (quality === 'imperfect') {
       this.addTrauma(0.15);
-      this.fx.floatText(paperPos, 'SLOPPY', 'ft-bad', 0.8);
+      if (!quiet) this.fx.floatText(paperPos, 'SLOPPY', 'ft-bad', 0.8);
     }
 
     this.paper.fold(quality, () => {
@@ -397,11 +468,9 @@ export class FoldtalityGame {
       }
       this.fx.burst(this.paper.mesh.position.clone().add(new THREE.Vector3(0, 0.05, 0)), 0xffffff, 8 + folds * 2, 1.4, 0.05);
       this.stats();
-    });
-  }
-
-  public foldPaper() {
-    this.triggerFoldAction();
+      onDone?.();
+    }, durationScale);
+    return true;
   }
 
   /** Overfolded: the sheet rips apart. Costs a sheet in campaign levels. */
@@ -413,6 +482,7 @@ export class FoldtalityGame {
     this.postfx.flash(0xffffff, 0.35);
     this.fx.burst(pos, 0xffffff, 90, 4, 0.12);
     this.birdManager.spawnPaperExplosion(pos, 'pigeon');
+    this.cancelFolding();
     this.crease.resetSheet();
     if (this.currentLevel) {
       this.levelSheetsRemaining = Math.max(0, this.levelSheetsRemaining - 1);
@@ -429,6 +499,7 @@ export class FoldtalityGame {
   }
 
   public resetNewSheet() {
+    this.cancelFolding();
     this.crease.resetSheet();
     this.state.paperCount++;
     if (!this.isFoilUnlocked()) this.paper.materialType = 'paper';
@@ -450,11 +521,8 @@ export class FoldtalityGame {
   }
 
   /** Begin holding focus (Space down / touch down). */
-  public startChargingShot(screenX = 0, screenY = 0): boolean {
-    void screenX;
-    void screenY;
+  public startChargingShot(): boolean {
     if (this.paper.isFlying || this.paper.isFolding || this.levelEnded) return false;
-    if (this.phase === 'folding') this.enterAimingMode();
     if (this.phase !== 'aiming') return false;
     this.focus.start();
     this.stats();
@@ -495,8 +563,9 @@ export class FoldtalityGame {
   }
 
   /**
-   * Throw the sheet. Without a focus hold (e.g. tapping Space or the Launch button)
+   * Throw the sheet along the manual aim. Without a focus hold (e.g. the Throw button)
    * the throw uses a mid accuracy, so holding focus is always the better play.
+   * Only a Perfect Focus lets iAim steer (homing) toward a target near the aimed path.
    */
   public launchPaper(fromFocus = false) {
     if (this.paper.isFlying || this.paper.isFolding || this.levelEnded) return;
@@ -523,6 +592,11 @@ export class FoldtalityGame {
     this.addTrauma(0.12 + this.paper.folds * 0.02);
     this.rig.kickFov(3);
     this.reticle.hide();
+    this.homingTarget = this.lastShotPerfect ? this.pickHomingTarget() : null;
+    if (this.homingTarget) {
+      this.fx.floatText(this.paper.mesh.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 'iAim™ ENGAGED', 'ft-gold', 0.9);
+    }
+    this.paper.hideTrajectory();
     this.paper.launch(this.pitchDeg, this.yawDeg, this.powerPercent);
     this.onPhaseChange?.(this.phase);
     this.stats();
@@ -631,6 +705,7 @@ export class FoldtalityGame {
   public unfoldTableSheet(): number {
     const lost = this.paper.folds;
     this.cancelFocus();
+    this.cancelFolding();
     this.paper.resetNewSheet();
     this.crease.resetSheet();
     if (this.phase === 'aiming') this.enterFoldingMode();
@@ -713,6 +788,7 @@ export class FoldtalityGame {
       this.state.paperCount++;
       if (!this.isFoilUnlocked()) this.paper.materialType = 'paper';
       this.paper.resetNewSheet();
+      this.cancelFolding();
       this.crease.resetSheet();
       this.birdManager.despawnSatellite();
       if (this.targetedBird && !this.targetedBird.alive) {
@@ -785,8 +861,10 @@ export class FoldtalityGame {
     this.isResettingCam = false;
     this.rig.clearImpact();
     this.rig.clearFinale();
+    this.cancelFolding();
     this.crease.resetLevel();
     this.focus.isCharging = false;
+    this.homingTarget = null;
     this.targetedBird = null;
     this.currentTarget = null;
     this.clock.reset();
@@ -827,46 +905,114 @@ export class FoldtalityGame {
   }
 
   private handleArrowKeys(delta: number) {
-    const speed = 62 * delta;
     const k = this.keysPressed;
     if (this.phase === 'folding') {
+      const speed = 62 * delta;
       if (k.ArrowUp) this.foldPitchOffset = Math.min(65, this.foldPitchOffset + speed);
       if (k.ArrowDown) this.foldPitchOffset = Math.max(-25, this.foldPitchOffset - speed);
       if (k.ArrowLeft) this.foldYawOffset = Math.min(88, this.foldYawOffset + speed);
       if (k.ArrowRight) this.foldYawOffset = Math.max(-88, this.foldYawOffset - speed);
     } else if (this.phase === 'aiming') {
-      let changed = false;
-      if (k.ArrowUp) { this.pitchDeg = Math.min(85, this.pitchDeg + speed); changed = true; }
-      if (k.ArrowDown) { this.pitchDeg = Math.max(5, this.pitchDeg - speed); changed = true; }
-      if (k.ArrowLeft) { this.yawDeg = Math.min(88, this.yawDeg + speed); changed = true; }
-      if (k.ArrowRight) { this.yawDeg = Math.max(-88, this.yawDeg - speed); changed = true; }
-      if (changed) {
-        this.isManualAiming = true;
-        this.stats();
-      }
+      const fine = k.ShiftLeft || k.ShiftRight ? 0.35 : 1;
+      const speed = AIM.keySpeed * delta * fine;
+      const dPitch = (k.ArrowUp ? speed : 0) - (k.ArrowDown ? speed : 0);
+      const dYaw = (k.ArrowLeft ? speed : 0) - (k.ArrowRight ? speed : 0);
+      if (dPitch || dYaw) this.setAim(this.pitchDeg + dPitch, this.yawDeg + dYaw);
+      const dPower = ((k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0)) * AIM.powerKeySpeed * delta * fine;
+      if (dPower) this.adjustPower(dPower);
     }
   }
 
-  private flightSpeedEstimate(): number {
-    const stats = this.paper.getStats();
-    const base = stats.archetype === 'glider' ? 20 + (stats.folds - 1) * 7
-      : stats.archetype === 'dart' ? 48 + (stats.folds - 4) * 16
-        : stats.archetype === 'comet' ? 96 + Math.max(0, stats.folds - 7) * 25 : 12;
-    return Math.max(8, base * (this.powerPercent / 100));
+  /** Set the manual aim (degrees), clamped to the throwable range. */
+  public setAim(pitchDeg: number, yawDeg: number) {
+    this.pitchDeg = THREE.MathUtils.clamp(pitchDeg, AIM.pitchMin, AIM.pitchMax);
+    this.yawDeg = THREE.MathUtils.clamp(yawDeg, -AIM.yawMax, AIM.yawMax);
+    this.isManualAiming = true;
+    this.stats();
   }
 
-  private updateAim(delta: number) {
+  /** Mouse/touch drag while aiming: drag right aims right, drag up aims higher. */
+  public dragAim(dxPx: number, dyPx: number) {
+    if (this.phase !== 'aiming') return;
+    const s = AIM.dragSensitivity;
+    this.setAim(this.pitchDeg - dyPx * s, this.yawDeg - dxPx * s);
+  }
+
+  /** Change the throw power by `delta` percent (mouse wheel, W/S). */
+  public adjustPower(delta: number) {
+    if (this.phase !== 'aiming') return;
+    this.powerPercent = THREE.MathUtils.clamp(this.powerPercent + delta, AIM.powerMin, AIM.powerMax);
+    this.stats();
+  }
+
+  /** Homing strength of the current flight: strong after a Perfect Focus onto a target, none otherwise. */
+  public homingStrength(): number {
+    return this.lastShotPerfect && this.homingTarget ? PERFECT_HOMING : 0;
+  }
+
+  private targetAimPosition(t: TargetItem): THREE.Vector3 {
+    if (t.bird) {
+      if (t.bird.type === 'iphone_duo' && this.boss && this.boss.phase >= 2) return this.boss.weakSpotPosition();
+      return t.bird.mesh.position;
+    }
+    return t.special ? t.special.getPosition() : t.position;
+  }
+
+  /**
+   * Target that Perfect Focus homing steers to: the one closest to the aimed path, measured
+   * as miss distance relative to target distance. The marked target gets a wider cone.
+   */
+  public pickHomingTarget(): TargetItem | null {
+    this.paper.updateTrajectory(this.pitchDeg, this.yawDeg, this.powerPercent);
+    const pts = this.paper.trajectoryPoints;
+    if (pts.length < 2) return null;
+    const origin = pts[0];
+    // Extend the preview arc along its final direction so far targets still count.
+    const tail = pts[pts.length - 1];
+    const tailDir = tail.clone().sub(pts[pts.length - 2]).normalize();
+    const tailLine = new THREE.Line3(tail, tail.clone().addScaledVector(tailDir, 200));
+    const closest = new THREE.Vector3();
+    let best: TargetItem | null = null;
+    let bestErr = Infinity;
+    for (const t of this.getAllTargets()) {
+      const pos = this.targetAimPosition(t);
+      let miss = Infinity;
+      for (let i = 1; i < pts.length; i++) {
+        new THREE.Line3(pts[i - 1], pts[i]).closestPointToPoint(pos, true, closest);
+        miss = Math.min(miss, closest.distanceTo(pos));
+      }
+      tailLine.closestPointToPoint(pos, true, closest);
+      miss = Math.min(miss, closest.distanceTo(pos));
+      const err = miss / Math.max(1, origin.distanceTo(pos));
+      const marked = t.id === this.currentTarget?.id;
+      if (err >= (marked ? HOMING_CONE_MARKED : HOMING_CONE_ANY)) continue;
+      const score = marked ? err * 0.5 : err;
+      if (score < bestErr) {
+        bestErr = score;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  /** Where the focus ring sits: on the marked target, else a point along the preview arc. */
+  public getAimPoint(): THREE.Vector3 | null {
+    const lock = this.getLockPosition();
+    if (lock) return lock;
+    const pts = this.paper.trajectoryPoints;
+    if (pts.length < 2) return null;
+    return pts[Math.floor((pts.length - 1) * 0.6)];
+  }
+
+  private updateAim() {
     if (this.phase !== 'aiming') {
       this.reticle.hide();
       return;
     }
+    this.paper.updateTrajectory(this.pitchDeg, this.yawDeg, this.powerPercent);
     if (this.targetedBird && !this.targetedBird.alive) {
       this.targetedBird = null;
       this.currentTarget = null;
-    }
-    if (this.autoAim && !this.targetedBird && !this.currentTarget) {
-      const t = this.defaultTarget();
-      if (t) this.selectTarget(t);
     }
     const lock = this.getLockPosition();
     if (!lock) {
@@ -886,14 +1032,6 @@ export class FoldtalityGame {
       color = this.focus.isPerfect ? 0xffd60a : new THREE.Color(0xff453a).lerp(new THREE.Color(0x30d158), acc).getHex();
     }
     this.reticle.show(lock, this.camera, color, scale);
-
-    if (this.isManualAiming && (this.keysPressed.ArrowUp || this.keysPressed.ArrowDown || this.keysPressed.ArrowLeft || this.keysPressed.ArrowRight)) return;
-
-    // iAim lead: aim at the predicted intercept point.
-    const { yaw, pitch } = leadAngles(this.paper.mesh.position, lock, bird ? bird.speed : 0, this.flightSpeedEstimate());
-    const k = 1 - Math.pow(0.0005, delta);
-    this.yawDeg = THREE.MathUtils.lerp(this.yawDeg, yaw, k);
-    this.pitchDeg = THREE.MathUtils.lerp(this.pitchDeg, pitch, k);
   }
 
   private updateFocus(realDelta: number) {
@@ -902,6 +1040,20 @@ export class FoldtalityGame {
     const acc = this.focus.accuracy;
     this.paper.setSlingshotPull(new THREE.Vector3(0, -acc * 0.05, acc * 0.3), acc);
     if (tick) sound.playFocusTick(acc);
+  }
+
+  /** Holding F: every beat stacks a fold (with a note and a little squeeze of the sheet). */
+  private updateFoldHold() {
+    if (!this.burst.isHolding) return;
+    const pending = this.burst.pending();
+    if (pending !== this.lastPending) {
+      this.lastPending = pending;
+      sound.playPianoNote(this.paper.folds + pending);
+      this.addTrauma(0.05);
+      this.stats();
+    }
+    const phase = this.burst.phase();
+    this.paper.mesh.rotation.z = Math.sin(phase * Math.PI * 2) * 0.03;
   }
 
   /** After a hit the sheet tumbles for a moment, then the flight ends. */
@@ -920,9 +1072,12 @@ export class FoldtalityGame {
     if (!this.paper.isFlying) return;
     this.flightDuration += delta;
 
-    const lock = this.autoAim ? this.getLockPosition() : null;
+    // Manual throws fly unassisted. Only a Perfect Focus lets iAim home in on its target.
+    const homing = this.homingStrength();
+    const ht = this.homingTarget;
+    const alive = ht && (!ht.bird || ht.bird.alive);
+    const lock = homing > 0 && ht && alive ? this.targetAimPosition(ht) : null;
     const acc = this.lastShotAccuracy;
-    const homing = (0.15 + 0.85 * Math.pow(acc, 1.5)) * (this.lastShotPerfect ? 1.25 : 1);
     const windScale = 1 - 0.8 * acc;
     let finished = this.paper.updatePhysics(delta, lock, homing, this.wind.clone().multiplyScalar(windScale));
 
@@ -954,7 +1109,7 @@ export class FoldtalityGame {
     const stats = this.paper.getStats();
 
     if (!this.hitTargetThisFlight) {
-      const locked = this.targetedBird;
+      const locked = this.homingTarget?.bird ?? this.targetedBird;
       const query: ContactQuery = {
         paperPos: this.paper.mesh.position,
         paperRadius: Math.max(stats.width, stats.length) * 0.5,
@@ -1029,11 +1184,9 @@ export class FoldtalityGame {
     this.atmosphere.clouds.update(delta, this.wind.x);
     this.windField.update(delta, this.currentLevel?.wind);
     this.handleArrowKeys(realDelta);
-    this.updateAim(realDelta);
+    this.updateAim();
     this.updateFocus(realDelta);
-
-    // Letting the needle run out is a sloppy fold.
-    if (this.crease.update()) this.executeFold('imperfect');
+    this.updateFoldHold();
 
     // Stress tremble on the table when close to tearing.
     if (this.phase === 'folding' && !this.paper.isFolding && !this.paper.isFlying) {

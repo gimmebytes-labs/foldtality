@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sound } from '../sound';
-import { createToonMaterial, GOOSE_PALETTE } from '../materials';
+import { createStylizedMaterial, GOOSE_PALETTE } from '../materials';
 
 export type OrigamiArchetype = 'sheet' | 'glider' | 'dart' | 'comet';
 export type CreaseQuality = 'perfect' | 'good' | 'imperfect';
@@ -69,16 +69,16 @@ export class PaperSheet {
     this.mesh = new THREE.Group();
     this.mesh.position.copy(this.initialTablePos);
 
-    this.paperMat = createToonMaterial({
+    this.paperMat = createStylizedMaterial({
       color: GOOSE_PALETTE.paperWhite,
       side: THREE.DoubleSide
     });
 
-    this.foldEdgeMat = createToonMaterial({
+    this.foldEdgeMat = createStylizedMaterial({
       color: GOOSE_PALETTE.paperFoldDark
     });
 
-    this.layerLinesMat = createToonMaterial({
+    this.layerLinesMat = createStylizedMaterial({
       color: 0xbdc3c7
     });
 
@@ -115,10 +115,12 @@ export class PaperSheet {
 
     // Trajectory beads: bold, chunky, highly visible 3D arcade arc (immune to WebGL 1px line limit)
     const beadGeo = new THREE.SphereGeometry(0.048, 8, 8);
+    // Warm cream beads: readable on sky and lawn, unlit so the preview never gets shaded away.
     const beadMat = new THREE.MeshBasicMaterial({
-      color: 0xff3b30,
+      color: 0xfff3d6,
       transparent: true,
-      opacity: 0.92
+      opacity: 0.9,
+      toneMapped: false
     });
     this.trajectoryBeads = new THREE.InstancedMesh(beadGeo, beadMat, this.beadCount);
     this.trajectoryBeads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -139,8 +141,8 @@ export class PaperSheet {
     // Slingshot 3D Rig with volumetric 3D rubber bands
     this.slingshotGroup = new THREE.Group();
 
-    const prongMat = createToonMaterial({ color: 0x8b5a2b });
-    const capMat = createToonMaterial({ color: 0xd4af37 });
+    const prongMat = createStylizedMaterial({ color: 0x8b5a2b });
+    const capMat = createStylizedMaterial({ color: 0xd4af37 });
 
     [-0.38, 0.38].forEach((x) => {
       const prongGeo = new THREE.CylinderGeometry(0.024, 0.028, 0.22, 8);
@@ -542,7 +544,7 @@ export class PaperSheet {
   }
 
   // Animated procedural paper folding animation with Crease Quality
-  public fold(quality: CreaseQuality = 'good', onComplete?: () => void) {
+  public fold(quality: CreaseQuality = 'good', onComplete?: () => void, durationScale = 1) {
     if (this.isFolding || this.isFlying) return;
     this.isFolding = true;
     this.lastCreaseQuality = quality;
@@ -563,7 +565,8 @@ export class PaperSheet {
     const previousArchetype = this.getStats().archetype;
     const startPos = this.mesh.position.clone();
     const startTime = performance.now();
-    const duration = quality === 'perfect' ? 220 : 280; // Snappier fold animation for perfect crease!
+    // Snappier fold animation for perfect creases; bursts fold faster still.
+    const duration = (quality === 'perfect' ? 220 : 280) * durationScale;
 
     const animateFold = (time: number) => {
       const elapsed = time - startTime;
@@ -606,67 +609,110 @@ export class PaperSheet {
     requestAnimationFrame(animateFold);
   }
 
-  // Update parabolic dotted trajectory guide line matching Archetype aerodynamics
-  public updateTrajectory(pitchDeg: number, yawDeg: number, powerPercent: number, _hasTargetLock: boolean = false) {
+  /** Launch speed for the current sheet (archetype, perfect creases, foil) at `powerPercent`. */
+  public launchSpeed(powerPercent: number): number {
     const stats = this.getStats();
     const foilMult = this.materialType === 'foil' ? 1.25 : 1.0;
     const perfectBonus = 1.0 + Math.min(0.35, this.perfectCreaseCount * 0.08);
-
     let baseSpeed = 12.0;
-    if (stats.archetype === 'glider') {
-      baseSpeed = 20.0 + (stats.folds - 1) * 7.0;
-    } else if (stats.archetype === 'dart') {
-      baseSpeed = 48.0 + (stats.folds - 4) * 16.0;
-    } else if (stats.archetype === 'comet') {
-      baseSpeed = 96.0 + Math.max(0, stats.folds - 7) * 25.0;
-    }
+    if (stats.archetype === 'glider') baseSpeed = 20.0 + (stats.folds - 1) * 7.0;
+    else if (stats.archetype === 'dart') baseSpeed = 48.0 + (stats.folds - 4) * 16.0;
+    else if (stats.archetype === 'comet') baseSpeed = 96.0 + Math.max(0, stats.folds - 7) * 25.0;
+    return baseSpeed * perfectBonus * foilMult * (powerPercent / 100);
+  }
 
-    const launchSpeed = baseSpeed * perfectBonus * foilMult * (powerPercent / 100);
+  /** Launch velocity for a throw. Yaw > 0 turns left, pitch > 0 points up. */
+  public launchVelocity(pitchDeg: number, yawDeg: number, powerPercent: number, out = new THREE.Vector3()): THREE.Vector3 {
+    const speed = this.launchSpeed(powerPercent);
     const pitchRad = THREE.MathUtils.degToRad(pitchDeg);
     const yawRad = THREE.MathUtils.degToRad(yawDeg);
-
-    const simVelocity = new THREE.Vector3(
-      -Math.sin(yawRad) * Math.cos(pitchRad) * launchSpeed,
-      Math.sin(pitchRad) * launchSpeed,
-      -Math.cos(yawRad) * Math.cos(pitchRad) * launchSpeed
+    return out.set(
+      -Math.sin(yawRad) * Math.cos(pitchRad) * speed,
+      Math.sin(pitchRad) * speed,
+      -Math.cos(yawRad) * Math.cos(pitchRad) * speed
     );
+  }
 
-    const points: THREE.Vector3[] = [];
-    const simPos = this.mesh.position.clone();
-    const dt = 0.035;
-    const maxSteps = 95;
+  /** Gravity and drag of one flight step for the current archetype (shared by flight and preview). */
+  private applyAero(velocity: THREE.Vector3, delta: number) {
+    const archetype = this.getStats().archetype;
+    let gravity: number;
+    let drag: number;
+    if (archetype === 'glider') {
+      // Glider: High lift, floaty slow glide, stays in the air for extended time
+      const lift = Math.max(0.72, 0.94 - (this.folds - 1) * 0.08);
+      gravity = -9.81 * delta * (1.0 - lift);
+      drag = 1.0 - 0.015 * (delta * 60);
+    } else if (archetype === 'dart') {
+      // Dart: Piercing straight line, minimal drag, fast flight path
+      const lift = Math.max(0.25, 0.42 - (this.folds - 4) * 0.05);
+      gravity = -9.81 * delta * (1.0 - lift * 0.6);
+      drag = 1.0 - 0.005 * (delta * 60);
+    } else if (archetype === 'comet') {
+      // Comet: Ballistic heavy drop, massive kinetic impact
+      gravity = -9.81 * delta * 1.45;
+      drag = 1.0 - 0.003 * (delta * 60);
+    } else {
+      // Raw sheet: flutters wildly and drops
+      gravity = -9.81 * delta * 0.85;
+      drag = 1.0 - 0.035 * (delta * 60);
+    }
+    velocity.y += gravity;
+    velocity.multiplyScalar(drag);
+  }
 
+  /** Points of the predicted (windless, unassisted) flight path, refreshed by updateTrajectory. */
+  public trajectoryPoints: THREE.Vector3[] = [];
+
+  /**
+   * Visible flight-path preview while aiming: a bead arc that simulates the real flight
+   * model without wind and without homing, for about 1.3 s of flight.
+   */
+  public updateTrajectory(pitchDeg: number, yawDeg: number, powerPercent: number) {
+    const dt = 1 / 60;
+    const maxSteps = 80;
+    const vel = this.launchVelocity(pitchDeg, yawDeg, powerPercent);
+    const pos = this.mesh.position.clone();
+    const pts = this.trajectoryPoints;
+    pts.length = 0;
     for (let i = 0; i < maxSteps; i++) {
-      points.push(simPos.clone());
-      simPos.addScaledVector(simVelocity, dt);
-
-      let gravity = -9.81 * dt;
-      let drag = 1.0;
-
-      if (stats.archetype === 'glider') {
-        const lift = Math.max(0.72, 0.94 - (this.folds - 1) * 0.08);
-        gravity = -9.81 * dt * (1.0 - lift);
-        drag = 1.0 - 0.015;
-      } else if (stats.archetype === 'dart') {
-        const lift = Math.max(0.25, 0.42 - (this.folds - 4) * 0.05);
-        gravity = -9.81 * dt * (1.0 - lift * 0.6);
-        drag = 1.0 - 0.005;
-      } else if (stats.archetype === 'comet') {
-        gravity = -9.81 * dt * 1.45;
-        drag = 1.0 - 0.003;
-      } else {
-        gravity = -9.81 * dt * 0.85;
-        drag = 1.0 - 0.035;
-      }
-
-      simVelocity.y += gravity;
-      simVelocity.multiplyScalar(drag);
-
-      if (simPos.y <= 0.1) {
-        points.push(simPos.clone());
+      pts.push(pos.clone());
+      this.applyAero(vel, dt);
+      pos.addScaledVector(vel, dt);
+      if (pos.y <= 0.1) {
+        pts.push(pos.clone());
         break;
       }
     }
+
+    // Beads spaced evenly along the path's length, shrinking and fading toward the end.
+    const lengths = [0];
+    for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const total = lengths[lengths.length - 1];
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const sc = new THREE.Vector3();
+    let seg = 1;
+    for (let b = 0; b < this.beadCount; b++) {
+      const t = (b + 1) / this.beadCount;
+      const d = t * total;
+      while (seg < lengths.length - 1 && lengths[seg] < d) seg++;
+      const span = Math.max(1e-6, lengths[seg] - lengths[seg - 1]);
+      p.lerpVectors(pts[seg - 1], pts[seg], THREE.MathUtils.clamp((d - lengths[seg - 1]) / span, 0, 1));
+      // Beads grow with distance so the far arc stays readable, then taper at the tail.
+      const dist = p.distanceTo(pts[0]);
+      const s = (0.9 + Math.min(4, dist * 0.1)) * (1 - 0.55 * t);
+      sc.setScalar(s);
+      m.compose(p, q, sc);
+      this.trajectoryBeads.setMatrixAt(b, m);
+    }
+    this.trajectoryBeads.count = pts.length > 1 ? this.beadCount : 0;
+    this.trajectoryBeads.instanceMatrix.needsUpdate = true;
+    this.trajectoryBeads.visible = pts.length > 1;
+  }
+
+  public hideTrajectory() {
     this.trajectoryLine.visible = false;
     this.trajectoryBeads.visible = false;
   }
@@ -741,28 +787,7 @@ export class PaperSheet {
     this.trajectoryBeads.visible = false;
     this.setSlingshotVisible(false);
 
-    const stats = this.getStats();
-    const foilMult = this.materialType === 'foil' ? 1.25 : 1.0;
-    const perfectBonus = 1.0 + Math.min(0.35, this.perfectCreaseCount * 0.08);
-
-    let baseSpeed = 12.0;
-    if (stats.archetype === 'glider') {
-      baseSpeed = 20.0 + (stats.folds - 1) * 7.0;
-    } else if (stats.archetype === 'dart') {
-      baseSpeed = 48.0 + (stats.folds - 4) * 16.0;
-    } else if (stats.archetype === 'comet') {
-      baseSpeed = 96.0 + Math.max(0, stats.folds - 7) * 25.0;
-    }
-
-    const launchSpeed = baseSpeed * perfectBonus * foilMult * (powerPercent / 100);
-    const pitchRad = THREE.MathUtils.degToRad(pitchDeg);
-    const yawRad = THREE.MathUtils.degToRad(yawDeg);
-
-    this.velocity.set(
-      -Math.sin(yawRad) * Math.cos(pitchRad) * launchSpeed,
-      Math.sin(pitchRad) * launchSpeed,
-      -Math.cos(yawRad) * Math.cos(pitchRad) * launchSpeed
-    );
+    this.launchVelocity(pitchDeg, yawDeg, powerPercent, this.velocity);
 
     sound.playWhoosh(this.folds);
   }
@@ -784,30 +809,6 @@ export class PaperSheet {
       this.velocity.copy(currentDir.multiplyScalar(speed));
     }
 
-    // Aerodynamics & Gravity governed by Origami Archetype
-    let gravity = -9.81 * delta;
-    let drag = 1.0;
-
-    if (stats.archetype === 'glider') {
-      // Glider: High lift, floaty slow glide, stays in the air for extended time
-      const lift = Math.max(0.72, 0.94 - (this.folds - 1) * 0.08);
-      gravity = -9.81 * delta * (1.0 - lift);
-      drag = 1.0 - 0.015 * (delta * 60);
-    } else if (stats.archetype === 'dart') {
-      // Dart: Piercing straight line, minimal drag, fast flight path
-      const lift = Math.max(0.25, 0.42 - (this.folds - 4) * 0.05);
-      gravity = -9.81 * delta * (1.0 - lift * 0.6);
-      drag = 1.0 - 0.005 * (delta * 60);
-    } else if (stats.archetype === 'comet') {
-      // Comet: Ballistic heavy drop, massive kinetic impact
-      gravity = -9.81 * delta * 1.45;
-      drag = 1.0 - 0.003 * (delta * 60);
-    } else {
-      // Raw sheet: flutters wildly and drops
-      gravity = -9.81 * delta * 0.85;
-      drag = 1.0 - 0.035 * (delta * 60);
-    }
-
     // Crosswind: light sheets drift a lot, dense folded blocks barely notice it.
     if (wind) {
       const windFactor = 1.6 / (1 + this.folds * 0.55) * (this.materialType === 'foil' ? 0.6 : 1.0);
@@ -819,8 +820,8 @@ export class PaperSheet {
       this.velocity.x += Math.sin(this.mesh.position.z * 1.8) * 0.8 * delta;
     }
 
-    this.velocity.y += gravity;
-    this.velocity.multiplyScalar(drag);
+    // Aerodynamics & gravity governed by the origami archetype
+    this.applyAero(this.velocity, delta);
     this.mesh.position.addScaledVector(this.velocity, delta);
 
     // Dynamic rotation: paper aligns with flight trajectory

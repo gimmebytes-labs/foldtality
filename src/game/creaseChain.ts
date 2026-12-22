@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import type { CreaseQuality } from '../models/paper';
 
 /** Stress added by one fold, before the quality multiplier. */
@@ -9,12 +8,6 @@ export const STRESS_QUALITY_MULT: Record<CreaseQuality, number> = { perfect: 0.3
 export const MAX_FOLDS = 12;
 export const TEAR_STRESS = 100;
 
-export interface CreaseWindow {
-  duration: number;
-  start: number;
-  end: number;
-}
-
 export interface FoldOutcome {
   quality: CreaseQuality;
   chain: number;
@@ -23,16 +16,10 @@ export interface FoldOutcome {
 }
 
 /**
- * Crease Chain timing minigame and tear stress. Pure rules: no sound, FX or scene access.
- * The game facade reacts to the returned values.
+ * Crease Chain and tear stress. Timing lives in FoldBurst; this module only scores folds.
+ * Pure rules: no sound, FX or scene access. The game facade reacts to the returned values.
  */
 export class CreaseChain {
-  public isCreasing = false;
-  public creaseStartTime = 0;
-  public creaseDuration = 650;
-  public sweetspotStart = 0.5;
-  public sweetspotEnd = 0.75;
-  public creaseProgress = 0;
   public chain = 0;
   public bestChain = 0;
   public stress = 0;
@@ -43,48 +30,20 @@ export class CreaseChain {
     return foldStress(folds + 1) * STRESS_QUALITY_MULT[quality];
   }
 
-  /** Open a crease window. Every chain step and every fold narrows it and speeds the needle. */
-  public start(folds: number, now = performance.now()): CreaseWindow {
-    this.isCreasing = true;
-    this.creaseStartTime = now;
-    this.creaseProgress = 0;
-    const width = THREE.MathUtils.clamp(0.26 - folds * 0.012 - this.chain * 0.018, 0.09, 0.26);
-    const minStart = 0.28;
-    const maxStart = 0.92 - width;
-    this.sweetspotStart = minStart + Math.random() * (maxStart - minStart);
-    this.sweetspotEnd = this.sweetspotStart + width;
-    this.creaseDuration = Math.round(THREE.MathUtils.clamp(820 - folds * 26 - this.chain * 45, 430, 900));
-    return { duration: this.creaseDuration, start: this.sweetspotStart, end: this.sweetspotEnd };
-  }
-
-  /** Close the window and grade where the needle stopped. */
-  public commit(now = performance.now()): CreaseQuality {
-    this.isCreasing = false;
-    const p = Math.min(1, (now - this.creaseStartTime) / this.creaseDuration);
-    if (p >= this.sweetspotStart && p <= this.sweetspotEnd) return 'perfect';
-    if (p >= this.sweetspotStart - 0.1 && p <= this.sweetspotEnd + 0.1) return 'good';
-    return 'imperfect';
+  /** Total stress a burst of `count` folds of one quality would add. */
+  public previewBurst(folds: number, count: number, quality: CreaseQuality = 'good'): number {
+    let total = 0;
+    for (let i = 0; i < count; i++) total += this.preview(folds + i, quality);
+    return total;
   }
 
   /** Apply a fold: perfects stack the chain, goods hold it, sloppy folds break it. */
   public apply(quality: CreaseQuality, foldsBefore: number): FoldOutcome {
-    this.isCreasing = false;
     if (quality === 'perfect') this.chain++;
     else if (quality === 'imperfect') this.chain = 0;
     this.bestChain = Math.max(this.bestChain, this.chain);
     this.stress += this.preview(foldsBefore, quality);
     return { quality, chain: this.chain, tear: this.stress >= TEAR_STRESS };
-  }
-
-  /** Advance the needle. Returns true when it ran out (which counts as a sloppy fold). */
-  public update(now = performance.now()): boolean {
-    if (!this.isCreasing) return false;
-    this.creaseProgress = Math.min(1, (now - this.creaseStartTime) / this.creaseDuration);
-    if (this.creaseProgress >= 1) {
-      this.isCreasing = false;
-      return true;
-    }
-    return false;
   }
 
   /**
@@ -105,7 +64,6 @@ export class CreaseChain {
 
   /** New sheet: chain and stress start over (best chain is kept for the level). */
   public resetSheet() {
-    this.isCreasing = false;
     this.chain = 0;
     this.stress = 0;
   }
