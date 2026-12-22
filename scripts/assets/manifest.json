@@ -1,0 +1,48 @@
+{
+  "_doc": "Hero assets built from code. budget = triangle limit (finish step fails above it). preview = camera/pose for render_preview.py (pose angles in degrees, Blender axes).",
+  "optimize": {
+    "_doc": "gltf-transform optimize flags. Authored assets keep their node tree (no flatten/join/instancing/palette) so named sub-meshes stay animatable.",
+    "authored": ["--compress", "draco", "--texture-compress", "webp", "--texture-size", "1024",
+                 "--flatten", "false", "--join", "false", "--instance", "false",
+                 "--palette", "false", "--simplify", "false"],
+    "import": ["--compress", "draco", "--texture-compress", "webp", "--texture-size", "1024",
+               "--instance", "false", "--palette", "false", "--simplify", "false"]
+  },
+  "assets": [
+    {
+      "name": "iphone_duo",
+      "script": "models/iphone_duo.py",
+      "budget": 15000,
+      "preview": { "yaw": -28, "pitch": 12, "zoom": 1.05, "pose": { "half_left": [0, 0, -24], "half_right": [0, 0, 24] } }
+    },
+    {
+      "name": "iphone_duo_back",
+      "previewOf": "iphone_duo",
+      "preview": { "yaw": 155, "pitch": 14, "zoom": 1.2 }
+    },
+    {
+      "name": "apple_park_ring",
+      "script": "models/apple_park_ring.py",
+      "budget": 45000,
+      "preview": { "yaw": -20, "pitch": 24, "zoom": 1.25 }
+    },
+    {
+      "name": "keynote_stage",
+      "script": "models/keynote_stage.py",
+      "budget": 15000,
+      "preview": { "yaw": -24, "pitch": 16, "zoom": 1.05 }
+    },
+    {
+      "name": "skyline_kit",
+      "script": "models/skyline_kit.py",
+      "budget": 30000,
+      "preview": { "yaw": -18, "pitch": 12, "zoom": 1.7 }
+    },
+    {
+      "name": "folding_table",
+      "script": "models/folding_table.py",
+      "budget": 8000,
+      "preview": { "yaw": -32, "pitch": 24, "zoom": 1.0 }
+    }
+  ]
+}
