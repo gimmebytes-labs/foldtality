@@ -4,7 +4,7 @@ import { sound } from '../../sound';
 import { grassTexture } from '../../textures';
 import { makeGlow, makeLightCone, makeToonTree } from './props';
 import type { Biome, SpecialTarget } from './types';
-import { ASSETS, ensurePlanarUv, instanceAll, modelLoader } from '../../assetLoader';
+import { ASSETS, prepareScreenUv, instanceAll, modelLoader } from '../../assetLoader';
 import { buildHorizon } from '../horizon';
 
 /**
@@ -304,7 +304,7 @@ export class AppleParkBiome implements Biome {
     modelLoader.swapIn(stage, ASSETS.keynoteStage, (glb) => {
       const screenMesh = glb.getObjectByName('stage_screen') as THREE.Mesh | undefined;
       if (screenMesh) {
-        ensurePlanarUv(screenMesh);
+        prepareScreenUv(screenMesh);
         screenMesh.material = this.stageScreenMat;
       }
       const podiumMesh = glb.getObjectByName('podium');

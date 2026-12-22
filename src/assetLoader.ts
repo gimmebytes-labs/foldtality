@@ -193,12 +193,22 @@ export function instanceAll(source: THREE.Object3D, transforms: THREE.Matrix4[])
 }
 
 /**
- * Planar UVs from the mesh's local X/Y bounds, for GLB screens exported without TEXCOORD_0
- * (the optimize step drops UVs on untextured meshes). `u0..u1` lets two screens share one canvas.
+ * Prepare a GLB screen mesh for a `CanvasTexture` (flipY = true, GL convention: v = 0 at the
+ * bottom). The bpy pipeline exports authored screen UVs (`stage_screen`, `screen_left` u 0–0.5,
+ * `screen_right` u 0.5–1) in glTF convention (v = 0 at the top), so V is flipped once here.
+ * Without TEXCOORD_0 (older GLBs) planar UVs come from the local X/Y bounds; `u0..u1` lets two
+ * screens share one canvas. Safe to call twice.
  */
-export function ensurePlanarUv(mesh: THREE.Mesh, u0 = 0, u1 = 1) {
+export function prepareScreenUv(mesh: THREE.Mesh, u0 = 0, u1 = 1) {
   const geo = mesh.geometry;
-  if (geo.attributes.uv) return;
+  if (geo.userData.screenUv) return;
+  geo.userData.screenUv = true;
+  const authored = geo.attributes.uv as THREE.BufferAttribute | undefined;
+  if (authored) {
+    for (let i = 0; i < authored.count; i++) authored.setY(i, 1 - authored.getY(i));
+    authored.needsUpdate = true;
+    return;
+  }
   geo.computeBoundingBox();
   const { min, max } = geo.boundingBox!;
   const pos = geo.attributes.position;
