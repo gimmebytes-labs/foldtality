@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Foldtality organic props via fal.ai: concept image (one shared style prompt) -> Image->3D -> bpy finish
-// -> gltf-transform optimize (Draco + WebP) -> public/assets/props/.
+// Foldtality organic props via fal.ai: concept image (one shared style prompt) -> Image->3D -> shared
+// import finish from pipeline.mjs (finish_import.py -> gltf-transform optimize, Draco + WebP -> validate)
+// -> public/assets/props/.
 //
 //   node scripts/assets/fal-props.mjs compare                 mini test: compare.props x compare.endpoints
 //   node scripts/assets/fal-props.mjs generate [name…]        concept + 3D model with the chosen endpoint
@@ -19,16 +20,15 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blender, finishImport, kb } from './pipeline.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const OUT_DIR = join(ROOT, 'public/assets/props');
 const BUILD = join(HERE, '.fal-build');
 const LOCK = join(HERE, 'fal-props.lock.json');
-const GLTF_TRANSFORM = ['--yes', '@gltf-transform/cli@4.5.1'];
 const DEFAULT_OP_REF = 'op://Agents/Fal.AI API Key/Anmeldedaten';
 
 const manifest = JSON.parse(readFileSync(join(HERE, 'fal-props.json'), 'utf8'));
@@ -228,52 +228,16 @@ async function model(p, epKey) {
 // local finish (Blender + gltf-transform)
 // ---------------------------------------------------------------------------
 
-function blenderBin() {
-  if (process.env.BLENDER) return process.env.BLENDER;
-  const onPath = spawnSync('which', ['blender'], { encoding: 'utf8' });
-  if (onPath.status === 0) return onPath.stdout.trim();
-  for (const p of [join(homedir(), 'Applications/Blender.app/Contents/MacOS/Blender'), '/Applications/Blender.app/Contents/MacOS/Blender']) {
-    if (existsSync(p)) return p;
-  }
-  throw new Error('Blender not found (brew install --cask blender, or set BLENDER=/path/to/blender)');
-}
-
-function run(bin, args, filter) {
-  const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
-  if (r.status !== 0) { console.error(out.slice(-4000)); throw new Error(`${basename(bin)} ${args.slice(0, 5).join(' ')} … exited ${r.status}`); }
-  if (filter) out.split('\n').filter(filter).forEach((l) => console.log(`  ${l.trim()}`));
-  return out;
-}
-
-const blender = (script, args) => run(blenderBin(), ['-b', '--factory-startup', '--python-exit-code', '3', '--python', join(HERE, script), '--', ...args],
-  (l) => /\[fal-props\]|Traceback|Error:/.test(l));
-const npx = (args) => run('npx', [...GLTF_TRANSFORM, ...args]);
-const kb = (f) => `${(statSync(f).size / 1024).toFixed(1)} KB`;
-
-function validate(file) {
-  const csv = npx(['validate', file, '--format', 'csv']);
-  return csv.split('\n').slice(1).filter(Boolean).map((l) => l.split(',')).filter((r) => r[2] === '0').map((r) => r.join(' '));
-}
-
 function finishOne(p, srcGlb, outGlb) {
   const tag = relative(ROOT, outGlb).includes('compare') ? 'compare_' : '';
-  const report = join(BUILD, 'report', `${tag}${basename(outGlb, '.glb')}.json`);
-  const cleaned = join(BUILD, 'clean', `${tag}${basename(outGlb)}`);
-  const tex = p.texture ?? manifest.finish.texture;
-  const [rLo, rHi] = manifest.finish.roughness;
-  blender('fal-props-finish.py', ['--in', srcGlb, '--out', cleaned, '--report', report, '--name', p.name,
-    '--fit', p.fit, '--size', String(p.size), '--budget', String(p.budget), '--texture', String(tex),
-    '--roughness-min', String(rLo), '--roughness-max', String(rHi), '--metallic', String(manifest.finish.metallic),
-    '--long-axis', p.longAxis ?? 'none', '--yaw', String(p.yaw ?? 0),
-    ...(p.splitLid ? ['--split-lid'] : [])]);
-  const flags = ['--compress', 'draco', '--texture-compress', 'webp', '--texture-size', String(tex), '--simplify', 'false'];
-  if (p.splitLid) flags.push('--flatten', 'false', '--join', 'false');
-  mkdirSync(dirname(outGlb), { recursive: true });
-  npx(['optimize', cleaned, outGlb, ...flags]);
-  const errors = validate(outGlb);
-  if (errors.length) throw new Error(`glTF validation failed for ${basename(outGlb)}:\n  ${errors.join('\n  ')}`);
-  return JSON.parse(readFileSync(report, 'utf8'));
+  return finishImport({
+    input: srcGlb, name: p.name, out: outGlb,
+    raw: join(BUILD, 'clean', `${tag}${basename(outGlb)}`),
+    report: join(BUILD, 'report', `${tag}${basename(outGlb, '.glb')}.json`),
+    fit: p.fit, size: p.size, budget: p.budget, texture: p.texture ?? manifest.finish.texture,
+    roughness: manifest.finish.roughness, metallic: manifest.finish.metallic,
+    longAxis: p.longAxis ?? 'none', yaw: p.yaw ?? 0, splitLid: !!p.splitLid,
+  });
 }
 
 function finish(list, epKey) {

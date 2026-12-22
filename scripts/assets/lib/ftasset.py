@@ -1,7 +1,7 @@
 """Shared bpy helpers for Foldtality hero assets.
 
 Used by the model scripts in ``scripts/assets/models/`` (hard-surface assets built
-from code) and by ``finish_import.py`` (Image->3D GLBs). Everything runs headless:
+from code). Imports have their own finish in ``finish_import.py``. Everything runs headless:
 
     blender -b --factory-startup --python <script.py> -- --out raw.glb --report r.json
 

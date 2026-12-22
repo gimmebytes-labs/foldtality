@@ -1,12 +1,11 @@
 {
   "_doc": "Hero assets built from code. budget = triangle limit (finish step fails above it). preview = camera/pose for render_preview.py (pose angles in degrees, Blender axes).",
   "optimize": {
-    "_doc": "gltf-transform optimize flags. Authored assets keep their node tree (no flatten/join/instancing/palette) so named sub-meshes stay animatable.",
+    "_doc": "gltf-transform optimize flags. Authored assets keep their node tree (no flatten/join/instancing/palette) so named sub-meshes stay animatable. Imports get --texture-size per asset, plus --flatten/--join false with --split-lid or --keep-nodes.",
     "authored": ["--compress", "draco", "--texture-compress", "webp", "--texture-size", "1024",
                  "--flatten", "false", "--join", "false", "--instance", "false",
                  "--palette", "false", "--simplify", "false"],
-    "import": ["--compress", "draco", "--texture-compress", "webp", "--texture-size", "1024",
-               "--instance", "false", "--palette", "false", "--simplify", "false"]
+    "import": ["--compress", "draco", "--texture-compress", "webp", "--simplify", "false"]
   },
   "assets": [
     {
