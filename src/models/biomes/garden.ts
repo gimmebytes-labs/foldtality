@@ -22,6 +22,13 @@ const SHEEP_HEIGHT = 0.9 * SHEEP_SCALE;
 const SHEEP_HALF_WIDTH = 0.344 * SHEEP_SCALE;
 /** kettle_grill.glb is 1.0 m tall; at 1.3 the rim sits where the old procedural bowl was (0.92 m). */
 const GRILL_SCALE = 1.3;
+/**
+ * Whole grill group (GLB, flame, smoke) is scaled up so it reads next to the 1.75× cottage
+ * (GIMME-88 M6 check: at 1.0 it looked like a toy).
+ */
+const GRILL_GROUP_SCALE = 1.35;
+/** ginger_cat.glb is 0.32 m long; 2.5 keeps it chunky on the fence next to the cottage. */
+const CAT_SCALE = 2.5;
 const GRILL_LID_OPEN = -1.05;
 
 /** Level 1: English back garden with the neighbor's house, car, cat, grill and fainting sheep. */
@@ -83,10 +90,15 @@ export class GardenBiome implements Biome {
     }
     groundGeo.computeVertexNormals();
 
+    // The lawn is seen at grazing angles from the table: rim light and IBL specular turn into a
+    // milky grey-green veil there (GIMME-88 M6 check). No rim, full roughness, softer IBL.
     const grassMat = createStylizedMaterial({
       color: GOOSE_PALETTE.grass,
-      map: grassTexture()
+      map: grassTexture(),
+      roughness: 1,
+      rim: 0
     });
+    grassMat.envMapIntensity = 0.55;
     const ground = new THREE.Mesh(groundGeo, grassMat);
     ground.receiveShadow = true;
     this.group.add(ground);
@@ -274,11 +286,11 @@ export class GardenBiome implements Biome {
 
   public getGrillWorldPosition(): THREE.Vector3 {
     if (!this.grillGroup) return new THREE.Vector3(0, -999, 0);
-    return this.grillGroup.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+    return this.grillGroup.position.clone().add(new THREE.Vector3(0, 0.9 * GRILL_GROUP_SCALE, 0));
   }
 
   public getGrillBoundingRadius(): number {
-    return 1.15;
+    return 1.15 * GRILL_GROUP_SCALE;
   }
 
   // Neighbor Car collision accessors
@@ -383,7 +395,7 @@ export class GardenBiome implements Biome {
     catGroup.add(catBody);
     this.catBody = catBody;
     modelLoader.swapIn(catBody, ASSETS.props.ginger_cat, (cat) => {
-      cat.scale.setScalar(1.9);
+      cat.scale.setScalar(CAT_SCALE);
       cat.rotation.y = Math.PI / 2;
       this.catTail = null;
     }, placeholder);
@@ -396,6 +408,7 @@ export class GardenBiome implements Biome {
   private buildNeighborGrill() {
     const grillGroup = new THREE.Group();
     grillGroup.position.set(-18.0, 0, -20.0);
+    grillGroup.scale.setScalar(GRILL_GROUP_SCALE);
     const placeholder: THREE.Object3D[] = [];
 
     const metalMat = createStylizedMaterial({ color: 0x242424 });

@@ -43,7 +43,7 @@ Das schreibt `public/assets/sheep.glb` (anderes Ziel mit `--out`) und den Report
 - `--split-lid`: Deckel an der breitesten Naht als `<name>_lid` abtrennen (Grill)
 - Optimize mit `manifest.json` → `optimize.import` und `--texture-size` (`--texture`, Default 1024), danach Validator auf rohes und optimiertes GLB
 
-Getestet mit `public/models/sedan.glb` (2032 → 490 Dreiecke bei `--budget 500`; mit `--keep-nodes` bleiben Karosserie und 4 Räder getrennt). Die 18 Props in `public/assets/props/` kommen mit dem gemeinsamen Finish byte-identisch heraus (`node scripts/assets/fal-props.mjs finish`).
+Ursprünglich mit dem Kenney-`sedan.glb` getestet (2032 → 490 Dreiecke bei `--budget 500`; mit `--keep-nodes` bleiben Karosserie und 4 Räder getrennt; die Kenney-Modelle unter `public/models/` sind seit GIMME-88 entfernt). Die 18 Props in `public/assets/props/` kommen mit dem gemeinsamen Finish byte-identisch heraus (`node scripts/assets/fal-props.mjs finish`).
 
 Einschränkung: Viele Image→3D-Meshes haben getrennte Vertices pro Fläche. Das Verschweißen fängt das größtenteils ab, einen Bevel-Check gibt es für Importe nicht.
 
@@ -71,13 +71,13 @@ iphone_duo
     shield_plate_0 … shield_plate_5
 ```
 
-Die Screens teilen sich eine Canvas: `screen_left` nutzt u 0–0,5, `screen_right` u 0,5–1. Material `ft_screen` gegen die `CanvasTexture` tauschen. Das Keynote-`stage_screen` hat UV 0–1.
+Die Screens teilen sich eine Canvas: `screen_left` nutzt u 0–0,5, `screen_right` u 0,5–1. Material `ft_screen` gegen die `CanvasTexture` tauschen. Das Keynote-`stage_screen` hat UV 0–1. Damit die UVs den Optimize-Schritt überleben (`ft_screen` hat keine Textur), läuft er für eigene Modelle mit `--prune-attributes false`. Die UVs liegen in glTF-Konvention (v = 0 oben); `prepareScreenUv()` in `src/assetLoader.ts` dreht V für die `CanvasTexture` (flipY) einmal um.
 
 **Skyline-Kit:** `facade_base` (4,2 m), `facade_floor` (3,2 m, stapelbar), `facade_roof` und `facade_crown`. Jedes Modul hat seinen Pivot unten-mittig. In der Datei stehen die Module nebeneinander, im Spiel also klonen und `position` neu setzen. Die Fenster nutzen `ft_window_lit` und `ft_window_dark`.
 
 ## Einbindung im Spiel (Hinweis für `src/`)
 
-Die GLBs sind Draco-komprimiert. `src/assetLoader.ts` braucht dafür einen `DRACOLoader`, die Decoder liegen in `three/examples/jsm/libs/draco/gltf/`. `scripts/gpu-verify.mjs --assets` zeigt, wie das geht. Außerdem wandelt der Loader GLB-Materialien heute in Toon um. Für den Soft-PBR-Look sollen die `MeshStandardMaterial` erhalten bleiben (GIMME-82).
+Die GLBs sind Draco-komprimiert. `src/assetLoader.ts` lädt sie mit einem gebündelten `DRACOLoader` (kein CDN) und behält die `MeshStandardMaterial` der GLBs (Soft PBR + Rim-Licht). Screens: siehe `prepareScreenUv()` oben.
 
 ## Farben nachziehen
 

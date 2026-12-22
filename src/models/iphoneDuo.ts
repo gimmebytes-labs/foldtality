@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { boostRim, createStylizedMaterial } from '../materials';
-import { ASSETS, ensurePlanarUv, modelLoader } from '../assetLoader';
+import { ASSETS, prepareScreenUv, modelLoader } from '../assetLoader';
 
 export type DuoPhase = 1 | 2 | 3;
 
@@ -223,7 +223,7 @@ export class IPhoneDuoModel {
     ([['screen_left', 0, 0.5], ['screen_right', 0.5, 1]] as const).forEach(([name, u0, u1]) => {
       const screen = find(name) as THREE.Mesh | undefined;
       if (!screen) return;
-      ensurePlanarUv(screen, u0, u1);
+      prepareScreenUv(screen, u0, u1);
       screen.material = this.screenMat;
     });
 
@@ -243,6 +243,9 @@ export class IPhoneDuoModel {
           mat.transparent = true;
           mat.opacity = 0.8;
           m.material = mat;
+          // With the L3 front key light the orbiting plates threw hard slabs of shadow across the
+          // phone's back and hid its shape (GIMME-88).
+          m.castShadow = false;
         }
       });
       this.overlay.add(shield);

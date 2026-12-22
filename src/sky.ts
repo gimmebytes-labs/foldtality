@@ -10,6 +10,8 @@ export interface SkyPreset {
   ground: number;
   sunColor: number;
   sunDir: THREE.Vector3;
+  /** Direction of the shadow-casting key light (omit = follow sunDir). */
+  lightDir?: THREE.Vector3;
   sunSize: number;
   fogColor: number;
   fogNear: number;
@@ -104,27 +106,31 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     ground: 0x1a1430,
     sunColor: 0x9a4a8a,
     sunDir: new THREE.Vector3(-0.55, 0.04, -0.83).normalize(),
+    // The afterglow sits behind the stage, which backlit the boss into a flat dark slab
+    // (GIMME-86/88 M6 check). The key light is a warm-neutral front spot from the FOH truss.
+    lightDir: new THREE.Vector3(0.3, 0.8, 0.52).normalize(),
     sunSize: 0.03,
     fogColor: 0x4a2a66,
     fogNear: 70,
     fogFar: 330,
-    sunLight: 0xc8d4ff,
-    sunIntensity: 1.5,
-    hemiSky: 0x7c7cff,
-    hemiGround: 0x3a2048,
-    hemiIntensity: 0.72,
-    ambient: 0xb0a0ff,
-    ambientIntensity: 0.22,
-    exposure: 1.1,
+    sunLight: 0xfff1e4,
+    sunIntensity: 2.1,
+    hemiSky: 0xa8a8e8,
+    hemiGround: 0x3a3048,
+    hemiIntensity: 0.6,
+    ambient: 0xd8d4f0,
+    ambientIntensity: 0.2,
+    exposure: 1.05,
     cloudTint: 0xd59ad8,
     cloudShadow: 0x40306e,
     stars: 1,
     tiltShift: { amount: 3.5 },
-    envIntensity: 0.9,
-    rim: { color: 0xe0c8ff, strength: 0.32 },
+    // The magenta horizon dominates the baked IBL; at 0.9 it dyed the wooden table red.
+    envIntensity: 0.5,
+    rim: { color: 0xe4ecff, strength: 0.42 },
     grade: {
       vignette: 0.42, saturation: 1.18, contrast: 1.12,
-      shadowTint: 0x1d1650, highlightTint: 0xffd6f4, tintAmount: 0.16,
+      shadowTint: 0x1d1650, highlightTint: 0xffeef0, tintAmount: 0.1,
       bloomStrength: 0.6, bloomThreshold: 0.78, bloomRadius: 0.6, inkStrength: 0
     }
   }

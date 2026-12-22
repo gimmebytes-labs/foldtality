@@ -66,7 +66,7 @@ export class Atmosphere {
     this.sunLight.color.setHex(p.sunLight);
     this.sunLight.intensity = p.sunIntensity;
     // Keep the shadow-casting light high enough for readable table shadows even at golden hour.
-    const dir = p.sunDir.clone();
+    const dir = (p.lightDir ?? p.sunDir).clone();
     dir.y = Math.max(dir.y, 0.45);
     dir.normalize();
     this.sunLight.position.copy(dir.multiplyScalar(70));

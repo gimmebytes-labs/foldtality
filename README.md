@@ -83,7 +83,7 @@ make docker-run   # serves on http://localhost:8080
 
 ## 🎨 Credits & licenses
 
-- **3D models (environment & props):** buildings, car, fence, benches, tables and trees come from [Kenney](https://kenney.nl) (*City, Suburb, Car & Nature Kits*), licensed **[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)**.
-- **Origami birds, drones, the iPhone Duo and the level biomes** are procedural Three.js geometry (`src/models/`).
-- **Airliner and sheep:** low-poly stylized models (CC0).
+- **Hero assets** (iPhone Duo, Apple Park ring, keynote stage, skyline kit, folding table) are built from code with Blender/`bpy` (`scripts/assets/`, `make assets`).
+- **Organic props** (table props, cottage, trees, sheep, cat, grill, car, rooftop kit, FL-404 airliner, blimp, billboard) were generated with fal.ai Image→3D and finished by the same pipeline (`public/assets/props/`).
+- **Origami birds, drones, paper and the level terrain** are procedural Three.js geometry (`src/models/`).
 - **Audio:** procedurally synthesized with the Web Audio API.

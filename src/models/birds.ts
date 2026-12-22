@@ -12,6 +12,8 @@ export interface BirdData {
   type: BirdType;
   baseAltitude: number;
   speed: number;
+  /** Turn around at ±patrol m instead of wrapping at ±65 m (keeps Level 1 birds in view). */
+  patrol?: number;
   wingAngle: number;
   wingSpeed: number;
   leftWing: THREE.Object3D;
@@ -86,6 +88,7 @@ export class BirdManager {
       if (sp.speed) {
         bird.speed = sp.speed;
       }
+      if (sp.patrol) bird.patrol = sp.patrol;
     }
   }
 
@@ -990,7 +993,16 @@ export class BirdManager {
           bird.head.rotation.x = Math.sin(bird.wingAngle * 0.6) * 0.12;
           bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.wingAngle * 0.7) * 0.35;
 
-          if (bird.mesh.position.x > 65) {
+          if (bird.patrol) {
+            // Turn around at the patrol edge (no teleport, so birds coming in from outside just fly in).
+            if (bird.mesh.position.x > bird.patrol && bird.speed > 0) {
+              bird.speed = -bird.speed;
+              bird.mesh.rotation.y = -Math.PI / 2;
+            } else if (bird.mesh.position.x < -bird.patrol && bird.speed < 0) {
+              bird.speed = -bird.speed;
+              bird.mesh.rotation.y = Math.PI / 2;
+            }
+          } else if (bird.mesh.position.x > 65) {
             bird.mesh.position.x = -65;
             bird.speed = Math.abs(bird.speed);
             bird.mesh.rotation.y = Math.PI / 2;
@@ -1023,7 +1035,13 @@ export class BirdManager {
             const gen = this.generation;
             setTimeout(() => {
               if (gen !== this.generation) return;
-              this.spawnBird(bird.type, bird.baseAltitude, Math.random() > 0.5 ? -40 : 40, -14 - Math.random() * 6);
+              const fresh = this.spawnBird(bird.type, bird.baseAltitude, Math.random() > 0.5 ? -40 : 40, -14 - Math.random() * 6);
+              if (bird.patrol) {
+                // Fly back into the patrol band at the level's own speed.
+                fresh.patrol = bird.patrol;
+                fresh.speed = Math.abs(bird.speed) * (fresh.mesh.position.x > 0 ? -1 : 1);
+                fresh.mesh.rotation.y = fresh.speed > 0 ? Math.PI / 2 : -Math.PI / 2;
+              }
             }, 2000);
           }
         }
