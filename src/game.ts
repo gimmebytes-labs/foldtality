@@ -25,11 +25,21 @@ import { LockOnReticle } from './game/aim';
 import { FoldBurst } from './game/foldBurst';
 import { collectTargets, pickTargetAt, listenForTaps, findBirdContact, specialsInReach } from './game/targeting';
 import type { ContactQuery } from './game/targeting';
+import { FlockSwarm, SWARM_CHAIN_RADIUS } from './game/flock';
+import type { SwarmBird } from './game/flock';
+import { DartVolley, DART_RADIUS } from './game/autoDart';
+import type { Dart } from './game/autoDart';
+import { HitChain } from './game/hitChain';
+import { PaperStorm, STORM } from './game/paperStorm';
+import type { StormChargeSource } from './game/paperStorm';
+import { birdWeight, specialWeight, foldPunch, SWARM_WEIGHT } from './game/juice';
 import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
 export { FoldBurst } from './game/foldBurst';
 export { FOCUS_PERIOD, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE } from './game/focusLock';
+export { HIT_CHAIN_WINDOW } from './game/hitChain';
+export { STORM } from './game/paperStorm';
 
 export type { GamePhase, TargetItem, GameState, BannerTone, GameEvent } from './game/types';
 
@@ -51,6 +61,11 @@ const HOMING_CONE_ANY = 0.22;
 const PERFECT_HOMING = 1.25;
 /** Delay before the camera swings from the table to the aim view after a fold burst. */
 const AUTO_AIM_DELAY_MS = 450;
+/** Paper Storm auto-dart muzzle speed (m/s at 100 % power) and spread (degrees). */
+const DART_SPEED = 36;
+const DART_SPREAD_DEG = 2.6;
+/** Every n-th auto-dart that reaches the boss chips off one point of damage. */
+const DART_BOSS_CHIP = 3;
 
 export class FoldtalityGame {
   private container: HTMLElement;
@@ -68,6 +83,14 @@ export class FoldtalityGame {
   public environment: Environment;
   public birdManager: BirdManager;
   public paper: PaperSheet;
+  /** Instanced ambient flock (L1/L2): chain reactions in the sky. */
+  public readonly flock: FlockSwarm;
+  /** Paper Storm auto-darts. */
+  public readonly darts: DartVolley;
+  /** 1.4 s hit chain: the score multiplier lives in the world, not in the fold meter. */
+  public readonly hitChain = new HitChain();
+  /** Paper Storm frenzy: hits charge it, full = 4 s of auto-darts at ×2. */
+  public readonly storm = new PaperStorm();
   public readonly encounter: BossEncounter;
   /** Active boss controller (null outside the boss level). */
   get boss(): BossController | null { return this.encounter.controller; }
@@ -109,6 +132,12 @@ export class FoldtalityGame {
   // Flight bookkeeping
   public flightDuration = 0;
   private hitTargetThisFlight = false;
+  /** A solid target (bird, special) stopped the sheet; no more contacts this flight. */
+  private flightLocked = false;
+  /** Swarm birds the current throw can still punch through. */
+  public pierceLeft = 0;
+  private bossDartHits = 0;
+  private dartTrailFlip = false;
   private hitEndFlightTimer: number | null = null;
   private flightResetTimer: number | null = null;
   private isResettingCam = false;
@@ -177,6 +206,9 @@ export class FoldtalityGame {
     this.environment = new Environment(this.scene);
     this.birdManager = new BirdManager(this.scene);
     this.paper = new PaperSheet(this.scene);
+    this.flock = new FlockSwarm(this.scene);
+    this.flock.onChainKnock = (bird) => this.onSwarmHit(bird, 'chain');
+    this.darts = new DartVolley(this.scene);
     this.encounter = new BossEncounter(this);
     this.paper.onHeavyFold = (folds) => {
       this.addTrauma(folds >= 9 ? 0.5 : 0.3);
@@ -298,11 +330,12 @@ export class FoldtalityGame {
     this.paper.setSlingshotVisible(true);
     this.paper.updateTrajectory(this.pitchDeg, this.yawDeg, this.powerPercent);
     this.onPhaseChange?.(this.phase);
+    this.maybeBreakStorm();
     this.stats();
   }
 
   public enterFoldingMode() {
-    if (this.phase === 'flying') return;
+    if (this.phase === 'flying' || this.storm.isActive) return;
     this.cancelFocus();
     this.paper.hideTrajectory();
     this.isChaosSpectating = false;
@@ -356,6 +389,8 @@ export class FoldtalityGame {
   public beginFoldHold(now = performance.now()): boolean {
     if (this.phase === 'flying' || this.paper.isFlying || this.levelEnded) return false;
     if (this.isBurstFolding || this.isFoldHolding) return false;
+    // Paper Storm: no folding needed (or allowed) while the volley runs.
+    if (this.storm.isActive) return false;
     if (this.phase === 'aiming') this.enterFoldingMode();
     if (this.paper.folds >= MAX_FOLDS) {
       this.emit({ type: 'banner', title: 'MAXIMUM DENSITY', sub: 'This sheet cannot physically fold any further. Throw it!', tone: 'info', duration: 1800 });
@@ -523,7 +558,7 @@ export class FoldtalityGame {
   /** Begin holding focus (Space down / touch down). */
   public startChargingShot(): boolean {
     if (this.paper.isFlying || this.paper.isFolding || this.levelEnded) return false;
-    if (this.phase !== 'aiming') return false;
+    if (this.phase !== 'aiming' || this.storm.isActive) return false;
     this.focus.start();
     this.stats();
     return true;
@@ -568,7 +603,7 @@ export class FoldtalityGame {
    * Only a Perfect Focus lets iAim steer (homing) toward a target near the aimed path.
    */
   public launchPaper(fromFocus = false) {
-    if (this.paper.isFlying || this.paper.isFolding || this.levelEnded) return;
+    if (this.paper.isFlying || this.paper.isFolding || this.levelEnded || this.storm.isActive) return;
     if (this.phase === 'folding') {
       this.enterAimingMode();
       return;
@@ -579,6 +614,8 @@ export class FoldtalityGame {
     }
     this.focus.isCharging = false;
     this.hitTargetThisFlight = false;
+    this.flightLocked = false;
+    this.pierceLeft = this.pierceCount();
     this.isChaosSpectating = false;
     this.phase = 'flying';
     this.flightDuration = 0;
@@ -606,12 +643,18 @@ export class FoldtalityGame {
   // Hits & damage
   // ---------------------------------------------------------------------------
 
-  private scoreMultiplier(): number {
-    const foldMult = 1 + this.paper.folds * 0.5;
-    const chainMult = 1 + this.chain * 0.25;
-    const focusMult = this.lastShotPerfect ? 1.5 : 1;
-    const foil = this.paper.materialType === 'foil' ? 2 : 1;
-    return foldMult * chainMult * focusMult * foil;
+  /**
+   * Fold power (GIMME-91): folds no longer multiply points. They buy punch instead:
+   * a wider chain-reaction radius, more swarm birds pierced per throw and more boss damage.
+   * Clean creases (crease chain) widen the radius a little too.
+   */
+  public chainRadius(folds = this.paper.folds): number {
+    return Math.min(3.4, SWARM_CHAIN_RADIUS + folds * 0.14 + Math.min(3, this.chain) * 0.1);
+  }
+
+  /** Swarm birds one throw punches through before the sheet stops. */
+  public pierceCount(folds = this.paper.folds): number {
+    return 1 + Math.floor(folds / 3);
   }
 
   /** Base damage of the current throw against the boss (before shield / weak spot rules). */
@@ -620,76 +663,272 @@ export class FoldtalityGame {
     let dmg = ARCHETYPE_DAMAGE[arche];
     if (this.lastShotPerfect) dmg += 1;
     if (this.chain >= 3) dmg += 1;
+    if (this.paper.folds >= 6) dmg += 1;
+    if (this.paper.folds >= 10) dmg += 1;
     return dmg;
   }
 
-  /** @internal used by game modules */
-  public impactJuice(pos: THREE.Vector3, weight: number, color: number) {
-    this.freeze(0.07 + weight * 0.09);
-    this.addTrauma(0.25 + weight * 0.45);
-    this.rig.kickFov(3 + weight * 5);
-    this.postfx.kick(0.6 + weight);
-    this.postfx.flash(0xffffff, 0.12 + weight * 0.2);
-    this.fx.burst(pos, color, 50 + Math.round(weight * 80), 10 + weight * 14, 0.5 + weight * 0.4);
-    this.fx.shockwave(pos, color, 4 + weight * 8, 0.5);
-    sound.playImpact(weight);
-    this.rig.impact(pos, 0.75);
-  }
-
-  private onBirdHit(bird: BirdData) {
-    this.hitTargetThisFlight = true;
-    const pos = bird.mesh.position.clone();
-    const weight = Math.min(1, this.paper.folds / 10 + (this.lastShotPerfect ? 0.25 : 0));
-    this.impactJuice(pos, weight, bird.type === 'airplane' ? 0x6fc3ff : 0xffd34d);
-    this.slowMo(0.3, 0.9);
-
-    const points = Math.round(bird.scoreValue * this.scoreMultiplier());
+  /**
+   * Score one hit: 1.4 s hit chain × Perfect Focus × foil × Paper Storm. Spawns the
+   * points (and the chain multiplier) right at the hit point and charges the frenzy.
+   * @internal also used by the boss encounter
+   */
+  public scoreHit(pos: THREE.Vector3, base: number, source: StormChargeSource, fromPaper = true): number {
+    const mult = this.hitChain.hit();
+    const focus = fromPaper && this.lastShotPerfect ? 1.5 : 1;
+    const foil = this.paper.materialType === 'foil' ? 2 : 1;
+    const storm = this.storm.scoreMult;
+    const points = Math.round(base * mult * focus * foil * storm);
     this.state.score += points;
-    this.state.birdsHitCount++;
     this.state.currentCombo++;
     this.state.bestCombo = Math.max(this.state.bestCombo, this.state.currentCombo);
-    this.fx.floatText(pos, `+${points.toLocaleString('en-US')}`, this.lastShotPerfect ? 'ft-gold ft-big' : 'ft-hit', 1.2);
+
+    const n = this.hitChain.count;
+    const big = n >= 4 || base >= 1000;
+    // Chains land many popups on one spot: scatter them a little so every number reads.
+    if (n >= 2) pos = pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.3) * 1.0, 0));
+    const cls = storm > 1 ? 'ft-storm' : focus > 1 ? 'ft-gold' : 'ft-hit';
+    this.fx.floatText(pos, `+${points.toLocaleString('en-US')}`, `${cls}${big ? ' ft-big' : ''}`, 1.1);
+    if (n >= 2) {
+      const label = `CHAIN ×${n}${storm > 1 ? ' · STORM ×2' : ''}`;
+      this.fx.floatText(pos.clone().add(new THREE.Vector3(0, 1.2, 0)), label, n >= 5 ? 'ft-chain ft-chain-hot' : 'ft-chain', 0.95);
+      sound.playChainNote(Math.min(9, n));
+    }
+    if (this.storm.add(source)) this.onStormReady(pos);
+    return points;
+  }
+
+  /**
+   * Hit-stop, camera shake, FOV punch, sparks and ring for a hit of the given weight.
+   * `cinematic` also swings the impact camera to the hit (off during Paper Storm, so the
+   * aim view stays put).
+   * @internal used by game modules
+   */
+  public impactJuice(pos: THREE.Vector3, weight: number, color: number, cinematic = true) {
+    this.freeze(0.04 + weight * 0.1);
+    this.addTrauma(0.18 + weight * 0.5);
+    this.rig.kickFov(2 + weight * 6);
+    this.postfx.kick(0.4 + weight * 1.1);
+    this.postfx.flash(0xffffff, 0.08 + weight * 0.22);
+    this.fx.burst(pos, color, 40 + Math.round(weight * 90), 8 + weight * 16, 0.45 + weight * 0.45);
+    this.fx.shockwave(pos, color, 3 + weight * 9, 0.5);
+    sound.playImpact(weight);
+    if (cinematic) this.rig.impact(pos, 0.45 + weight * 0.4);
+  }
+
+  /** Light tick for a swarm bird: tiny hit-stop, a kick that scales with the chain. */
+  private swarmJuice(pos: THREE.Vector3, color: number, direct: boolean) {
+    const n = this.hitChain.count;
+    const w = SWARM_WEIGHT + Math.min(0.12, n * 0.015);
+    if (direct) this.freeze(0.025 + w * 0.05);
+    this.addTrauma(0.05 + w * 0.4);
+    this.rig.kickFov(1 + w * 6);
+    this.fx.burst(pos, color, 16 + n * 2, 5 + w * 10, 0.3);
+    if (n >= 3) this.fx.shockwave(pos, 0xffd34d, 1.5 + Math.min(4, n * 0.4), 0.35);
+    sound.playPaperNoise(0.06, 0.1 + w * 0.3);
+  }
+
+  /** A swarm bird goes down (direct paper / dart hit, or knocked by a falling neighbour). */
+  private onSwarmHit(bird: SwarmBird, via: 'paper' | 'dart' | 'chain') {
+    if (this.phase === 'flying') this.hitTargetThisFlight = true;
+    this.state.birdsHitCount++;
+    const pos = bird.pos.clone();
+    const source: StormChargeSource = via === 'chain' ? 'swarmChain' : 'swarm';
+    this.scoreHit(pos, this.flock.scoreValue, source, via === 'paper');
+    this.swarmJuice(pos, via === 'chain' ? 0xffb340 : 0xffd34d, via !== 'chain');
+    this.stats();
+  }
+
+  /** Knock a swarm bird down with the given chain radius and score it. Returns false if it was not flying. */
+  public hitSwarmBird(bird: SwarmBird, via: 'paper' | 'dart', impact: THREE.Vector3, radius = via === 'paper' ? this.chainRadius() : SWARM_CHAIN_RADIUS): boolean {
+    if (!this.flock.knock(bird, impact, radius)) return false;
+    this.onSwarmHit(bird, via);
+    return true;
+  }
+
+  /** Big hits shake the flock around them: every swarm bird within the chain radius falls too. */
+  private knockSwarmAround(pos: THREE.Vector3, radius: number, impact: THREE.Vector3) {
+    for (const b of this.flock.hitTest(pos, radius)) this.hitSwarmBird(b, 'paper', impact, radius * 0.8);
+  }
+
+  private onBirdHit(bird: BirdData, fromPaper = true) {
+    if (fromPaper) this.hitTargetThisFlight = true;
+    const pos = bird.mesh.position.clone();
+    const weight = Math.min(1, birdWeight(bird.type) + (fromPaper ? foldPunch(this.paper.folds) : 0) + (fromPaper && this.lastShotPerfect ? 0.1 : 0));
+    this.impactJuice(pos, weight, bird.type === 'airplane' ? 0x6fc3ff : 0xffd34d, fromPaper && !this.storm.isActive);
+    if (fromPaper) this.slowMo(0.3, 0.9);
+
+    const heavy = bird.type === 'airplane' || bird.type === 'satellite';
+    this.state.birdsHitCount++;
+    const points = this.scoreHit(pos, bird.scoreValue, heavy ? 'heavy' : 'target', fromPaper);
+    this.knockSwarmAround(pos, fromPaper ? this.chainRadius() + 1 : SWARM_CHAIN_RADIUS, fromPaper ? this.paper.velocity : new THREE.Vector3(0, -2, 0));
 
     if (this.currentLevel?.targetAction === 'hit_birds' && this.currentLevel.targetBirdTypes.includes(bird.type)) {
       this.levelTargetsHit++;
       if (this.levelTargetsHit >= this.currentLevel.requiredTargetCount) this.levelObjectiveMet = true;
     }
 
-    if (bird.type === 'airplane' || bird.type === 'satellite') {
+    if (heavy) {
       this.environment.triggerFaintingSheep();
       this.environment.triggerCarAlarm();
-      if (this.currentLevel?.id === 1) this.isChaosSpectating = true;
+      if (this.currentLevel?.id === 1 && fromPaper) this.isChaosSpectating = true;
     }
 
-    confetti({ particleCount: 70, spread: 75, origin: { y: 0.55 }, colors: ['#ff3b30', '#ffd700', '#4cd964', '#5ac8fa', '#5856d6'] });
+    confetti({ particleCount: fromPaper ? 70 : 30, spread: 75, origin: { y: 0.55 }, colors: ['#ff3b30', '#ffd700', '#4cd964', '#5ac8fa', '#5856d6'] });
     sound.playFaltality();
 
-    const title = bird.type === 'satellite' ? 'ONE MORE THING!' : this.lastShotPerfect ? 'PERFECT FOLDTALITY!' : 'FOLDTALITY!';
+    const title = bird.type === 'satellite' ? 'ONE MORE THING!' : fromPaper && this.lastShotPerfect ? 'PERFECT FOLDTALITY!' : 'FOLDTALITY!';
     const sub = bird.type === 'airplane'
       ? 'Flight FL-404 is diverting to the lawn. Luggage everywhere.'
       : bird.type === 'satellite'
         ? 'You knocked the Keynote Satellite out of orbit with a sheet of paper.'
-        : `${bird.title} folded with a ${this.paper.folds}-fold ${this.paper.getStats().archetypeName}.`;
-    this.emit({ type: 'banner', title, sub, tone: this.lastShotPerfect ? 'gold' : 'hit', points: `+${points.toLocaleString('en-US')}` });
+        : fromPaper
+          ? `${bird.title} folded with a ${this.paper.folds}-fold ${this.paper.getStats().archetypeName}.`
+          : `${bird.title} shredded by the Paper Storm.`;
+    this.emit({ type: 'banner', title, sub, tone: fromPaper && this.lastShotPerfect ? 'gold' : 'hit', points: `+${points.toLocaleString('en-US')}`, duration: fromPaper ? 2600 : 1400 });
   }
 
-  private onSpecialHit(st: SpecialTarget, points: number) {
-    this.hitTargetThisFlight = true;
-    const pos = st.getPosition();
-    this.impactJuice(pos, 0.35, 0xffb340);
-    this.slowMo(0.35, 0.7);
-    this.state.score += points;
-    this.state.currentCombo++;
-    this.state.bestCombo = Math.max(this.state.bestCombo, this.state.currentCombo);
-    let pointsLabel = `+${points}`;
+  /**
+   * A biome special (cat, grill, billboard, blimp, ...) reacted to a hit. Every special
+   * feeds the same loop as a bird: points × hit chain, Paper Storm charge, a camera kick
+   * scaled by its size and feedback at the hit point. `SpecialTarget` stays unchanged.
+   */
+  private onSpecialHit(st: SpecialTarget, base: number, fromPaper = true) {
+    if (fromPaper) this.hitTargetThisFlight = true;
+    const pos = st.getPosition().clone();
+    const weight = Math.min(1, specialWeight(st.radius) + (fromPaper ? foldPunch(this.paper.folds) : 0));
+    this.impactJuice(pos, weight, 0xffb340, fromPaper && !this.storm.isActive);
+    if (fromPaper) this.slowMo(0.35, 0.7);
+    const points = this.scoreHit(pos, base, 'special', fromPaper);
+    this.knockSwarmAround(pos, fromPaper ? this.chainRadius() : SWARM_CHAIN_RADIUS, new THREE.Vector3(0, 2, 0));
+    let pointsLabel = `+${points.toLocaleString('en-US')}`;
     if (this.currentLevel && st.bonusSheet) {
       this.levelSheetsRemaining++;
       pointsLabel += ' · +1 SHEET';
     }
-    this.fx.floatText(pos, `+${points}`, 'ft-hit', 1.1);
-    confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 }, colors: ['#ffb340', '#ff6b6b', '#4cd964'] });
-    if (st.kind === 'car') this.isChaosSpectating = true;
-    this.emit({ type: 'banner', title: st.banner.title, sub: st.banner.sub, tone: 'hit', points: pointsLabel, duration: 2600 });
+    confetti({ particleCount: fromPaper ? 40 : 18, spread: 60, origin: { y: 0.6 }, colors: ['#ffb340', '#ff6b6b', '#4cd964'] });
+    if (st.kind === 'car' && fromPaper) this.isChaosSpectating = true;
+    this.emit({ type: 'banner', title: st.banner.title, sub: st.banner.sub, tone: 'hit', points: pointsLabel, duration: fromPaper ? 2600 : 1400 });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Paper Storm (frenzy)
+  // ---------------------------------------------------------------------------
+
+  private onStormReady(pos: THREE.Vector3) {
+    this.fx.floatText(pos.clone().add(new THREE.Vector3(0, 2.4, 0)), 'PAPER STORM READY', 'ft-storm ft-big', 1.4);
+    sound.playLevelUp();
+    this.emit({ type: 'storm', state: 'ready' });
+    // Already in the aim view (e.g. a hit that landed while aiming): break it right away.
+    if (this.phase === 'aiming') this.maybeBreakStorm();
+  }
+
+  /** A full frenzy breaks at the next aim view: 4 s of auto-darts, no folding, ×2 points. */
+  private maybeBreakStorm() {
+    if (!this.storm.isReady || this.levelEnded || this.phase === 'flying') return;
+    if (this.paper.isFolding || this.isFoldHolding || this.isBurstFolding) return;
+    this.cancelFocus();
+    this.storm.start();
+    if (this.phase === 'folding') this.enterAimingMode();
+    this.addTrauma(0.35);
+    this.rig.kickFov(7);
+    this.postfx.flash(0xffe3a3, 0.3);
+    this.postfx.inkFrame(0.15);
+    sound.playFaltality();
+    this.emit({ type: 'storm', state: 'active' });
+    this.emit({ type: 'banner', title: '🌪️ PAPER STORM!', sub: `${STORM.duration} s of rapid fire. No folding. Drag to steer the volley.`, tone: 'gold', points: `×${STORM.scoreMult} POINTS`, duration: 1600 });
+    this.stats();
+  }
+
+  /**
+   * Advance the frenzy (real time): fire auto-darts along the aim and end the storm.
+   * @internal called every frame; public for tests
+   */
+  public tickStorm(realDelta: number) {
+    const { fire, ended } = this.storm.update(realDelta);
+    if (this.phase === 'aiming') for (let i = 0; i < fire; i++) this.fireDart();
+    if (ended) this.onStormEnded();
+  }
+
+  private fireDart() {
+    const spread = DART_SPREAD_DEG;
+    const pitch = THREE.MathUtils.degToRad(this.pitchDeg + (Math.random() - 0.5) * spread);
+    const yaw = THREE.MathUtils.degToRad(this.yawDeg + (Math.random() - 0.5) * spread * 1.6);
+    const speed = DART_SPEED * (0.55 + 0.45 * this.powerPercent / 100);
+    const vel = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(speed);
+    const origin = this.paper.mesh.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.15, -0.2));
+    this.darts.fire(origin, vel);
+    this.rig.kickFov(0.8);
+    this.addTrauma(0.03);
+    sound.playPaperNoise(0.04, 0.08);
+  }
+
+  private onStormEnded() {
+    this.emit({ type: 'storm', state: 'ended' });
+    this.stats();
+    if (!this.currentLevel || this.levelEnded) return;
+    if (this.levelObjectiveMet) {
+      this.levelEnded = true;
+      this.clock.schedule(() => this.completeLevel(), 900);
+    } else if (this.levelSheetsRemaining <= 0) {
+      this.failLevel('no_sheets');
+    }
+  }
+
+  /** Auto-dart contacts: swarm first (cheap, chains), then birds, then biome specials. */
+  private resolveDarts() {
+    this.dartTrailFlip = !this.dartTrailFlip;
+    for (const d of this.darts.darts) {
+      if (!d.alive) continue;
+      if (this.dartTrailFlip) this.fx.trail(d.pos, 0xffd34d, 0.16);
+      const swarm = this.flock.hitTest(d.pos, DART_RADIUS + 0.25);
+      if (swarm.length) {
+        this.hitSwarmBird(swarm[0], 'dart', d.vel);
+        this.darts.kill(d);
+        continue;
+      }
+      if (this.dartHitsBird(d) || this.dartHitsSpecial(d)) this.darts.kill(d);
+    }
+  }
+
+  private dartQuery(d: Dart): ContactQuery {
+    return {
+      paperPos: d.pos,
+      paperRadius: DART_RADIUS,
+      tolerance: 0.4,
+      exclusiveTarget: null,
+      hitSphere: (b) => b.type === 'iphone_duo' && this.boss && this.boss.phase >= 2
+        ? { pos: this.boss.weakSpotPosition(), radius: b.radius * 0.7 }
+        : { pos: b.mesh.position, radius: b.radius }
+    };
+  }
+
+  private dartHitsBird(d: Dart): boolean {
+    const bird = findBirdContact(this.birdManager.birds, this.dartQuery(d));
+    if (!bird) return false;
+    if (bird.type === 'iphone_duo') {
+      this.bossDartHits++;
+      this.fx.burst(d.pos, 0xfff3d6, 10, 4, 0.25);
+      if (this.bossDartHits % DART_BOSS_CHIP === 0) {
+        this.encounter.onBossHit(bird, { pos: d.pos.clone(), velocity: d.vel.clone(), folds: 0, focusPerfect: false, baseDamage: 1, quiet: true });
+      }
+      return true;
+    }
+    if (this.birdManager.hitBird(bird, d.vel, 1)) this.onBirdHit(bird, false);
+    this.stats();
+    return true;
+  }
+
+  private dartHitsSpecial(d: Dart): boolean {
+    for (const st of specialsInReach(this.environment.getSpecialTargets(), this.dartQuery(d))) {
+      const pts = st.hit();
+      if (pts > 0) {
+        this.onSpecialHit(st, pts, false);
+        this.stats();
+        return true;
+      }
+    }
+    return false;
   }
 
   // BossEncounterHost
@@ -797,11 +1036,14 @@ export class FoldtalityGame {
       }
       this.isChaosSpectating = false;
       this.hitTargetThisFlight = false;
+      this.flightLocked = false;
       this.rig.clearImpact();
       this.phase = 'folding';
       this.isResettingCam = false;
       this.paper.setSlingshotVisible(false);
       this.onPhaseChange?.(this.phase);
+      // A full frenzy breaks right here: straight into the aim view, darts flying.
+      this.maybeBreakStorm();
       this.stats();
     };
     if (delay === 0) doReset();
@@ -857,12 +1099,19 @@ export class FoldtalityGame {
     this.levelScoreStart = this.state.score;
     this.levelEnded = false;
     this.hitTargetThisFlight = false;
+    this.flightLocked = false;
+    this.pierceLeft = 0;
+    this.bossDartHits = 0;
     this.isChaosSpectating = false;
     this.isResettingCam = false;
     this.rig.clearImpact();
     this.rig.clearFinale();
     this.cancelFolding();
     this.crease.resetLevel();
+    this.hitChain.reset();
+    if (this.storm.state !== 'charging' || this.storm.charge > 0) this.emit({ type: 'storm', state: 'ended' });
+    this.storm.reset();
+    this.darts.clear();
     this.focus.isCharging = false;
     this.homingTarget = null;
     this.targetedBird = null;
@@ -873,6 +1122,7 @@ export class FoldtalityGame {
     this.environment.setLevel(lvl.id);
     this.atmosphere.apply(SKY_PRESETS[lvl.sky]);
     this.birdManager.loadLevelSpawns([...lvl.spawns, ...lvl.ambient]);
+    this.flock.setLevel(lvl.swarm);
     this.encounter.setup();
     if (lvl.id === 3) this.environment.applePark.setAlertLevel(0);
 
@@ -1100,7 +1350,7 @@ export class FoldtalityGame {
 
     const maxFlight = this.paper.getStats().archetype === 'glider' ? 4 : 3;
     const pastHorizon = this.paper.mesh.position.z < -80 || this.paper.mesh.position.length() > 110;
-    if (!this.hitTargetThisFlight && (this.flightDuration > maxFlight || pastHorizon)) {
+    if (!this.flightLocked && (this.flightDuration > maxFlight || pastHorizon)) {
       this.paper.isFlying = false;
       this.paper.velocity.set(0, 0, 0);
       finished = true;
@@ -1108,7 +1358,24 @@ export class FoldtalityGame {
 
     const stats = this.paper.getStats();
 
-    if (!this.hitTargetThisFlight) {
+    // Swarm birds do not stop the sheet: it punches through `pierceCount()` of them
+    // (more folds = more), each one dragging its neighbours down in a chain reaction.
+    if (!this.flightLocked && this.pierceLeft > 0) {
+      const reach = Math.max(stats.width, stats.length) * 0.5 + 0.3 + acc * 0.4;
+      for (const sb of this.flock.hitTest(this.paper.mesh.position, reach)) {
+        if (this.pierceLeft <= 0) break;
+        if (this.hitSwarmBird(sb, 'paper', this.paper.velocity)) this.pierceLeft--;
+      }
+      if (this.pierceLeft <= 0) {
+        // Out of punch: the sheet tumbles out of the flock.
+        this.flightLocked = true;
+        this.paper.velocity.multiplyScalar(0.35);
+        this.paper.velocity.y = -2;
+        this.scheduleHitEnd();
+      }
+    }
+
+    if (!this.flightLocked) {
       const locked = this.homingTarget?.bird ?? this.targetedBird;
       const query: ContactQuery = {
         paperPos: this.paper.mesh.position,
@@ -1121,6 +1388,7 @@ export class FoldtalityGame {
       };
       const bird = findBirdContact(this.birdManager.birds, query);
       if (bird) {
+        this.flightLocked = true;
         if (bird.type === 'iphone_duo') this.encounter.onBossHit(bird);
         else if (this.birdManager.hitBird(bird, this.paper.velocity, 1)) this.onBirdHit(bird);
         this.paper.velocity.multiplyScalar(0.3);
@@ -1128,10 +1396,11 @@ export class FoldtalityGame {
         this.scheduleHitEnd();
         this.stats();
       }
-      if (!this.hitTargetThisFlight) {
+      if (!this.flightLocked) {
         for (const st of specialsInReach(this.environment.getSpecialTargets(), query)) {
           const pts = st.hit();
           if (pts > 0) {
+            this.flightLocked = true;
             this.onSpecialHit(st, pts);
             this.paper.velocity.multiplyScalar(0.25);
             this.paper.velocity.y = 2;
@@ -1180,6 +1449,11 @@ export class FoldtalityGame {
 
     this.environment.update(delta);
     this.birdManager.update(delta);
+    this.flock.update(delta);
+    this.hitChain.update(realDelta);
+    this.tickStorm(realDelta);
+    this.darts.update(delta, this.wind);
+    this.resolveDarts();
     this.boss?.update(delta, !this.levelEnded && this.rig.finaleTimer <= 0);
     this.atmosphere.clouds.update(delta, this.wind.x);
     this.windField.update(delta, this.currentLevel?.wind);

@@ -605,6 +605,59 @@ body:not(.in-game) .boss-hud { opacity: 0; }
 .ft-crit { color: var(--marigold); font-style: italic; -webkit-text-stroke-color: #7a3d10; text-shadow: 0 3px 0 #7a3d10, 0 6px 0 rgba(122, 61, 16, 0.3); }
 .ft-bad { color: #ffb3b8; -webkit-text-stroke-color: var(--berry-deep); text-shadow: 0 3px 0 var(--berry-deep); }
 .ft-block { color: var(--tide-wash); -webkit-text-stroke-color: var(--tide-deep); text-shadow: 0 3px 0 var(--tide-deep); }
+/* GIMME-91: hit chain and Paper Storm popups live at the hit point, not in the HUD. */
+.ft-chain {
+  font-size: 1.05rem;
+  color: var(--ink);
+  background: var(--marigold);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  padding: 2px 10px 3px;
+  border-radius: 999px;
+  border: 1.5px solid var(--marigold-deep);
+  box-shadow: 0 3px 0 var(--marigold-deep);
+  letter-spacing: 0.02em;
+}
+.ft-chain-hot { background: var(--berry); color: var(--paper); border-color: var(--berry-deep); box-shadow: 0 3px 0 var(--berry-deep); }
+.ft-storm { color: #ffe08a; -webkit-text-stroke-color: #7a3d10; text-shadow: 0 3px 0 #7a3d10, 0 0 18px rgba(255, 196, 84, 0.65); }
+
+/* ===== Paper Storm badge (inside the mission card) ===== */
+.storm-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1.5px dashed var(--paper-edge);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+.storm-icon { font-size: 0.95rem; line-height: 1; }
+.storm-label { white-space: nowrap; min-width: 92px; font-variant-numeric: tabular-nums; }
+.storm-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--paper-deep); overflow: hidden; box-shadow: inset 0 1px 0 rgba(62, 47, 39, 0.12); }
+.storm-fill { display: block; height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, var(--tide), var(--marigold)); transition: width 0.18s ease-out; }
+.storm-badge[data-state='ready'] { border-style: solid; border-color: var(--marigold-deep); color: var(--ink); background: #fff1cc; animation: storm-wiggle 0.9s ease-in-out infinite; }
+.storm-badge[data-state='ready'] .storm-fill { background: var(--marigold); }
+.storm-badge[data-state='active'] { border-style: solid; border-color: var(--berry-deep); color: var(--paper); background: var(--berry); }
+.storm-badge[data-state='active'] .storm-bar { background: rgba(255, 248, 232, 0.35); }
+.storm-badge[data-state='active'] .storm-fill { background: var(--paper); transition: none; }
+.storm-badge.pop { animation: storm-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes storm-pop { 0% { transform: scale(1); } 40% { transform: scale(1.12) rotate(-2deg); } 100% { transform: scale(1); } }
+@keyframes storm-wiggle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-1.2deg) scale(1.02); } }
+/* Warm paper edge around the scene while the storm runs. */
+body.storm-active #game-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 6px rgba(245, 183, 59, 0.55), inset 0 0 90px rgba(245, 183, 59, 0.35);
+  animation: storm-edge 0.6s ease-in-out infinite alternate;
+}
+@keyframes storm-edge { from { opacity: 0.6; } to { opacity: 1; } }
 
 /* ===== Banner: a big paper sticker slapped onto the scene ===== */
 .banner {
@@ -803,5 +856,6 @@ body[data-phase='flying'] .crease-hud { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .storm-badge, .storm-badge.pop, body.storm-active #game-canvas::after { animation: none !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

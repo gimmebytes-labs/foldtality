@@ -1,4 +1,5 @@
 import type { BirdType } from './models/birds';
+import type { SwarmConfig } from './game/flock';
 import { safeLocalStorage } from './storage';
 
 export interface LevelSpawnConfig {
@@ -48,6 +49,8 @@ export interface CampaignLevel {
   spawns: LevelSpawnConfig[];
   /** Birds that keep the sky busy but do not count for the objective. */
   ambient: LevelSpawnConfig[];
+  /** Instanced ambient flock (GIMME-91): free points, chain reactions and Paper Storm charge. */
+  swarm?: SwarmConfig;
   wind: WindConfig;
   /** Optional fairness help for manual aiming (extra contact radius in metres). */
   assist?: { hitTolerance: number };
@@ -85,6 +88,17 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
       { type: 'goose', altitude: 8.6, x: -2, z: -15, speed: 3.6, patrol: 15 }
     ],
     ambient: [],
+    // 16 swarm birds in 4 loose clusters, behind and around the 3 objective birds.
+    swarm: {
+      scoreValue: 60,
+      palette: [0xfff8e8, 0xf6c9a8, 0xd3ece6, 0xf5b73b, 0xf2a7b5],
+      clusters: [
+        { x: -6, z: -16, altitude: 7.2, patrol: 14, speed: 2.2, size: 4 },
+        { x: 8, z: -19, altitude: 10.4, patrol: 16, speed: -2.6, size: 5 },
+        { x: 0, z: -23, altitude: 13.6, patrol: 18, speed: 2.0, size: 4 },
+        { x: -12, z: -13, altitude: 5.4, patrol: 12, speed: -1.8, size: 3, spread: 1.3 }
+      ]
+    },
     wind: { base: 0.4, gust: 0.4, frequency: 0.1 },
     assist: { hitTolerance: 0.9 },
     sky: 'garden',
@@ -116,6 +130,17 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     ambient: [
       { type: 'seagull', altitude: 7, x: 6, z: -14, speed: 5.0 }
     ],
+    // 18 rooftop pigeons in 4 clusters between the drones and the airliner lane.
+    swarm: {
+      scoreValue: 80,
+      palette: [0xfff8e8, 0xe9c9a0, 0xc9d7e6, 0xf5b73b, 0xe98f7a],
+      clusters: [
+        { x: -10, z: -20, altitude: 11, patrol: 18, speed: 3.0, size: 5 },
+        { x: 10, z: -24, altitude: 15, patrol: 20, speed: -3.4, size: 5 },
+        { x: 0, z: -17, altitude: 7.5, patrol: 14, speed: 2.6, size: 4 },
+        { x: -4, z: -29, altitude: 19, patrol: 22, speed: -2.4, size: 4 }
+      ]
+    },
     wind: { base: -3.2, gust: 2.6, frequency: 0.22 },
     sky: 'skyline',
     starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 2 Perfect Focus shots'],

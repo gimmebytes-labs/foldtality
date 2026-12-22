@@ -1,6 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
-import { FoldtalityGame, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE } from './game';
+import { FoldtalityGame, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE, STORM } from './game';
 import type { GameEvent } from './game';
 import { sound } from './sound';
 import { CAMPAIGN_LEVELS, CampaignProgressManager } from './levels';
@@ -46,6 +46,9 @@ window.addEventListener('DOMContentLoaded', () => {
     missionObjective: $('campaign-mission-objective'),
     ammo: $('campaign-ammo-icons'),
     starsHint: $('campaign-stars-hint'),
+    stormBadge: $('storm-badge'),
+    stormLabel: $('storm-label'),
+    stormFill: $('storm-fill'),
     windArrow: $('wind-arrow'),
     windVal: $('wind-val'),
     folds: $('tower-folds-val'),
@@ -285,6 +288,14 @@ window.addEventListener('DOMContentLoaded', () => {
         break;
       case 'focus-release':
         break;
+      case 'storm':
+        document.body.classList.toggle('storm-active', e.state === 'active');
+        if (e.state !== 'active') el.stormBadge.classList.remove('pop');
+        if (e.state === 'ready' || e.state === 'active') {
+          void el.stormBadge.offsetWidth;
+          el.stormBadge.classList.add('pop');
+        }
+        break;
     }
     updateUI();
   };
@@ -315,10 +326,13 @@ window.addEventListener('DOMContentLoaded', () => {
     el.stressPreview.style.left = `${stress}%`;
     el.stressPreview.style.width = `${Math.max(0, Math.min(100 - stress, add))}%`;
     el.stressPreview.classList.toggle('lethal', stress + add >= 100);
-    el.chainVal.textContent = game.chain > 0 ? `×${game.chain}  (+${game.chain * 25}% pts)` : '—';
+    // Folds buy punch, not points: chain-reaction reach and swarm birds pierced per throw.
+    el.chainVal.textContent = game.chain > 0 ? `×${game.chain}` : '—';
     el.chainVal.classList.toggle('hot', game.chain >= 3);
-    el.dmgPreview.textContent = `Boss damage ${game.shotDamage()}${game.chain >= 3 ? ' (chain bonus)' : ''}`;
-    el.dmgPreview.style.display = lvl?.id === 3 ? '' : 'none';
+    el.dmgPreview.textContent = lvl?.id === 3
+      ? `Boss damage ${game.shotDamage()}${game.chain >= 3 ? ' (chain bonus)' : ''}`
+      : `Punch: pierces ${game.pierceCount()} · reach ${game.chainRadius().toFixed(1)} m`;
+    el.dmgPreview.style.display = '';
 
     // Mission
     if (lvl) {
@@ -378,6 +392,11 @@ window.addEventListener('DOMContentLoaded', () => {
       el.foldText.textContent = 'Fold';
       el.foldKbd.textContent = 'F';
       el.actionText.textContent = 'Skip';
+    } else if (game.phase === 'aiming' && game.storm.isActive) {
+      el.prompt.innerHTML = `🌪️ <b>PAPER STORM</b> · <kbd>Drag</kbd>/<kbd>←↑↓→</kbd> steer the volley · <b>×${STORM.scoreMult}</b> points`;
+      el.foldText.textContent = 'Fold';
+      el.foldKbd.textContent = 'F';
+      el.actionText.textContent = 'Storm!';
     } else if (game.phase === 'aiming') {
       el.prompt.innerHTML = game.isCharging
         ? 'Release on the <b>inner circle</b> — Perfect Focus lets iAim steer'
@@ -397,7 +416,7 @@ window.addEventListener('DOMContentLoaded', () => {
       el.foldKbd.textContent = 'Hold F';
       el.actionText.textContent = 'Aim';
     }
-    el.actionKbd.textContent = game.phase === 'aiming' ? 'Hold Space' : 'Space';
+    el.actionKbd.textContent = game.phase === 'aiming' ? (game.storm.isActive ? 'Auto' : 'Hold Space') : 'Space';
     document.body.dataset.phase = game.phase;
   };
 
@@ -419,6 +438,14 @@ window.addEventListener('DOMContentLoaded', () => {
         el.creaseHud.classList.toggle('lethal', game.stress + game.previewBurstStress('good') >= 100);
       }
     }
+
+    // Paper Storm badge: charge while hunting, countdown while the volley runs.
+    const storm = game.storm;
+    el.stormBadge.dataset.state = storm.state;
+    el.stormFill.style.width = `${(storm.charge * 100).toFixed(1)}%`;
+    el.stormLabel.textContent = storm.isActive
+      ? `Storm ×${STORM.scoreMult} · ${Math.max(0, storm.timeLeft).toFixed(1)} s`
+      : storm.isReady ? 'Storm ready!' : 'Paper Storm';
 
     const kmh = game.wind.x * 3.6;
     el.windArrow.style.transform = `rotate(${kmh >= 0 ? 0 : 180}deg) scale(${0.8 + Math.min(1, Math.abs(kmh) / 18) * 0.6})`;
