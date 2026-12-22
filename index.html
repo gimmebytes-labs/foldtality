@@ -25,10 +25,10 @@
           <div id="intro-press-enter" class="retro-press-enter">▶ PRESS ENTER OR SPACE ◀</div>
           <div class="intro-controls-card">
             <div class="intro-controls-grid">
-              <div class="intro-control-item"><kbd>F</kbd> Start crease · <kbd>F</kbd> again inside the gold zone</div>
-              <div class="intro-control-item"><kbd>Space</kbd> Aim · hold to focus · release on the inner ring</div>
-              <div class="intro-control-item"><kbd>T</kbd> Cycle target</div>
-              <div class="intro-control-item"><kbd>←↑↓→</kbd> Fine-tune aim</div>
+              <div class="intro-control-item"><kbd>Hold F</kbd> Fold burst · release in the gold beat</div>
+              <div class="intro-control-item"><kbd>Drag</kbd> / <kbd>←↑↓→</kbd> Aim · <kbd>Wheel</kbd> / <kbd>W</kbd><kbd>S</kbd> Power</div>
+              <div class="intro-control-item"><kbd>Hold Space</kbd> Focus · release on the inner ring to throw</div>
+              <div class="intro-control-item"><kbd>T</kbd> Mark target · iAim helps on Perfect Focus</div>
             </div>
           </div>
         </div>
@@ -89,10 +89,11 @@
       </div>
       <div id="ray-warning" class="ray-warning hidden">⚠ UNFOLD RAY CHARGING — THROW TO INTERRUPT ⚠</div>
 
-      <!-- Crease timing -->
+      <!-- Fold Burst timing (hold F, release in the gold beat) -->
       <div id="active-crease-hud" class="crease-hud hidden ui-interactive">
-        <div class="crease-head"><span class="crease-title">CREASE</span><span id="crease-chain" class="crease-chain"></span><span class="crease-hint">Press <kbd>F</kbd> in the gold zone</span></div>
-        <div class="crease-track"><div id="crease-sweetspot" class="crease-sweetspot"></div><div id="crease-needle" class="crease-needle"></div></div>
+        <div class="crease-head"><span class="crease-title">FOLD BURST</span><span id="crease-chain" class="crease-chain"></span><span class="crease-hint">Release <kbd>F</kbd> in the gold</span></div>
+        <div id="crease-pips" class="crease-pips"></div>
+        <div class="crease-track"><div id="crease-goodzone" class="crease-goodzone"></div><div id="crease-sweetspot" class="crease-sweetspot"></div><div id="crease-needle" class="crease-needle"></div></div>
         <div id="crease-rating" class="crease-rating hidden"></div>
       </div>
 
@@ -100,6 +101,15 @@
       <div id="focus-ring" class="focus-ring hidden"><div class="focus-inner"></div><div id="focus-outer" class="focus-outer"></div><div id="focus-label" class="focus-label">HOLD</div></div>
       <div id="slingshot-drag-indicator" class="hidden"></div>
       <div id="target-label" class="target-label hidden"></div>
+
+      <!-- Manual aim: power and angles -->
+      <div id="aim-hud" class="aim-hud hidden">
+        <span class="aim-label">Power</span>
+        <div class="power-bar"><div id="power-fill" class="power-fill"></div></div>
+        <span id="power-val" class="power-val">80%</span>
+        <span id="aim-angles" class="aim-angles"></span>
+        <span id="iaim-badge" class="iaim-badge" title="iAim™ only helps on a Perfect Focus">iAim™ ON</span>
+      </div>
 
       <!-- Context prompt + actions -->
       <div id="prompt-bar" class="prompt-bar ui-interactive">
@@ -169,10 +179,11 @@
         <div class="modal">
           <div class="modal-head"><h2>Controls</h2><button id="keymap-close-btn" class="icon-btn">✕</button></div>
           <div class="keymap">
-            <div><kbd>F</kbd><span><b>Crease</b>: first press starts the needle, second press locks it. Gold zone = Perfect. Perfects build the <b>Crease Chain</b>.</span></div>
-            <div><kbd>Space</kbd><span><b>Aim</b> from the table. <b>Hold</b> to focus, <b>release</b> when the ring hits the inner circle for a Perfect Focus shot.</span></div>
-            <div><kbd>T</kbd><span>Cycle targets (birds, bonus targets, boss)</span></div>
-            <div><kbd>←↑↓→</kbd><span>Fine-tune aim / look around the table</span></div>
+            <div><kbd>F</kbd><span><b>Fold</b>: <b>hold</b> and every beat stacks one more fold, <b>release</b> in the gold end of a beat for a Perfect burst. Perfects build the <b>Crease Chain</b>. Works from the aim view too.</span></div>
+            <div><kbd>Space</kbd><span>Table: go to the aim view. Aim view: <b>hold</b> to focus, <b>release</b> on the inner circle to throw. In flight: skip.</span></div>
+            <div><kbd>Drag</kbd> <kbd>←↑↓→</kbd><span>Aim the throw along the dotted flight path (<kbd>Shift</kbd> = fine) / look around the table</span></div>
+            <div><kbd>Wheel</kbd> <kbd>W</kbd> <kbd>S</kbd><span>Throw power</span></div>
+            <div><kbd>T</kbd><span>Mark a target (birds, bonus targets, boss). A Perfect Focus lets iAim home in on it.</span></div>
             <div><kbd>Esc</kbd><span>Back to the table · close windows</span></div>
             <div><kbd>R</kbd><span>Restart level</span></div>
             <div><kbd>U</kbd><span>Swap paper / aluminum foil (unlocks at 1,500 pts)</span></div>

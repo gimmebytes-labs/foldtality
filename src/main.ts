@@ -65,6 +65,12 @@ window.addEventListener('DOMContentLoaded', () => {
     rayWarning: $('ray-warning'),
     creaseHud: $('active-crease-hud'),
     creaseSweet: $('crease-sweetspot'),
+    creaseGood: $('crease-goodzone'),
+    creasePips: $('crease-pips'),
+    aimHud: $('aim-hud'),
+    powerFill: $('power-fill'),
+    powerVal: $('power-val'),
+    aimAngles: $('aim-angles'),
     creaseNeedle: $('crease-needle'),
     creaseRating: $('crease-rating'),
     creaseChain: $('crease-chain'),
@@ -224,23 +230,28 @@ window.addEventListener('DOMContentLoaded', () => {
       case 'banner':
         showBanner(e.title, e.sub, e.tone, e.points, e.duration);
         break;
-      case 'crease-start':
+      case 'fold-hold':
         if (creaseTimer) clearTimeout(creaseTimer);
         el.creaseHud.classList.remove('hidden');
         el.creaseRating.className = 'crease-rating hidden';
-        el.creaseSweet.style.left = `${(e.start * 100).toFixed(1)}%`;
-        el.creaseSweet.style.width = `${((e.end - e.start) * 100).toFixed(1)}%`;
+        el.creaseGood.style.left = `${(e.goodStart * 100).toFixed(1)}%`;
+        el.creaseGood.style.width = `${((e.perfectStart - e.goodStart) * 100).toFixed(1)}%`;
+        el.creaseSweet.style.left = `${(e.perfectStart * 100).toFixed(1)}%`;
+        el.creaseSweet.style.width = `${((1 - e.perfectStart) * 100).toFixed(1)}%`;
         el.creaseNeedle.style.left = '0%';
         el.creaseChain.textContent = game.chain > 0 ? `CHAIN ×${game.chain}` : '';
         break;
-      case 'crease-result': {
-        const labels = { perfect: e.chain >= 2 ? `PERFECT ×${e.chain}` : 'PERFECT', good: 'GOOD', imperfect: 'SLOPPY — CHAIN BROKEN' };
+      case 'fold-burst': {
+        const n = e.count > 1 ? ` · ${e.count} FOLDS` : '';
+        const labels = { perfect: e.chain >= 2 ? `PERFECT ×${e.chain}${n}` : `PERFECT${n}`, good: `GOOD${n}`, imperfect: `SLOPPY${n} — CHAIN BROKEN` };
         el.creaseRating.className = `crease-rating rating-${e.quality}`;
         el.creaseRating.textContent = labels[e.quality];
         if (creaseTimer) clearTimeout(creaseTimer);
-        creaseTimer = window.setTimeout(() => el.creaseHud.classList.add('hidden'), 650);
+        creaseTimer = window.setTimeout(() => el.creaseHud.classList.add('hidden'), 900);
         break;
       }
+      case 'crease-result':
+        break;
       case 'tear':
         document.body.classList.add('tear-flash');
         window.setTimeout(() => document.body.classList.remove('tear-flash'), 400);
@@ -297,10 +308,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const stress = Math.min(100, game.stress);
     el.stressFill.style.width = `${stress}%`;
     el.stressFill.classList.toggle('danger', stress > 65);
-    const preview = Math.min(100 - stress, game.previewStress('good'));
+    // While F is held, the preview shows the whole pending burst (as a Good release).
+    const add = game.previewBurstStress('good');
     el.stressPreview.style.left = `${stress}%`;
-    el.stressPreview.style.width = `${Math.max(0, preview)}%`;
-    el.stressPreview.classList.toggle('lethal', stress + game.previewStress('good') >= 100);
+    el.stressPreview.style.width = `${Math.max(0, Math.min(100 - stress, add))}%`;
+    el.stressPreview.classList.toggle('lethal', stress + add >= 100);
     el.chainVal.textContent = game.chain > 0 ? `×${game.chain}  (+${game.chain * 25}% pts)` : '—';
     el.chainVal.classList.toggle('hot', game.chain >= 3);
     el.dmgPreview.textContent = `Boss damage ${game.shotDamage()}${game.chain >= 3 ? ' (chain bonus)' : ''}`;
@@ -353,31 +365,37 @@ window.addEventListener('DOMContentLoaded', () => {
       el.rayWarning.classList.add('hidden');
     }
 
-    // Prompt + buttons
+    // Prompt + buttons: one verb per key. F = fold, Space = aim/throw/skip depending on the phase.
     const target = game.getTargetName();
+    el.aimHud.classList.toggle('hidden', game.phase !== 'aiming');
+    el.powerFill.style.width = `${game.powerPercent.toFixed(0)}%`;
+    el.powerVal.textContent = `${game.powerPercent.toFixed(0)}%`;
+    el.aimAngles.textContent = `${game.pitchDeg.toFixed(0)}° up · ${Math.abs(game.yawDeg).toFixed(0)}° ${game.yawDeg > 0.5 ? 'left' : game.yawDeg < -0.5 ? 'right' : ''}`.trim();
     if (game.phase === 'flying') {
       el.prompt.innerHTML = 'Follow the sheet… <kbd>Space</kbd> to skip';
-      el.foldText.textContent = 'Table';
-      el.foldKbd.textContent = 'Esc';
+      el.foldText.textContent = 'Fold';
+      el.foldKbd.textContent = 'F';
       el.actionText.textContent = 'Skip';
     } else if (game.phase === 'aiming') {
       el.prompt.innerHTML = game.isCharging
-        ? 'Release when the ring hits the <b>inner circle</b>!'
-        : `Locked: <b>${target || 'nothing'}</b> · <kbd>Hold Space</kbd> to focus · <kbd>T</kbd> next target`;
-      el.foldText.textContent = 'Table';
-      el.foldKbd.textContent = 'Esc';
-      el.actionText.textContent = 'Throw';
-    } else {
-      el.prompt.innerHTML = game.isCreasing
-        ? 'Press <kbd>F</kbd> inside the <b>gold zone</b>!'
-        : stats.folds === 0
-          ? '<kbd>F</kbd> to crease the sheet · Perfect creases build a chain'
-          : `<kbd>F</kbd> fold again (risk ${Math.round(game.stress)}% stress) · <kbd>Space</kbd> aim`;
-      el.foldText.textContent = 'Fold';
+        ? 'Release on the <b>inner circle</b> — Perfect Focus lets iAim steer'
+        : `<kbd>Drag</kbd>/<kbd>←↑↓→</kbd> aim · <kbd>Wheel</kbd>/<kbd>W</kbd><kbd>S</kbd> power · <kbd>Hold Space</kbd> focus & throw${target ? ` · marked: <b>${target}</b>` : ' · <kbd>T</kbd> mark target'}`;
+      el.foldText.textContent = 'Fold more';
       el.foldKbd.textContent = 'F';
+      el.actionText.textContent = game.isCharging ? 'Release!' : 'Throw';
+    } else {
+      el.prompt.innerHTML = game.isFoldHolding
+        ? `Folding ×${game.foldPending}… release <kbd>F</kbd> in the <b>gold</b>!`
+        : game.isBurstFolding
+          ? 'Creasing…'
+          : stats.folds === 0
+            ? '<kbd>Hold F</kbd> to fold · every beat adds a fold · release in the gold'
+            : `<kbd>Hold F</kbd> fold more (stress ${Math.round(game.stress)}%) · <kbd>Space</kbd> aim`;
+      el.foldText.textContent = 'Fold';
+      el.foldKbd.textContent = 'Hold F';
       el.actionText.textContent = 'Aim';
     }
-    el.actionKbd.textContent = 'Space';
+    el.actionKbd.textContent = game.phase === 'aiming' ? 'Hold Space' : 'Space';
     document.body.dataset.phase = game.phase;
   };
 
@@ -390,13 +408,22 @@ window.addEventListener('DOMContentLoaded', () => {
   const v = new THREE.Vector3();
   const frame = () => {
     requestAnimationFrame(frame);
-    if (game.isCreasing) el.creaseNeedle.style.left = `${(game.creaseProgress * 100).toFixed(1)}%`;
+    if (game.isFoldHolding) {
+      el.creaseNeedle.style.left = `${(game.foldPhase * 100).toFixed(1)}%`;
+      const n = game.foldPending;
+      if (el.creasePips.childElementCount !== n) {
+        el.creasePips.innerHTML = '<i></i>'.repeat(n);
+        el.creaseChain.textContent = `×${n}`;
+        el.creaseHud.classList.toggle('lethal', game.stress + game.previewBurstStress('good') >= 100);
+      }
+    }
 
     const kmh = game.wind.x * 3.6;
     el.windArrow.style.transform = `rotate(${kmh >= 0 ? 0 : 180}deg) scale(${0.8 + Math.min(1, Math.abs(kmh) / 18) * 0.6})`;
     el.windVal.textContent = `${Math.abs(kmh).toFixed(0)} km/h`;
 
-    const lock = game.phase === 'aiming' ? game.getLockPosition() : null;
+    const aiming = game.phase === 'aiming';
+    const lock = aiming ? game.getLockPosition() : null;
     if (lock) {
       v.copy(lock).project(game.camera);
       const onScreen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
@@ -406,7 +433,17 @@ window.addEventListener('DOMContentLoaded', () => {
       el.targetLabel.classList.toggle('hidden', !onScreen || !!game.boss);
       el.targetLabel.textContent = game.getTargetName();
       el.targetLabel.style.transform = `translate(${x}px, ${y - 70}px) translate(-50%, -100%)`;
-      el.focusRing.classList.toggle('hidden', !onScreen || !game.isCharging);
+    } else {
+      el.targetLabel.classList.add('hidden');
+    }
+    // Focus ring sits on the marked target, or on the aimed path when nothing is marked.
+    const aimPoint = aiming && game.isCharging ? game.getAimPoint() : null;
+    if (aimPoint) {
+      v.copy(aimPoint).project(game.camera);
+      const onScreen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      el.focusRing.classList.toggle('hidden', !onScreen);
       if (game.isCharging) {
         el.focusRing.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
         el.focusOuter.style.transform = `scale(${game.focusScale.toFixed(3)})`;
@@ -416,7 +453,6 @@ window.addEventListener('DOMContentLoaded', () => {
         el.focusLabel.textContent = perfect ? 'NOW!' : `${Math.round(acc * 100)}%`;
       }
     } else {
-      el.targetLabel.classList.add('hidden');
       el.focusRing.classList.add('hidden');
     }
   };
@@ -425,32 +461,51 @@ window.addEventListener('DOMContentLoaded', () => {
   // ---------------------------------------------------------------------------
   // Input
   // ---------------------------------------------------------------------------
-  el.foldBtn.addEventListener('click', () => {
-    if (game.phase === 'flying') game.fastResetFlight();
-    else if (game.phase === 'aiming') game.enterFoldingMode();
-    else game.triggerFoldAction();
-    updateUI();
-  });
-  el.actionBtn.addEventListener('click', () => {
+  // Fold button: hold to fold (same as F). Action button: Aim / hold to focus & throw / Skip.
+  const press = (btn: HTMLElement, down: () => void, up: () => void) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+      down();
+      updateUI();
+    });
+    btn.addEventListener('pointerup', () => { up(); updateUI(); });
+    btn.addEventListener('pointercancel', () => { up(); updateUI(); });
+  };
+  press(el.foldBtn, () => game.beginFoldHold(), () => game.releaseFoldHold());
+  press(el.actionBtn, () => {
     if (game.phase === 'flying') game.fastResetFlight();
     else if (game.phase === 'folding') game.enterAimingMode();
-    else game.launchPaper();
-    updateUI();
-  });
+    else game.startChargingShot();
+  }, () => { if (game.isCharging) game.releaseChargeShot(); });
 
-  // Touch: hold to focus, release to throw. Mouse presses never charge (keyboard aim only).
+  // Canvas: drag aims (mouse and touch), the wheel sets power. Presses never start a focus charge.
   const canvas = game.renderer.domElement;
+  let drag: { id: number; x: number; y: number } | null = null;
   canvas.addEventListener('pointerdown', (e: PointerEvent) => {
     if (introActive || anyModalOpen()) return;
-    if (e.pointerType === 'mouse') return;
-    if (game.phase === 'flying') { game.fastResetFlight(); return; }
-    if (game.startChargingShot(e.clientX, e.clientY)) {
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+    if (game.phase === 'flying') {
+      if (e.pointerType !== 'mouse') game.fastResetFlight();
+      return;
     }
+    if (game.phase !== 'aiming') return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
   });
-  canvas.addEventListener('pointerup', () => { if (game.isCharging) game.releaseChargeShot(); });
-  canvas.addEventListener('pointercancel', () => { if (game.isCharging) game.cancelChargingShot(); });
-  el.creaseHud.addEventListener('click', () => { if (game.isCreasing) game.commitCreaseMinigame(); });
+  canvas.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    game.dragAim(e.clientX - drag.x, e.clientY - drag.y);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  });
+  const endDrag = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) drag = null; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('wheel', (e: WheelEvent) => {
+    if (game.phase !== 'aiming') return;
+    e.preventDefault();
+    game.adjustPower(e.deltaY < 0 ? 5 : -5);
+  }, { passive: false });
 
   let iAimTimer: number | undefined;
   const flashIAim = () => {
@@ -465,7 +520,7 @@ window.addEventListener('DOMContentLoaded', () => {
     gag.classList.add('visible');
     window.clearTimeout(iAimTimer);
     iAimTimer = window.setTimeout(() => {
-      gag!.textContent = 'iAim: ON (it knows best)';
+      gag!.textContent = 'iAim: ON (it only helps on Perfect Focus, but it knows best)';
       iAimTimer = window.setTimeout(() => gag!.classList.remove('visible'), 700);
     }, 600);
   };
@@ -476,6 +531,8 @@ window.addEventListener('DOMContentLoaded', () => {
       game.keysPressed[e.code] = true;
       return;
     }
+    // Held modifiers for aiming (W/S power, Shift fine aim).
+    if (['KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(e.code)) game.keysPressed[e.code] = true;
     if (introActive) {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
@@ -487,6 +544,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (anyModalOpen()) { closeAll(); return; }
       if (game.phase === 'flying') game.fastResetFlight();
       else if (game.isCharging) game.cancelChargingShot();
+      else if (game.isFoldHolding) game.releaseFoldHold();
       else if (game.phase === 'aiming') game.enterFoldingMode();
       updateUI();
       return;
@@ -496,19 +554,19 @@ window.addEventListener('DOMContentLoaded', () => {
     if (anyModalOpen()) return;
 
     switch (e.code) {
+      // Space: table → aim view · aim view → hold to focus, release to throw · flight → skip.
       case 'Space':
         e.preventDefault();
         if (e.repeat) return;
         if (game.phase === 'flying') game.fastResetFlight();
-        else if (game.isCreasing) game.commitCreaseMinigame();
         else if (game.phase === 'folding') game.enterAimingMode();
-        else if (game.phase === 'aiming') game.startChargingShot();
+        else game.startChargingShot();
         break;
+      // F: always "fold". Hold to stack folds on the beat, release to crease (see keyup).
       case 'KeyF':
         e.preventDefault();
-        if (game.phase === 'flying') game.fastResetFlight();
-        else if (game.phase === 'aiming') game.enterFoldingMode();
-        else game.triggerFoldAction();
+        if (e.repeat) return;
+        game.beginFoldHold();
         break;
       case 'KeyT':
         e.preventDefault();
@@ -538,11 +596,24 @@ window.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('keyup', (e: KeyboardEvent) => {
     if (e.code in game.keysPressed) game.keysPressed[e.code] = false;
+    if (e.code === 'KeyF' && game.isFoldHolding) {
+      e.preventDefault();
+      game.releaseFoldHold();
+      updateUI();
+    }
     if (e.code === 'Space' && game.isCharging) {
       e.preventDefault();
       game.releaseChargeShot();
       updateUI();
     }
+  });
+
+  // Losing focus mid-hold must not leave a key "stuck": release what is held.
+  window.addEventListener('blur', () => {
+    for (const k of Object.keys(game.keysPressed)) game.keysPressed[k] = false;
+    if (game.isFoldHolding) game.releaseFoldHold();
+    if (game.isCharging) game.cancelChargingShot();
+    updateUI();
   });
 
   updateUI();

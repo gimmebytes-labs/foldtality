@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonMaterial } from '../../materials';
+import { createStylizedMaterial } from '../../materials';
 import { sound } from '../../sound';
 import { billboardTexture, facadeTexture, gravelTexture } from '../../textures';
 import { makeGlow } from './props';
@@ -19,7 +19,7 @@ export class SkylineBiome implements Biome {
   private blimpDir = 1;
   private blimpHitTimer = 0;
   private billboard!: THREE.Group;
-  private billboardScreen!: THREE.MeshToonMaterial;
+  private billboardScreen!: THREE.MeshStandardMaterial;
   private billboardHitTimer = 0;
   private flamingo!: THREE.Group;
   private flamingoHitTimer = 0;
@@ -74,14 +74,14 @@ export class SkylineBiome implements Biome {
 
   private buildRooftop() {
     const gravel = gravelTexture();
-    const roofMat = createToonMaterial({ color: 0x8c8794, map: gravel });
+    const roofMat = createStylizedMaterial({ color: 0x8c8794, map: gravel });
     const roof = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 32), roofMat);
     roof.position.set(0, -0.2, -4);
     roof.receiveShadow = true;
     this.group.add(roof);
 
     // Concrete parapet around the roof edge.
-    const parapetMat = createToonMaterial({ color: 0xc9b9a8 });
+    const parapetMat = createStylizedMaterial({ color: 0xc9b9a8 });
     const walls: [number, number, number, number][] = [
       [0, -20, 36, 0.5],
       [0, 12, 36, 0.5],
@@ -100,21 +100,21 @@ export class SkylineBiome implements Biome {
     const facade = facadeTexture(3, 0.35).clone();
     facade.repeat.set(5, 14);
     facade.needsUpdate = true;
-    const towerMat = createToonMaterial({ color: 0xffffff, map: facade, emissive: 0xffffff, emissiveMap: facade, emissiveIntensity: 0.55 });
+    const towerMat = createStylizedMaterial({ color: 0xffffff, map: facade, emissive: 0xffffff, emissiveMap: facade, emissiveIntensity: 0.55 });
     const ourTower = new THREE.Mesh(new THREE.BoxGeometry(36, 90, 32), towerMat);
     ourTower.position.set(0, -45.4, -4);
     this.group.add(ourTower);
 
     // Water tower (classic NYC rooftop silhouette).
     const wt = new THREE.Group();
-    const woodMat = createToonMaterial({ color: 0x8a5a3c });
+    const woodMat = createStylizedMaterial({ color: 0x8a5a3c });
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.2, 14), woodMat);
     tank.position.y = 4.6;
     tank.castShadow = true;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.0, 1.4, 14), createToonMaterial({ color: 0x4a3a34 }));
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.0, 1.4, 14), createStylizedMaterial({ color: 0x4a3a34 }));
     cap.position.y = 6.9;
     wt.add(tank, cap);
-    const legMat = createToonMaterial({ color: 0x2d2a33 });
+    const legMat = createStylizedMaterial({ color: 0x2d2a33 });
     for (const [lx, lz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3, 0.18), legMat);
       leg.position.set(lx, 1.5, lz);
@@ -130,8 +130,8 @@ export class SkylineBiome implements Biome {
     this.group.add(wt);
 
     // AC units and vents.
-    const acMat = createToonMaterial({ color: 0xb8bcc8 });
-    const fanMat = createToonMaterial({ color: 0x3a3e4a });
+    const acMat = createStylizedMaterial({ color: 0xb8bcc8 });
+    const fanMat = createStylizedMaterial({ color: 0x3a3e4a });
     for (const [x, z] of [[6, -6], [8.5, -6], [-4, 6], [12, 4]]) {
       const ac = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 1.6), acMat);
       ac.position.set(x, 0.6, z);
@@ -177,14 +177,14 @@ export class SkylineBiome implements Biome {
       return seed / 2147483647;
     };
     const variants = [0, 1, 2, 3].map((i) => facadeTexture(10 + i, 0.25 + i * 0.12));
-    const roofMat = createToonMaterial({ color: 0x3a3448 });
+    const roofMat = createStylizedMaterial({ color: 0x3a3448 });
 
     const place = (x: number, z: number, w: number, d: number, top: number) => {
       const h = top + 90;
       const tex = variants[Math.floor(rnd() * variants.length)].clone();
       tex.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(2, Math.round(h / 8)));
       tex.needsUpdate = true;
-      const mat = createToonMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.85 });
+      const mat = createStylizedMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.85 });
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       b.position.set(x, -90 + h / 2, z);
       this.group.add(b);
@@ -217,7 +217,7 @@ export class SkylineBiome implements Biome {
     }
 
     // Street grid far below.
-    const street = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), createToonMaterial({ color: 0x2a2433 }));
+    const street = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), createStylizedMaterial({ color: 0x2a2433 }));
     street.rotation.x = -Math.PI / 2;
     street.position.y = -90;
     this.group.add(street);
@@ -225,14 +225,14 @@ export class SkylineBiome implements Biome {
 
   private buildBillboard() {
     const g = new THREE.Group();
-    const frameMat = createToonMaterial({ color: 0x24222c });
+    const frameMat = createStylizedMaterial({ color: 0x24222c });
     for (const x of [-2.6, 2.6]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.4, 0.2), frameMat);
       post.position.set(x, 1.2, 0);
       g.add(post);
     }
     const tex = billboardTexture(['iFold', 'Thin. Different. Folded.', 'NOW 0.1 mm × 2ⁿ'], '#f5f5f7', '#111111', '#ff2d55');
-    this.billboardScreen = createToonMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22 });
+    this.billboardScreen = createStylizedMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22 });
     const screen = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.4, 0.25), [frameMat, frameMat, frameMat, frameMat, this.billboardScreen, frameMat]);
     screen.position.y = 4.1;
     screen.castShadow = true;
@@ -245,13 +245,13 @@ export class SkylineBiome implements Biome {
 
   private buildBlimp() {
     const g = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), createToonMaterial({ color: 0xe8e4f0 }));
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), createStylizedMaterial({ color: 0xe8e4f0 }));
     hull.scale.set(7.5, 2.6, 2.6);
     g.add(hull);
-    const stripe = new THREE.Mesh(new THREE.SphereGeometry(1.01, 24, 16, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.1), createToonMaterial({ color: 0xff2d55 }));
+    const stripe = new THREE.Mesh(new THREE.SphereGeometry(1.01, 24, 16, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.1), createStylizedMaterial({ color: 0xff2d55 }));
     stripe.scale.set(7.5, 2.6, 2.6);
     g.add(stripe);
-    const finMat = createToonMaterial({ color: 0x2b3f86 });
+    const finMat = createStylizedMaterial({ color: 0x2b3f86 });
     for (const r of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
       const fin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 1.6), finMat);
       fin.position.set(-6.6, 0, 0);
@@ -273,14 +273,14 @@ export class SkylineBiome implements Biome {
 
   private buildFlamingoPool() {
     const pool = new THREE.Group();
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.6, 24), createToonMaterial({ color: 0xf4f0e8 }));
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.6, 24), createStylizedMaterial({ color: 0xf4f0e8 }));
     rim.position.y = 0.3;
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 0.05, 24), createToonMaterial({ color: 0x3ad1e8, emissive: 0x0a5a6a, emissiveIntensity: 0.6 }));
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 0.05, 24), createStylizedMaterial({ color: 0x3ad1e8, emissive: 0x0a5a6a, emissiveIntensity: 0.6 }));
     water.position.y = 0.6;
     pool.add(rim, water);
 
     const fl = new THREE.Group();
-    const pink = createToonMaterial({ color: 0xff7ab8 });
+    const pink = createStylizedMaterial({ color: 0xff7ab8 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.28, 8, 16), pink);
     ring.rotation.x = Math.PI / 2;
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.2, 6), pink);
@@ -288,7 +288,7 @@ export class SkylineBiome implements Biome {
     neck.rotation.z = -0.3;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), pink);
     head.position.set(0.78, 1.22, 0);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 6), createToonMaterial({ color: 0x222222 }));
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 6), createStylizedMaterial({ color: 0x222222 }));
     beak.position.set(0.98, 1.16, 0);
     beak.rotation.z = -Math.PI / 2;
     fl.add(ring, neck, head, beak);

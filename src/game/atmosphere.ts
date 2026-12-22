@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SkyDome, CloudField, SkyEnvironment, SKY_PRESETS } from '../sky';
 import type { SkyPreset } from '../sky';
 import type { PostFX } from '../postfx';
+import { setRimLight } from '../materials';
 
 /** Sky dome, clouds, fog and the three scene lights, driven by one SkyPreset per level. */
 export class Atmosphere {
@@ -58,7 +59,10 @@ export class Atmosphere {
     this.scene.background = new THREE.Color(p.fogColor);
     this.hemiLight.color.setHex(p.hemiSky);
     this.hemiLight.groundColor.setHex(p.hemiGround);
-    this.hemiLight.intensity = p.hemiIntensity;
+    // With IBL on, the baked sky already brings the soft fill light: trim the hemisphere so
+    // matte surfaces do not wash out. Without IBL (software renderers) the hemi light does it alone.
+    const iblOn = this.env.enabled && (p.envIntensity ?? 0) > 0;
+    this.hemiLight.intensity = p.hemiIntensity * (iblOn ? 0.7 : 1);
     this.sunLight.color.setHex(p.sunLight);
     this.sunLight.intensity = p.sunIntensity;
     // Keep the shadow-casting light high enough for readable table shadows even at golden hour.
@@ -73,6 +77,7 @@ export class Atmosphere {
     this.clouds.setTint(p.cloudTint, p.cloudShadow);
     this.postfx.setGrade(p.grade);
     this.postfx.setTiltShiftAmount(p.tiltShift?.amount ?? 0);
+    setRimLight(p.rim.color, p.rim.strength);
     this.env.apply(p);
   }
 }

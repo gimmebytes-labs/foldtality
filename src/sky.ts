@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonMaterial } from './materials';
+import { createStylizedMaterial } from './materials';
 import { glowTexture } from './textures';
 import type { PostFXGrade } from './postfx';
 
@@ -28,8 +28,10 @@ export interface SkyPreset {
   grade: PostFXGrade;
   /** Table-view tilt-shift blur strength in pixels at the frame edge (omit = off). */
   tiltShift?: { amount: number };
-  /** Image-based lighting from this sky for MeshStandardMaterial surfaces (omit = off). */
+  /** Image-based lighting from this sky for every stylized PBR surface (omit = off). */
   envIntensity?: number;
+  /** Rim/fresnel light that keeps silhouettes (targets above all) readable against the sky. */
+  rim: { color: number; strength: number };
 }
 
 export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> = {
@@ -56,11 +58,12 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     cloudShadow: 0xb9cde6,
     stars: 0,
     tiltShift: { amount: 4.5 },
-    envIntensity: 0.55,
+    envIntensity: 0.6,
+    rim: { color: 0xfff1d8, strength: 0.2 },
     grade: {
       vignette: 0.28, saturation: 1.2, contrast: 1.1,
       shadowTint: 0x3c4a7a, highlightTint: 0xfff0d2, tintAmount: 0.12,
-      bloomStrength: 0.22, bloomThreshold: 0.98, bloomRadius: 0.45, inkStrength: 0.8
+      bloomStrength: 0.22, bloomThreshold: 0.98, bloomRadius: 0.45, inkStrength: 0
     }
   },
   // Golden-hour downtown rooftop: long orange light, glowing windows.
@@ -86,11 +89,12 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     cloudShadow: 0x8a6ea8,
     stars: 0,
     tiltShift: { amount: 4 },
-    envIntensity: 0.8,
+    envIntensity: 0.75,
+    rim: { color: 0xffc89a, strength: 0.26 },
     grade: {
       vignette: 0.38, saturation: 1.2, contrast: 1.1,
       shadowTint: 0x2c2a6a, highlightTint: 0xffd2a0, tintAmount: 0.18,
-      bloomStrength: 0.5, bloomThreshold: 0.85, bloomRadius: 0.6, inkStrength: 0.85
+      bloomStrength: 0.5, bloomThreshold: 0.85, bloomRadius: 0.6, inkStrength: 0
     }
   },
   // Keynote twilight over Cupertino: deep indigo sky, magenta horizon, stage lights.
@@ -116,11 +120,12 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     cloudShadow: 0x40306e,
     stars: 1,
     tiltShift: { amount: 3.5 },
-    envIntensity: 1.0,
+    envIntensity: 0.9,
+    rim: { color: 0xe0c8ff, strength: 0.32 },
     grade: {
       vignette: 0.42, saturation: 1.18, contrast: 1.12,
       shadowTint: 0x1d1650, highlightTint: 0xffd6f4, tintAmount: 0.16,
-      bloomStrength: 0.6, bloomThreshold: 0.78, bloomRadius: 0.6, inkStrength: 0.75
+      bloomStrength: 0.6, bloomThreshold: 0.78, bloomRadius: 0.6, inkStrength: 0
     }
   }
 };
@@ -223,8 +228,8 @@ export class SkyDome {
 export class CloudField {
   public group = new THREE.Group();
   private clouds: { obj: THREE.Group; speed: number }[] = [];
-  private topMat: THREE.MeshToonMaterial;
-  private baseMat: THREE.MeshToonMaterial;
+  private topMat: THREE.MeshStandardMaterial;
+  private baseMat: THREE.MeshStandardMaterial;
   /** Low, soft mist banks at flight altitude: parallax for the aim view, the sheet flies through them. */
   private mist: { sprite: THREE.Sprite; speed: number; radius: number }[] = [];
   private mistMat: THREE.SpriteMaterial;
@@ -232,8 +237,8 @@ export class CloudField {
   constructor(scene: THREE.Scene, count = 16) {
     // Clouds get a strong self-illumination so their shaded side stays soft and bright
     // instead of reading as grey rocks.
-    this.topMat = createToonMaterial({ color: 0xffffff, steps: 3, emissive: 0xffffff, emissiveIntensity: 0.45 });
-    this.baseMat = createToonMaterial({ color: 0xdfe8f5, steps: 3, emissive: 0xdfe8f5, emissiveIntensity: 0.35 });
+    this.topMat = createStylizedMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45 });
+    this.baseMat = createStylizedMaterial({ color: 0xdfe8f5, emissive: 0xdfe8f5, emissiveIntensity: 0.35 });
     let seed = 7;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
@@ -312,8 +317,9 @@ export class CloudField {
 
 /**
  * Image-based lighting baked from the level's own sky gradient: renders a private SkyDome
- * into a PMREM cube once per level. No HDR download. Only affects MeshStandardMaterial
- * (glass ring, iPhone, titanium); the toon materials ignore scene.environment.
+ * into a PMREM cube once per level. No HDR download. Lights every stylized PBR material
+ * (see materials.ts), so the whole diorama picks up the sky color.
+ * `?ibl=0` turns it off, `?ibl=1` forces it on (also on software renderers, slow).
  */
 export class SkyEnvironment {
   private pmrem: THREE.PMREMGenerator;
@@ -331,7 +337,8 @@ export class SkyEnvironment {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.dome = new SkyDome(this.envScene);
     const params = new URLSearchParams(window.location.search);
-    this.enabled = params.get('ibl') !== '0' && !SkyEnvironment.isSoftwareRenderer(renderer);
+    const ibl = params.get('ibl');
+    this.enabled = ibl === '1' || (ibl !== '0' && !SkyEnvironment.isSoftwareRenderer(renderer));
   }
 
   private static isSoftwareRenderer(renderer: THREE.WebGLRenderer): boolean {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sound } from '../../sound';
-import { createToonMaterial, GOOSE_PALETTE } from '../../materials';
+import { createStylizedMaterial, GOOSE_PALETTE } from '../../materials';
 import { modelLoader } from '../../assetLoader';
 import { grassTexture } from '../../textures';
 import type { Biome, SpecialTarget } from './types';
@@ -71,7 +71,7 @@ export class GardenBiome implements Biome {
     }
     groundGeo.computeVertexNormals();
 
-    const grassMat = createToonMaterial({
+    const grassMat = createStylizedMaterial({
       color: GOOSE_PALETTE.grass,
       map: grassTexture()
     });
@@ -115,7 +115,7 @@ export class GardenBiome implements Biome {
       houseGroup.add(house);
     }).catch(() => {
       const houseGeo = new THREE.BoxGeometry(16, 8, 12);
-      const houseMat = createToonMaterial({ color: GOOSE_PALETTE.plasterWall });
+      const houseMat = createStylizedMaterial({ color: GOOSE_PALETTE.plasterWall });
       const house = new THREE.Mesh(houseGeo, houseMat);
       house.position.set(0, 4, 0);
       houseGroup.add(house);
@@ -124,7 +124,7 @@ export class GardenBiome implements Biome {
     // Driveway gravel patch
     const driveGeo = new THREE.PlaneGeometry(10, 16);
     driveGeo.rotateX(-Math.PI / 2);
-    const driveMat = createToonMaterial({ color: 0xb4c2c9 });
+    const driveMat = createStylizedMaterial({ color: 0xb4c2c9 });
     const driveway = new THREE.Mesh(driveGeo, driveMat);
     driveway.position.set(13, 0.05, 4);
     driveway.receiveShadow = true;
@@ -168,7 +168,7 @@ export class GardenBiome implements Biome {
     const pastureGroup = new THREE.Group();
     pastureGroup.position.set(17, 0, -23);
 
-    const fenceMat = createToonMaterial({ color: GOOSE_PALETTE.woodFence });
+    const fenceMat = createStylizedMaterial({ color: GOOSE_PALETTE.woodFence });
     for (let i = -7.5; i <= 7.5; i += 3.0) {
       const postGeo = new THREE.BoxGeometry(0.2, 1.3, 0.2);
       const post = new THREE.Mesh(postGeo, fenceMat);
@@ -292,9 +292,9 @@ export class GardenBiome implements Biome {
     const catGroup = new THREE.Group();
     catGroup.position.set(-3.5, 0.89, -12.0);
 
-    const catMat = createToonMaterial({ color: 0xd35400 });
-    const darkMat = createToonMaterial({ color: 0xa04000 });
-    const whiteMat = createToonMaterial({ color: 0xfdfefe });
+    const catMat = createStylizedMaterial({ color: 0xd35400 });
+    const darkMat = createStylizedMaterial({ color: 0xa04000 });
+    const whiteMat = createStylizedMaterial({ color: 0xfdfefe });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x2ecc71 });
 
     const bodyGeo = new THREE.BoxGeometry(0.36, 0.18, 0.18);
@@ -359,10 +359,10 @@ export class GardenBiome implements Biome {
     const grillGroup = new THREE.Group();
     grillGroup.position.set(-18.0, 0, -20.0);
 
-    const metalMat = createToonMaterial({ color: 0x242424 });
-    const legMat = createToonMaterial({ color: 0x7f8c8d });
+    const metalMat = createStylizedMaterial({ color: 0x242424 });
+    const legMat = createStylizedMaterial({ color: 0x7f8c8d });
     const coalMat = new THREE.MeshBasicMaterial({ color: 0xe67e22 });
-    const wheelMat = createToonMaterial({ color: 0xc0392b });
+    const wheelMat = createStylizedMaterial({ color: 0xc0392b });
 
     const bowlGeo = new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
     const bowl = new THREE.Mesh(bowlGeo, metalMat);
@@ -479,7 +479,7 @@ export class GardenBiome implements Biome {
       treeGroup.add(tree);
     }).catch(() => {
       const trunkGeo = new THREE.CylinderGeometry(0.3, 0.45, 2.5, 6);
-      const trunkMat = createToonMaterial({ color: GOOSE_PALETTE.woodBark });
+      const trunkMat = createStylizedMaterial({ color: GOOSE_PALETTE.woodBark });
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
       trunk.position.y = 1.25;
       trunk.castShadow = true;
@@ -489,7 +489,7 @@ export class GardenBiome implements Biome {
 
   private createFence(startX: number, z: number, length: number) {
     const fenceGroup = new THREE.Group();
-    const fenceMat = createToonMaterial({ color: GOOSE_PALETTE.woodFence });
+    const fenceMat = createStylizedMaterial({ color: GOOSE_PALETTE.woodFence });
     this.damagedFencePosts = [];
 
     const postSpacing = 2.0;
@@ -516,9 +516,9 @@ export class GardenBiome implements Biome {
 
   private createDaisies() {
     const flowerGroup = new THREE.Group();
-    const stemMat = createToonMaterial({ color: GOOSE_PALETTE.foliageSecondary });
-    const petalMat = createToonMaterial({ color: 0xffffff });
-    const centerMat = createToonMaterial({ color: 0xf1c40f });
+    const stemMat = createStylizedMaterial({ color: GOOSE_PALETTE.foliageSecondary });
+    const petalMat = createStylizedMaterial({ color: 0xffffff });
+    const centerMat = createStylizedMaterial({ color: 0xf1c40f });
 
     for (let i = 0; i < 45; i++) {
       const x = (Math.random() - 0.5) * 50;

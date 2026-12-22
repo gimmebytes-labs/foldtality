@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createToonMaterial } from '../materials';
+import { createStylizedMaterial } from '../materials';
 
 export class IPhoneDuoModel {
   public rootGroup: THREE.Group;
@@ -39,13 +39,13 @@ export class IPhoneDuoModel {
 
     // 2. Titanium Frame Materials
     const titaniumColor = 0x3d3f44; // Space Black Titanium
-    this.leftChassisMat = createToonMaterial({ color: titaniumColor });
-    this.rightChassisMat = createToonMaterial({ color: titaniumColor });
+    this.leftChassisMat = createStylizedMaterial({ color: titaniumColor });
+    this.rightChassisMat = createStylizedMaterial({ color: titaniumColor });
     // Titanium-tinted back glass: the closed phone shows its back to the player, so it must read clearly against the night sky.
-    const darkGlassMat = createToonMaterial({ color: 0x8a8fa8, emissive: 0x3a3f58, emissiveIntensity: 0.6 });
-    const lensRingMat = createToonMaterial({ color: 0x7f8c8d });
-    const lensGlassMat = createToonMaterial({ color: 0x0a0a0a });
-    const appleLogoMat = createToonMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
+    const darkGlassMat = createStylizedMaterial({ color: 0x8a8fa8, emissive: 0x3a3f58, emissiveIntensity: 0.6 });
+    const lensRingMat = createStylizedMaterial({ color: 0x7f8c8d });
+    const lensGlassMat = createStylizedMaterial({ color: 0x0a0a0a });
+    const appleLogoMat = createStylizedMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
 
     const panelWidth = 1.05;
     const panelHeight = 2.1;
@@ -53,7 +53,7 @@ export class IPhoneDuoModel {
 
     // 3. Central Precision Hinge Cylinder
     const hingeGeo = new THREE.CylinderGeometry(0.065, 0.065, panelHeight * 0.98, 16);
-    const hingeMat = createToonMaterial({ color: 0x5a5d64 });
+    const hingeMat = createStylizedMaterial({ color: 0x5a5d64 });
     this.hingeMesh = new THREE.Mesh(hingeGeo, hingeMat);
     this.hingeMesh.castShadow = true;
     this.rootGroup.add(this.hingeMesh);
@@ -167,7 +167,7 @@ export class IPhoneDuoModel {
       });
 
       // True Tone Flash & LiDAR Sensor
-      const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), createToonMaterial({ color: 0xfff0b3 }));
+      const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), createStylizedMaterial({ color: 0xfff0b3 }));
       flash.rotation.x = Math.PI / 2;
       flash.position.set(panelWidth * 0.62 + 0.14, panelHeight * 0.32 + 0.14, -panelDepth * 0.56);
       this.rightHalf.add(flash);

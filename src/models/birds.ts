@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sound } from '../sound';
-import { createToonMaterial } from '../materials';
+import { createStylizedMaterial, boostRim } from '../materials';
 import { modelLoader } from '../assetLoader';
 import { IPhoneDuoModel } from './iphoneDuo';
 import type { LevelSpawnConfig } from '../levels';
@@ -237,6 +237,8 @@ export class BirdManager {
       group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
 
+    // Targets get a strong rim so they read against any sky.
+    boostRim(group);
     this.scene.add(group);
 
     const bird: BirdData = {
@@ -284,9 +286,9 @@ export class BirdManager {
   // 1. Japanese Origami Crane (Orizuru)
   private createOrigamiCrane() {
     const bodyGroup = new THREE.Group();
-    const whiteMat = createToonMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-    const orangeMat = createToonMaterial({ color: 0xff9f43 });
-    const darkMat = createToonMaterial({ color: 0x222222 });
+    const whiteMat = createStylizedMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const orangeMat = createStylizedMaterial({ color: 0xff9f43 });
+    const darkMat = createStylizedMaterial({ color: 0x222222 });
 
     // Plump egg-shaped Goose Body (Untitled Goose Game inspired)
     const bodyGeo = new THREE.SphereGeometry(0.55, 10, 8);
@@ -360,10 +362,10 @@ export class BirdManager {
 
   private createOrigamiPigeon() {
     const bodyGroup = new THREE.Group();
-    const slateMat = createToonMaterial({ color: 0x718093 });
-    const darkMat = createToonMaterial({ color: 0x2f3640 });
-    const tealMat = createToonMaterial({ color: 0x10ac84 });
-    const pinkMat = createToonMaterial({ color: 0xff7675 });
+    const slateMat = createStylizedMaterial({ color: 0x718093 });
+    const darkMat = createStylizedMaterial({ color: 0x2f3640 });
+    const tealMat = createStylizedMaterial({ color: 0x10ac84 });
+    const pinkMat = createStylizedMaterial({ color: 0xff7675 });
 
     const bodyGeo = new THREE.SphereGeometry(0.42, 8, 8);
     bodyGeo.scale(0.85, 0.9, 1.2);
@@ -413,11 +415,11 @@ export class BirdManager {
 
   private createOrigamiSeagull() {
     const bodyGroup = new THREE.Group();
-    const whiteMat = createToonMaterial({ color: 0xffffff });
-    const grayMat = createToonMaterial({ color: 0xbdc3c7 });
-    const blackMat = createToonMaterial({ color: 0x2d3436 });
-    const yellowMat = createToonMaterial({ color: 0xf1c40f });
-    const redMat = createToonMaterial({ color: 0xe74c3c });
+    const whiteMat = createStylizedMaterial({ color: 0xffffff });
+    const grayMat = createStylizedMaterial({ color: 0xbdc3c7 });
+    const blackMat = createStylizedMaterial({ color: 0x2d3436 });
+    const yellowMat = createStylizedMaterial({ color: 0xf1c40f });
+    const redMat = createStylizedMaterial({ color: 0xe74c3c });
 
     const bodyGeo = new THREE.ConeGeometry(0.35, 1.4, 8);
     bodyGeo.rotateX(Math.PI / 2);
@@ -521,9 +523,10 @@ export class BirdManager {
       plane.position.set(-center.x * s, -center.y * s, -center.z * s);
       // Face forward (+Z) aligned with flight direction, upright with horizontal wings
       plane.rotation.y = Math.PI;
+      boostRim(plane);
       bodyGroup.add(plane);
     }).catch(() => {
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.35, 4, 8), createToonMaterial({ color: 0xffffff }));
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.35, 4, 8), createStylizedMaterial({ color: 0xffffff }));
       cyl.rotation.x = Math.PI / 2;
       bodyGroup.add(cyl);
     });
@@ -842,7 +845,7 @@ export class BirdManager {
   // Giant Origami parachute
   public attachParachute(bird: BirdData) {
     const chuteGroup = new THREE.Group();
-    const clothMat = createToonMaterial({
+    const clothMat = createStylizedMaterial({
       color: bird.type === 'iphone_duo' ? 0xff2d55 : (bird.type === 'satellite' ? 0xf1c40f : (bird.type === 'airplane' ? 0x0984e3 : (bird.type === 'goose' ? 0xff4757 : (bird.type === 'drone' ? 0x00d2d3 : 0x2ed573)))),
       side: THREE.DoubleSide
     });

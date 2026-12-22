@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { getToonGradient3 } from './materials';
+import { applyRim } from './materials';
 
 class ModelLoaderService {
   private loader = new GLTFLoader();
@@ -21,7 +21,7 @@ class ModelLoaderService {
       this.loader.load(
         url,
         (gltf) => {
-          this.applyToonStyle(gltf.scene);
+          this.applyStylizedStyle(gltf.scene);
           this.cache.set(url, gltf.scene);
           resolve(gltf.scene);
         },
@@ -38,39 +38,24 @@ class ModelLoaderService {
     return scene.clone();
   }
 
-  public applyToonStyle(object: THREE.Object3D) {
-    const gradient = getToonGradient3();
+  /**
+   * Soft Stylized PBR: keep the GLB's own PBR materials (color, maps, roughness) and only
+   * add shadows, correct texture color space and the shared rim light. Non-PBR materials
+   * (unlit, Lambert) are left as authored.
+   */
+  public applyStylizedStyle(object: THREE.Object3D) {
     object.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-
-        const hasVertexColors = !!(mesh.geometry?.attributes?.color);
-
-        if (mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          const newMats = mats.map((mat) => {
-            const m = mat as THREE.MeshStandardMaterial;
-
-            const toonMat = new THREE.MeshToonMaterial({
-              color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
-              map: m.map ?? null,
-              gradientMap: gradient,
-              side: m.side ?? THREE.FrontSide,
-              vertexColors: hasVertexColors
-            });
-
-            if (m.map) {
-              m.map.colorSpace = THREE.SRGBColorSpace;
-              m.map.needsUpdate = true;
-            }
-
-            return toonMat;
-          });
-
-          mesh.material = Array.isArray(mesh.material) ? newMats : newMats[0];
-        }
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (!mesh.material) return;
+      for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const m = mat as THREE.MeshStandardMaterial;
+        if (!m.isMeshStandardMaterial) continue;
+        if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+        if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+        applyRim(m);
       }
     });
   }

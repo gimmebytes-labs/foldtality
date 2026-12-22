@@ -9,7 +9,10 @@ import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/Horizontal
 import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 
 /**
- * Screen-space ink outlines. Reads the scene depth buffer of the *current* read
+ * Screen-space ink outlines. Soft Stylized PBR keeps this pass off by default
+ * (SkyPreset grade.inkStrength = 0); it only switches on for the short manga ink
+ * frames (Perfect Focus, boss phase changes) and for presets that opt in.
+ * Reads the scene depth buffer of the *current* read
  * buffer (EffectComposer swaps targets, so the depth texture is resolved per frame)
  * and darkens pixels on depth discontinuities. This gives every mesh, including
  * GLTF props and procedural geometry, the same hand-inked silhouette without
@@ -223,7 +226,7 @@ export class PostFX {
   private aberrationLevel = 0;
   private inkLevel = 0;
   private inkHold = 0;
-  private baseInkStrength = 0.85;
+  private baseInkStrength = 0;
   private width = 1;
   private height = 1;
   private renderer: THREE.WebGLRenderer;
@@ -248,6 +251,7 @@ export class PostFX {
     this.composer.addPass(new RenderPass(scene, camera));
 
     this.ink = new InkOutlinePass(camera);
+    this.ink.enabled = false;
     this.composer.addPass(this.ink);
     // Tilt-shift sits after the ink pass so the outlines blur with the scene (diorama look).
     // It is screen-space, not depth-based: later passes do not get a reliable depth buffer.
@@ -341,6 +345,11 @@ export class PostFX {
     this.applyTilt();
   }
 
+  /** True while the screen-space ink outline pass is drawing (off in the default PBR look). */
+  public get inkOutlinesActive(): boolean {
+    return !!this.ink?.enabled;
+  }
+
   public render(delta: number) {
     if (!this.enabled || !this.composer || !this.grade) {
       this.renderer.render(this.scene, this.camera);
@@ -355,7 +364,10 @@ export class PostFX {
     this.grade.uniforms.inkBurst.value = this.inkLevel;
     if (this.ink) {
       const u = (this.ink as any).material.uniforms;
-      u.strength.value = Math.max(this.baseInkStrength, this.inkLevel);
+      const strength = Math.max(this.baseInkStrength, this.inkLevel);
+      // No full-screen black outlines in the PBR look: the pass only runs while it has ink to draw.
+      this.ink.enabled = strength > 0.01;
+      u.strength.value = strength;
       u.thickness.value = Math.max(1.0, this.height / 1100) * (1 + this.inkLevel * 1.5);
     }
     if (this.tiltH?.enabled && this.tiltV) {
