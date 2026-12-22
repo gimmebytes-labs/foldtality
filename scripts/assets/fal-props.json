@@ -1,0 +1,74 @@
+{
+  "_doc": "Organic hero props generated via fal.ai (concept image -> Image->3D) and finished with bpy + gltf-transform. See scripts/assets/fal-props.md. Sizes are metres (1 unit = 1 m), fit = which dimension `size` applies to.",
+  "style": "cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism",
+  "framing": "single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+  "concept": {
+    "endpoint": "fal-ai/flux-pro/v1.1",
+    "input": { "image_size": "square_hd", "num_images": 1, "output_format": "png", "safety_tolerance": "2" }
+  },
+  "endpoints": {
+    "tripo": {
+      "id": "tripo3d/tripo/v2.5/image-to-3d",
+      "imageField": "image_url",
+      "input": { "texture": "standard", "pbr": false, "orientation": "align_image", "face_limit": 30000 },
+      "costUSD": 0.30
+    },
+    "rodin": {
+      "id": "fal-ai/hyper3d/rodin/v2.5",
+      "imageField": "image_urls",
+      "input": { "tier": "Gen-2.5-Low", "material": "PBR", "quality_mesh_option": "50K Triangle", "texture_delight": true },
+      "costUSD": 0.40
+    },
+    "hunyuan": {
+      "id": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "imageField": "input_image_url",
+      "input": { "enable_pbr": false },
+      "costUSD": 0.225
+    }
+  },
+  "conceptCostUSD": 0.045,
+  "budgetUSD": 15,
+  "compare": { "props": ["ginger_cat", "neighbor_cottage"], "endpoints": ["tripo", "rodin", "hunyuan"] },
+  "endpoint": "hunyuan",
+  "finish": { "roughness": [0.78, 0.85], "metallic": 0, "texture": 1024 },
+  "props": [
+    { "name": "table_mug", "group": "table_kit", "fit": "height", "size": 0.1, "budget": 4000, "texture": 512,
+      "subject": "a chunky enamel camping mug, cream white enamel with a dusty blue rim and handle, tiny chip on the rim" },
+    { "name": "table_book", "group": "table_kit", "fit": "max", "size": 0.24, "budget": 3000, "texture": 1024,
+      "subject": "a thick closed technical programming book lying flat on its back cover, white cover with a terracotta colour band at the top and a simple engraved-style animal illustration, chunky soft page block" },
+    { "name": "table_apple", "group": "table_kit", "fit": "height", "size": 0.09, "budget": 3000, "texture": 512,
+      "subject": "a single shiny-free red apple with a short stem and one green leaf" },
+    { "name": "table_postit", "group": "table_kit", "fit": "max", "size": 0.08, "budget": 1500, "texture": 512,
+      "subject": "a small square stack of pastel yellow sticky notes, the top note slightly curled up at one corner" },
+    { "name": "neighbor_cottage", "group": "cottage", "fit": "height", "size": 7.5, "budget": 15000, "texture": 1024,
+      "subject": "a small charming English neighbour cottage, cream plaster walls, terracotta tiled pitched roof, brick chimney, sage green front door, white window frames with flower boxes" },
+    { "name": "tree_round", "group": "tree_kit", "fit": "height", "size": 6, "budget": 6000, "texture": 1024,
+      "subject": "a stylized deciduous tree with a big round puffy sage-green canopy made of a few soft clay blobs and a short chunky brown trunk" },
+    { "name": "tree_poplar", "group": "tree_kit", "fit": "height", "size": 8, "budget": 6000, "texture": 1024,
+      "subject": "a stylized tall slim poplar tree with a narrow rounded teardrop-shaped moss-green canopy of soft clay blobs and a short chunky brown trunk" },
+    { "name": "tree_apple", "group": "tree_kit", "fit": "height", "size": 4.5, "budget": 6000, "texture": 1024,
+      "subject": "a stylized small apple tree with a wide soft green canopy of clay blobs dotted with a few tiny red apples and a short curved chunky brown trunk" },
+    { "name": "sheep", "longAxis": "y", "group": "sheep", "fit": "height", "size": 0.9, "budget": 6000, "texture": 1024,
+      "subject": "a fluffy cute sheep standing on four short dark legs, cream white puffy wool made of soft clay blobs, dark grey face and ears, head facing forward, side-on three-quarter view" },
+    { "name": "ginger_cat", "group": "cat", "fit": "height", "size": 0.32, "budget": 6000, "texture": 1024,
+      "subject": "a sneaky ginger tabby cat sitting upright with its tail curled around its paws, orange and cream stripes, mischievous half-closed eyes" },
+    { "name": "kettle_grill", "group": "grill", "fit": "height", "size": 1.0, "budget": 5400, "texture": 1024, "splitLid": true,
+      "subject": "a classic round charcoal kettle barbecue grill with a closed domed lid, coral red enamel bowl and lid, three slim legs with two small wheels, a handle on top of the lid" },
+    { "name": "neighbor_car", "longAxis": "y", "group": "car", "fit": "max", "size": 3.8, "budget": 8000, "texture": 1024,
+      "framing": "single object, entire object fully visible and centered, side three-quarter view showing the full length of the car, plain light warm-grey seamless background, soft even lighting, no text",
+      "subject": "a small cute rounded British hatchback car with a long low body, about two and a half times as long as it is tall, pastel mint green paint, cream roof, round headlights, chunky tyres, no logos, no licence plate text" },
+    { "name": "rooftop_water_tank", "group": "rooftop_kit", "fit": "height", "size": 5, "budget": 5000, "texture": 1024,
+      "subject": "a New York style wooden rooftop water tower, a round barrel of warm cedar planks with dark metal bands and a conical roof, standing on a short sturdy steel leg frame" },
+    { "name": "rooftop_ac_unit", "group": "rooftop_kit", "fit": "max", "size": 1.4, "budget": 3000, "texture": 512,
+      "subject": "a boxy rooftop air conditioning unit, pale warm grey metal housing with a round fan grille on top and side vents" },
+    { "name": "rooftop_parapet", "group": "rooftop_kit", "fit": "max", "size": 4, "budget": 2500, "texture": 512,
+      "subject": "a straight rooftop parapet wall segment with a rounded cream stone coping on top and warm terracotta brick, a short simple metal railing on top" },
+    { "name": "fl404_airliner", "longAxis": "y", "group": "airliner", "fit": "max", "size": 36, "budget": 10000, "texture": 1024,
+      "subject": "a chunky toy-like passenger jet airliner with a short round fuselage, white body with a coral red belly stripe and coral tail fin, the text FL-404 on the tail, two engines under the wings" },
+    { "name": "blimp", "longAxis": "y", "group": "blimp_billboard", "fit": "max", "size": 40, "budget": 6000, "texture": 1024,
+      "framing": "single object, entire object fully visible and centered, perfectly level side view slightly from the front, plain light warm-grey seamless background, soft even lighting, no text",
+      "subject": "a friendly advertising blimp airship flying perfectly level and horizontal, long elongated cigar-shaped soft cream envelope with a coral and teal stripe, four tail fins at the back, a small gondola underneath" },
+    { "name": "billboard", "group": "blimp_billboard", "fit": "max", "size": 8, "budget": 4000, "texture": 1024,
+      "subject": "a rooftop advertising billboard, a wide blank cream panel with a rounded frame standing on a simple metal scaffold with two lamps on top, front view slightly from the side" }
+  ]
+}
