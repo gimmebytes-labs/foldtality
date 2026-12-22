@@ -69,6 +69,10 @@
       "framing": "single object, entire object fully visible and centered, perfectly level side view slightly from the front, plain light warm-grey seamless background, soft even lighting, no text",
       "subject": "a friendly advertising blimp airship flying perfectly level and horizontal, long elongated cigar-shaped soft cream envelope with a coral and teal stripe, four tail fins at the back, a small gondola underneath" },
     { "name": "billboard", "group": "blimp_billboard", "fit": "max", "size": 8, "budget": 4000, "texture": 1024,
-      "subject": "a rooftop advertising billboard, a wide blank cream panel with a rounded frame standing on a simple metal scaffold with two lamps on top, front view slightly from the side" }
+      "subject": "a rooftop advertising billboard, a wide blank cream panel with a rounded frame standing on a simple metal scaffold with two lamps on top, front view slightly from the side" },
+    { "name": "suburb_townhouse", "group": "suburb", "fit": "height", "size": 9, "budget": 12000, "texture": 1024,
+      "subject": "a charming two-storey suburban townhouse with an attached single garage on one side, soft pastel blue-grey clapboard walls, dark terracotta pitched roof, white window frames, a cream garage door, a small porch with a sage green front door" },
+    { "name": "church_spire", "group": "suburb", "fit": "height", "size": 22, "budget": 5000, "texture": 512,
+      "subject": "a small village church with a tall slim pointed steeple spire, cream plaster walls, dusty slate-blue roof and spire, a round clock face on the tower, simple arched windows" }
   ]
 }
