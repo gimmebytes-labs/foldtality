@@ -7,6 +7,8 @@ export interface LevelSpawnConfig {
   x: number;
   z: number;
   speed?: number;
+  /** Turn around at ±patrol m instead of crossing the whole sky (omit = wrap at ±65 m). */
+  patrol?: number;
 }
 
 export type TargetActionType = 'hit_birds' | 'defeat_boss';
@@ -77,9 +79,10 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     // Tuned for manual aiming (no auto-lock since GIMME-82): slower, slightly lower birds,
     // calmer wind and a forgiving contact radius, so the first level teaches instead of punishing.
     spawns: [
-      { type: 'pigeon', altitude: 4.2, x: -9, z: -11, speed: 2.5 },
-      { type: 'pigeon', altitude: 5.6, x: 11, z: -13, speed: 2.8 },
-      { type: 'goose', altitude: 8.6, x: -2, z: -15, speed: 3.6 }
+      // patrol keeps them inside the default aim view (GIMME-88), instead of 75 % of the time off-screen.
+      { type: 'pigeon', altitude: 4.2, x: -9, z: -11, speed: 2.5, patrol: 12 },
+      { type: 'pigeon', altitude: 5.6, x: 11, z: -13, speed: 2.8, patrol: 13 },
+      { type: 'goose', altitude: 8.6, x: -2, z: -15, speed: 3.6, patrol: 15 }
     ],
     ambient: [],
     wind: { base: 0.4, gust: 0.4, frequency: 0.1 },
