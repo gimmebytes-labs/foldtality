@@ -4,6 +4,8 @@ import { createStylizedMaterial, GOOSE_PALETTE } from '../../materials';
 import { ASSETS, modelLoader } from '../../assetLoader';
 import { grassTexture } from '../../textures';
 import { buildHorizon } from '../horizon';
+import { PropBurst } from './burst';
+import { SuburbRing } from './suburb';
 import type { Biome, SpecialTarget } from './types';
 
 interface OrigamiSheep {
@@ -67,7 +69,14 @@ export class GardenBiome implements Biome {
   private sheepFlock: OrigamiSheep[] = [];
   private sheepBaaTimer: number = 4.0;
 
+  // Neighbourhood frame + hit debris (GIMME-90)
+  private burst = new PropBurst();
+  private suburb: SuburbRing;
+
   constructor() {
+    this.group.add(this.burst.mesh);
+    this.suburb = new SuburbRing(this.burst);
+    this.group.add(this.suburb.group);
     this.buildGround();
     this.buildNeighborProperty();
     this.buildSheepPasture();
@@ -111,7 +120,8 @@ export class GardenBiome implements Biome {
       mistHeight: 16,
       layers: [
         { radius: 140, height: 18, color: 0x6f9f5c, seed: 11 },
-        { radius: 195, height: 30, color: 0x7fa889, seed: 23 },
+        // Lower than before so the pastel town silhouette (suburb.ts, 214–232 m) peeks over it.
+        { radius: 195, height: 22, color: 0x7fa889, seed: 23 },
         { radius: 265, height: 46, color: 0x8db2ad, seed: 37 }
       ]
     }));
@@ -262,6 +272,10 @@ export class GardenBiome implements Biome {
     this.catStartledTimer = 1.6;
     this.catHitCount++;
     sound.playCatMeow();
+    // Puff of ginger fur where the cat was.
+    this.burst.emit(this.getCatWorldPosition().add(new THREE.Vector3(0, 0.3, 0)), {
+      count: 18, color: 0xe08a3c, color2: 0xfff1de, speed: 3.2, spread: 1, gravity: 2.5, life: 1.1, size: 0.12
+    });
     return true;
   }
 
@@ -281,6 +295,10 @@ export class GardenBiome implements Biome {
     sound.playGrillSizzle();
     if (this.grillFlame) this.grillFlame.visible = true;
     this.grillLidTarget = GRILL_LID_OPEN;
+    // Embers fly out of the opened kettle.
+    this.burst.emit(this.getGrillWorldPosition().add(new THREE.Vector3(0, 0.4, 0)), {
+      count: 26, color: 0xffb340, color2: 0xff4a1c, speed: 5.5, spread: 0.45, gravity: 4, life: 1.3, size: 0.1
+    });
     return true;
   }
 
@@ -645,11 +663,28 @@ export class GardenBiome implements Biome {
         getPosition: () => this.getGrillWorldPosition(),
         hit: () => (this.hitGrill() ? 300 : 0), bonusSheet: true,
         banner: { title: '🔥 GRILL VOLLEY!', sub: 'Steak is now medium-rare. You are welcome.' }
-      }
+      },
+      ...this.suburb.specialTargets
     ];
   }
 
+  /** Cartoon squash & stretch while the startled cat leaps: tall on take-off, flat on landing. */
+  private updateCatSquash() {
+    if (!this.catBody) return;
+    if (this.catState !== 'startled') {
+      this.catBody.scale.set(1, 1, 1);
+      return;
+    }
+    const p = Math.max(0, 1.0 - this.catStartledTimer / 1.6);
+    const stretch = p < 0.2 ? Math.sin((p / 0.2) * Math.PI) * 0.45 : p > 0.82 ? -Math.sin(((p - 0.82) / 0.18) * Math.PI) * 0.35 : 0;
+    this.catBody.scale.set(1 - stretch * 0.4, 1 + stretch, 1 - stretch * 0.4);
+  }
+
   public update(delta: number) {
+    this.burst.update(delta);
+    this.suburb.update(delta);
+    this.updateCatSquash();
+
     // Animate Neighbor's Car Alarm
     if (this.carAlarmActive) {
       this.carAlarmTimer -= delta;

@@ -28,9 +28,9 @@ const settle = (page: Page) => page.evaluate(async () => {
 });
 
 test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
-  test('all 23 GLBs load via DRACOLoader in all 3 levels without 404s or console errors', async ({ page }) => {
+  test('all 25 GLBs load via DRACOLoader in all 3 levels without 404s or console errors', async ({ page }) => {
     test.setTimeout(150_000);
-    expect(ALL_ASSETS).toHaveLength(23);
+    expect(ALL_ASSETS).toHaveLength(25);
     const problems = watch(page);
     await start(page);
     for (const level of [1, 2, 3]) {

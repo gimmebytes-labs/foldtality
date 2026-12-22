@@ -23,6 +23,11 @@ export interface HorizonOptions {
   mistColor: number;
   /** Height of the mist band in metres. */
   mistHeight: number;
+  /**
+   * Optional partial ring [start, end] in radians (x = cos a, z = sin a; the view down -Z is
+   * a = -PI/2). Silhouettes taper off towards both ends so the band never ends in a hard edge.
+   */
+  arc?: [number, number];
 }
 
 const SEGMENTS = 192;
@@ -54,7 +59,7 @@ function profile(style: HorizonOptions['style'], seed: number): (a: number) => n
     const h = 0.25 + Math.pow(r(), 1.6) * 0.95;
     for (let k = 0; k < run && blocks.length < SEGMENTS; k++) blocks.push(h);
   }
-  return (a) => blocks[Math.floor(((a / (Math.PI * 2)) % 1) * SEGMENTS) % SEGMENTS];
+  return (a) => blocks[Math.floor(((((a / (Math.PI * 2)) % 1) + 1) % 1) * SEGMENTS) % SEGMENTS];
 }
 
 function buildLayer(opts: HorizonOptions, layer: HorizonLayer): THREE.Mesh {
@@ -76,19 +81,29 @@ function buildLayer(opts: HorizonOptions, layer: HorizonLayer): THREE.Mesh {
     colors.push(crest.r, crest.g, crest.b, foot.r, foot.g, foot.b);
   };
   const quad = (v: number) => indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
-  const step = (Math.PI * 2) / SEGMENTS;
+  const [a0, a1] = opts.arc ?? [0, Math.PI * 2];
+  const segments = Math.max(8, Math.round((SEGMENTS * (a1 - a0)) / (Math.PI * 2)));
+  const step = (a1 - a0) / segments;
+  // Partial rings sink into the mist over the outer 18 % of their span.
+  const taper = (a: number) => {
+    if (!opts.arc) return 1;
+    const t = Math.min(a - a0, a1 - a) / ((a1 - a0) * 0.18);
+    return THREE.MathUtils.smoothstep(t, 0, 1);
+  };
   if (opts.style === 'city') {
     // One flat quad per block, so the silhouette has crisp vertical steps.
-    for (let i = 0; i < SEGMENTS; i++) {
-      const h = layer.height * shape((i + 0.5) * step);
-      push(i * step, h);
-      push((i + 1) * step, h);
+    for (let i = 0; i < segments; i++) {
+      const mid = a0 + (i + 0.5) * step;
+      const h = layer.height * shape(mid) * taper(mid);
+      push(a0 + i * step, h);
+      push(a0 + (i + 1) * step, h);
       quad(i * 4);
     }
   } else {
-    for (let i = 0; i <= SEGMENTS; i++) {
-      push(i * step, layer.height * shape(i * step));
-      if (i < SEGMENTS) quad(i * 2);
+    for (let i = 0; i <= segments; i++) {
+      const a = a0 + i * step;
+      push(a, layer.height * shape(a) * taper(a));
+      if (i < segments) quad(i * 2);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -105,14 +120,24 @@ function buildLayer(opts: HorizonOptions, layer: HorizonLayer): THREE.Mesh {
 /** Vertical haze curtain: opaque mist colour at the bottom, transparent at the top. */
 function buildMist(opts: HorizonOptions, radius: number): THREE.Mesh {
   const baseY = opts.baseY ?? 0;
-  const geo = new THREE.CylinderGeometry(radius, radius, opts.mistHeight + 10, SEGMENTS / 2, 4, true);
+  // CylinderGeometry measures theta from +Z towards +X: theta = PI/2 - a.
+  const [a0, a1] = opts.arc ?? [0, Math.PI * 2];
+  const geo = new THREE.CylinderGeometry(radius, radius, opts.mistHeight + 10, SEGMENTS / 2, 4, true, Math.PI / 2 - a1, a1 - a0);
   geo.translate(0, baseY + (opts.mistHeight + 10) / 2 - 10, 0);
   const pos = geo.attributes.position;
   const c = new THREE.Color(opts.mistColor);
   const colors = new Float32Array(pos.count * 4);
   for (let i = 0; i < pos.count; i++) {
     const t = THREE.MathUtils.clamp((pos.getY(i) - baseY) / opts.mistHeight, 0, 1);
-    colors.set([c.r, c.g, c.b, Math.pow(1 - t, 1.6) * 0.85], i * 4);
+    let edge = 1;
+    if (opts.arc) {
+      // Fade the curtain out towards the ends of a partial ring as well.
+      let a = Math.atan2(pos.getZ(i), pos.getX(i));
+      while (a < a0) a += Math.PI * 2;
+      while (a > a1) a -= Math.PI * 2;
+      edge = THREE.MathUtils.smoothstep(Math.min(a - a0, a1 - a) / ((a1 - a0) * 0.18), 0, 1);
+    }
+    colors.set([c.r, c.g, c.b, Math.pow(1 - t, 1.6) * 0.85 * edge], i * 4);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
   const mat = new THREE.MeshBasicMaterial({

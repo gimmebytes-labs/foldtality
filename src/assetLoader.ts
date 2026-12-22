@@ -34,7 +34,17 @@ export const ASSETS = {
     rooftop_parapet: `${BASE}assets/props/rooftop_parapet.glb`,
     fl404_airliner: `${BASE}assets/props/fl404_airliner.glb`,
     blimp: `${BASE}assets/props/blimp.glb`,
-    billboard: `${BASE}assets/props/billboard.glb`
+    billboard: `${BASE}assets/props/billboard.glb`,
+    suburb_townhouse: `${BASE}assets/props/suburb_townhouse.glb`,
+    church_spire: `${BASE}assets/props/church_spire.glb`
+  },
+  /** Simplified far-LOD props (scripts/assets/far-lod.mjs) for distant set dressing only. */
+  far: {
+    neighbor_cottage: `${BASE}assets/props/neighbor_cottage_far.glb`,
+    suburb_townhouse: `${BASE}assets/props/suburb_townhouse_far.glb`,
+    tree_apple: `${BASE}assets/props/tree_apple_far.glb`,
+    tree_poplar: `${BASE}assets/props/tree_poplar_far.glb`,
+    tree_round: `${BASE}assets/props/tree_round_far.glb`
   }
 } as const;
 
@@ -170,8 +180,9 @@ export function boundsOf(object: THREE.Object3D): THREE.Box3 {
 /**
  * Instanced copies of every mesh under `source` (one InstancedMesh per mesh, so one draw call
  * per mesh). `transforms` place the whole source object; mesh transforms inside it are kept.
+ * Optional `colors` tint each instance (multiplied with the material colour and map).
  */
-export function instanceAll(source: THREE.Object3D, transforms: THREE.Matrix4[]): THREE.Group {
+export function instanceAll(source: THREE.Object3D, transforms: THREE.Matrix4[], colors?: THREE.Color[]): THREE.Group {
   const out = new THREE.Group();
   source.updateMatrixWorld(true);
   const rootInv = source.matrixWorld.clone().invert();
@@ -182,6 +193,7 @@ export function instanceAll(source: THREE.Object3D, transforms: THREE.Matrix4[])
     const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, transforms.length);
     const m = new THREE.Matrix4();
     transforms.forEach((t, i) => inst.setMatrixAt(i, m.multiplyMatrices(t, local)));
+    if (colors) colors.forEach((c, i) => inst.setColorAt(i, c));
     inst.instanceMatrix.needsUpdate = true;
     inst.computeBoundingSphere();
     inst.castShadow = mesh.castShadow;
@@ -190,6 +202,35 @@ export function instanceAll(source: THREE.Object3D, transforms: THREE.Matrix4[])
     out.add(inst);
   });
   return out;
+}
+
+/**
+ * Mirror image (along local X) of a loaded model: geometry is cloned, flipped and its winding
+ * reversed, so it can be instanced next to the original without negative instance scales
+ * (which would break face culling). Materials stay shared.
+ */
+export function mirroredX(source: THREE.Object3D): THREE.Object3D {
+  const copy = source.clone();
+  const flip = new THREE.Matrix4().makeScale(-1, 1, 1);
+  copy.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry.clone();
+    geo.applyMatrix4(flip);
+    const index = geo.index;
+    if (index) {
+      for (let i = 0; i < index.count; i += 3) {
+        const b = index.getX(i + 1);
+        index.setX(i + 1, index.getX(i + 2));
+        index.setX(i + 2, b);
+      }
+      index.needsUpdate = true;
+    }
+    mesh.geometry = geo;
+    // Props are single-node GLBs; nested meshes only get their offset mirrored.
+    if (mesh !== copy) mesh.position.x *= -1;
+  });
+  return copy;
 }
 
 /**

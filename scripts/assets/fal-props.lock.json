@@ -1,5 +1,5 @@
 {
-  "spentUSD": 6.8,
+  "spentUSD": 7.34,
   "ledger": [
     {
       "at": "2026-12-22T10:33:35.450Z",
@@ -264,6 +264,30 @@
       "what": "3d hunyuan blimp",
       "usd": 0.225,
       "requestId": "01a29d77-0050-7eb3-9717-efce10584988"
+    },
+    {
+      "at": "2026-12-22T15:47:03.022Z",
+      "what": "concept suburb_townhouse",
+      "usd": 0.045,
+      "requestId": "01a29e6f-3733-79c0-bb12-d230823cc6fe"
+    },
+    {
+      "at": "2026-12-22T15:48:35.217Z",
+      "what": "3d hunyuan suburb_townhouse",
+      "usd": 0.225,
+      "requestId": "01a29e6f-4c18-7fb3-97c2-410f8d470243"
+    },
+    {
+      "at": "2026-12-22T15:49:02.319Z",
+      "what": "concept church_spire",
+      "usd": 0.045,
+      "requestId": "01a29e71-0948-7a00-92cd-0192f400b450"
+    },
+    {
+      "at": "2026-12-22T15:50:21.484Z",
+      "what": "3d hunyuan church_spire",
+      "usd": 0.225,
+      "requestId": "01a29e71-1e31-7191-bb81-06b93bdd0312"
     }
   ],
   "concepts": {
@@ -410,6 +434,22 @@
       "prompt": "a rooftop advertising billboard, a wide blank cream panel with a rounded frame standing on a simple metal scaffold with two lamps on top, front view slightly from the side. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
       "url": "https://v3b.fal.media/files/b/0ab76f59/wU06vhMjPb-fGPyxjCVh7_f3eceba910c749949e366fe519e489ae.png",
       "requestId": "01a29d6d-82f5-7560-9fc0-dd218ef34974"
+    },
+    "suburb_townhouse": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 16154792,
+      "promptHash": "111f84ee402d",
+      "prompt": "a charming two-storey suburban townhouse with an attached single garage on one side, soft pastel blue-grey clapboard walls, dark terracotta pitched roof, white window frames, a cream garage door, a small porch with a sage green front door. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab775f2/dGZU1i1nQsMtftYqeZspn_f033f1ba5bb14ec09d1360b57df5caab.png",
+      "requestId": "01a29e6f-3733-79c0-bb12-d230823cc6fe"
+    },
+    "church_spire": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 4297755,
+      "promptHash": "fd44d46f0f98",
+      "prompt": "a small village church with a tall slim pointed steeple spire, cream plaster walls, dusty slate-blue roof and spire, a round clock face on the tower, simple arched windows. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab775fe/bCQCU4Ml7VvB3Z5uastYq_9bf57d31f3a446f1831587c9fe13a5a6.png",
+      "requestId": "01a29e71-0948-7a00-92cd-0192f400b450"
     }
   },
   "models": {
@@ -610,6 +650,21 @@
       "seed": null,
       "rawFile": "scripts/assets/.fal-build/models/hunyuan/billboard/model.obj",
       "rawBytes": 3265353
+    },
+    "hunyuan:suburb_townhouse": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab775f2/dGZU1i1nQsMtftYqeZspn_f033f1ba5bb14ec09d1360b57df5caab.png",
+      "requestId": "01a29e6f-4c18-7fb3-97c2-410f8d470243",
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/suburb_townhouse/model.obj"
+    },
+    "hunyuan:church_spire": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab775fe/bCQCU4Ml7VvB3Z5uastYq_9bf57d31f3a446f1831587c9fe13a5a6.png",
+      "requestId": "01a29e71-1e31-7191-bb81-06b93bdd0312",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/church_spire/model.obj",
+      "rawBytes": 3372396
     }
   }
 }

@@ -28,6 +28,20 @@
       "tris": 5880,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
     },
+    "church_spire": {
+      "file": "/assets/props/church_spire.glb",
+      "group": "suburb",
+      "nodes": [
+        "church_spire"
+      ],
+      "dimensionsM": {
+        "x": 22.102,
+        "y": 22.107,
+        "z": 20.119
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
     "fl404_airliner": {
       "file": "/assets/props/fl404_airliner.glb",
       "group": "airliner",
@@ -153,6 +167,20 @@
         "z": 0.785
       },
       "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "suburb_townhouse": {
+      "file": "/assets/props/suburb_townhouse.glb",
+      "group": "suburb",
+      "nodes": [
+        "suburb_townhouse"
+      ],
+      "dimensionsM": {
+        "x": 9.598,
+        "y": 9.004,
+        "z": 7.667
+      },
+      "tris": 11760,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
     },
     "table_apple": {

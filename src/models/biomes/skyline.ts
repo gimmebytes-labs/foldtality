@@ -2,10 +2,25 @@ import * as THREE from 'three';
 import { createStylizedMaterial } from '../../materials';
 import { sound } from '../../sound';
 import { billboardTexture, facadeTexture, gravelTexture } from '../../textures';
+import { buildInstancedCity, buildMistSea, type CityBlock, type MistSea } from './cityscape';
+import { PropBurst } from './burst';
 import { makeGlow } from './props';
 import { ASSETS, instanceAll, modelLoader } from '../../assetLoader';
 import { buildHorizon } from '../horizon';
 import type { Biome, SpecialTarget } from './types';
+
+interface KitTower {
+  x: number;
+  z: number;
+  s: number;
+  floors: number;
+  crown: boolean;
+  /** World Y of the kit stack's roof and of its foot (where the plain shaft ends). */
+  top: number;
+  base: number;
+  /** Mid-band row index, -1 for the towers beside our roof. */
+  row: number;
+}
 
 /**
  * Level 2 — Skyline Express. The folding table stands on a downtown rooftop at
@@ -27,7 +42,17 @@ export class SkylineBiome implements Biome {
   private flamingoHitTimer = 0;
   private time = 0;
 
+  // GIMME-90: cloud sea, hit debris and reactive rooftop props.
+  private mistSea!: MistSea;
+  private burst = new PropBurst();
+  private waterTank!: THREE.Group;
+  private waterTankTimer = 0;
+  /** Billboard tip-over spring (rotation.x around its feet). */
+  private billboardTip = 0;
+  private billboardTipVel = 0;
+
   constructor() {
+    this.group.add(this.burst.mesh);
     this.buildRooftop();
     this.buildCity();
     this.buildBillboard();
@@ -41,7 +66,13 @@ export class SkylineBiome implements Biome {
         hit: () => {
           if (this.billboardHitTimer > 0) return 0;
           this.billboardHitTimer = 2.4;
+          // Kick it backwards; the spring in update() rocks it back upright.
+          this.billboardTipVel = -3.4;
           sound.playAppleErrorAlert();
+          sound.playImpact(0.5);
+          this.burst.emit(this.billboard.localToWorld(new THREE.Vector3(0, 6.2, 0.6)), {
+            count: 32, color: 0xfff3b0, color2: 0xffa040, speed: 7, spread: 0.8, gravity: 9, life: 0.9, size: 0.14
+          });
           return 400;
         },
         bonusSheet: true,
@@ -70,6 +101,19 @@ export class SkylineBiome implements Biome {
         },
         bonusSheet: true,
         banner: { title: '🦩 FLAMIN-GO!', sub: 'Pool party crashed. Literally.' }
+      },
+      {
+        id: 'special-water-tank', kind: 'water_tank', name: '💧 Rooftop Water Tower', radius: 3.2,
+        getPosition: () => this.waterTank.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 5, 0)),
+        hit: () => {
+          if (this.waterTankTimer > 0) return 0;
+          this.waterTankTimer = 1.8;
+          sound.playImpact(0.7);
+          sound.playGroundImpact();
+          return 350;
+        },
+        bonusSheet: true,
+        banner: { title: '💧 TANK BUSTER!', sub: 'Free rooftop shower. Bring a towel.' }
       }
     ];
   }
@@ -161,6 +205,7 @@ export class SkylineBiome implements Biome {
     }
     wt.position.set(-11, 0, -13);
     this.group.add(wt);
+    this.waterTank = wt;
     modelLoader.swapIn(wt, ASSETS.props.rooftop_water_tank, (tank) => {
       tank.scale.setScalar(1.5);
     }, [...wt.children]);
@@ -219,37 +264,26 @@ export class SkylineBiome implements Biome {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    const variants = [0, 1, 2, 3].map((i) => facadeTexture(10 + i, 0.25 + i * 0.12));
-    const roofMat = createStylizedMaterial({ color: 0x3a3448 });
-
+    const blocks: CityBlock[] = [];
+    const spires: THREE.Matrix4[] = [];
     const place = (x: number, z: number, w: number, d: number, top: number) => {
-      const h = top + 90;
-      const tex = variants[Math.floor(rnd() * variants.length)].clone();
-      tex.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(2, Math.round(h / 8)));
-      tex.needsUpdate = true;
-      const mat = createStylizedMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.85 });
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      b.position.set(x, -90 + h / 2, z);
-      this.group.add(b);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.8, d * 1.02), roofMat);
-      cap.position.set(x, top + 0.4, z);
-      this.group.add(cap);
+      blocks.push({ x, z, w, d, bottom: -90, top });
       if (rnd() > 0.55) {
-        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, 8 + rnd() * 10, 6), roofMat);
-        spire.position.set(x, top + 5, z);
-        this.group.add(spire);
+        const h = 8 + rnd() * 10;
+        spires.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top + h / 2, z), new THREE.Quaternion(), new THREE.Vector3(1, h, 1)));
         const glow = makeGlow(0xff4040, 2.2);
-        glow.position.set(x, top + 10, z);
+        glow.position.set(x, top + h, z);
         this.group.add(glow);
         this.beacons.push(glow);
       }
     };
 
-    // Far skyline wall in front of the player (keeps the sky lane above clear).
+    // Far skyline wall in front of the player (keeps the sky lane above clear). Widths start at
+    // the 17 m spacing, so neighbouring towers overlap instead of leaving slits of sky.
     for (let i = 0; i < 26; i++) {
       const x = -220 + i * 17 + rnd() * 6;
       const z = -120 - rnd() * 120;
-      place(x, z, 10 + rnd() * 14, 10 + rnd() * 14, -10 + rnd() * 70);
+      place(x, z, 17 + rnd() * 9, 12 + rnd() * 12, -10 + rnd() * 70);
     }
     // Flanking towers left and right of the roof.
     for (let i = 0; i < 18; i++) {
@@ -259,7 +293,29 @@ export class SkylineBiome implements Biome {
       place(x, z, 10 + rnd() * 12, 10 + rnd() * 12, -20 + rnd() * 50);
     }
 
-    this.buildKitTowers(rnd);
+    // Kit towers next to the roof and in the mid band; their plain shafts join the city blocks.
+    const kit = this.planKitTowers(rnd);
+    for (const t of kit) {
+      blocks.push({ x: t.x, z: t.z, w: 6 * t.s, d: 6 * t.s, bottom: -90, top: t.base });
+    }
+    this.group.add(buildInstancedCity(blocks, rnd));
+
+    const spireMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.15, 0.4, 1, 6),
+      createStylizedMaterial({ color: 0x3a3448 }),
+      spires.length
+    );
+    spires.forEach((m, i) => spireMesh.setMatrixAt(i, m));
+    spireMesh.name = 'city_spires';
+    spireMesh.computeBoundingSphere();
+    this.group.add(spireMesh);
+
+    this.buildKitTowers(kit, rnd);
+    this.buildSkywalks(kit);
+
+    // Cloud sea between the towers hides the 90 m drop to the street.
+    this.mistSea = buildMistSea(-35, 0xe9967a);
+    this.group.add(this.mistSea.group);
 
     // Distant city silhouettes dissolving into the golden-hour haze hide the street's edge.
     this.group.add(buildHorizon({
@@ -281,46 +337,119 @@ export class SkylineBiome implements Biome {
   }
 
   /**
-   * Mid-rise towers right next to our roof, stacked from the bpy skyline kit
-   * (base → floors → roof → optional crown), one InstancedMesh per kit mesh.
+   * Kit tower layout: 8 mid-rise towers beside our roof plus a staggered mid band
+   * (z -45…-110) that closes the canyon in front of the player. Roof heights run from
+   * 15 m below to 10 m above our roof; towers in the central sky lane stay low.
    */
-  private buildKitTowers(rnd: () => number) {
-    const spots: { x: number; z: number; s: number; floors: number; crown: boolean }[] = [];
+  private planKitTowers(rnd: () => number): KitTower[] {
+    const towers: KitTower[] = [];
+    const heights = { base: 4.2, floor: 3.2, roof: 1 };
+    const add = (x: number, z: number, s: number, top: number, row: number) => {
+      const floors = 1 + Math.floor(rnd() * 3);
+      const kitHeight = (heights.base + floors * heights.floor + heights.roof) * s;
+      towers.push({ x, z, s, floors, crown: rnd() > 0.6, top, base: top - kitHeight, row });
+    };
     for (let i = 0; i < 8; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      spots.push({
-        x: side * (30 + (i >> 1) * 13 + rnd() * 3),
-        z: -6 - rnd() * 34,
-        s: 1.6 + rnd() * 0.5,
-        floors: 1 + Math.floor(rnd() * 3),
-        crown: rnd() > 0.6
-      });
+      add(side * (30 + (i >> 1) * 13 + rnd() * 3), -6 - rnd() * 34, 1.6 + rnd() * 0.5, -2 - rnd() * 6, -1);
     }
+    const rows = [-50, -64, -78, -92, -106];
+    rows.forEach((z0, row) => {
+      for (let x0 = -70; x0 <= 70; x0 += 14) {
+        if (rnd() < 0.36) continue;
+        const x = x0 + (row % 2) * 7 + (rnd() - 0.5) * 3;
+        const lane = Math.abs(x) < 24;
+        // Rear rows may rise higher; the central lane stays below the throw line.
+        const top = lane ? -11 + rnd() * 8 : -9 + rnd() * (14 + row * 1.5);
+        add(x, z0 + (rnd() - 0.5) * 4, 1.6 + rnd() * 0.4, Math.min(10, top), row);
+      }
+    });
+    return towers;
+  }
+
+  /**
+   * Kit towers stacked from the bpy skyline kit (base → floors → roof → optional crown), one
+   * InstancedMesh per kit mesh, plus instanced rooftop props, antennas and string lights.
+   */
+  private buildKitTowers(spots: KitTower[], rnd: () => number) {
+    const heights = { base: 4.2, floor: 3.2, roof: 1 };
+    const up = new THREE.Vector3(0, 1, 0);
+    const tanks: THREE.Matrix4[] = [];
+    const acs: THREE.Matrix4[] = [];
+    const masts: THREE.Matrix4[] = [];
+    const bulbs: THREE.Matrix4[] = [];
+    for (const t of spots) {
+      if (t.row < 0 || t.crown) continue;
+      const r = 2 * t.s;
+      const yaw = new THREE.Quaternion().setFromAxisAngle(up, rnd() * Math.PI * 2);
+      const roll = rnd();
+      if (roll < 0.4) {
+        tanks.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x + (rnd() - 0.5) * r, t.top, t.z + (rnd() - 0.5) * r), yaw, new THREE.Vector3().setScalar(0.65 + rnd() * 0.2)));
+      }
+      for (let k = 0; k < 2; k++) {
+        if (rnd() < 0.4) continue;
+        acs.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x + (rnd() - 0.5) * r * 1.6, t.top, t.z + (rnd() - 0.5) * r * 1.6), yaw, new THREE.Vector3().setScalar(1.2)));
+      }
+      if (roll > 0.62) {
+        // Antenna with a blinking beacon.
+        const h = 5 + rnd() * 6;
+        const p = new THREE.Vector3(t.x + r * 0.6, t.top + h / 2, t.z - r * 0.6);
+        masts.push(new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(1, h, 1)));
+        const glow = makeGlow(0xff3030, 1.8);
+        glow.position.set(p.x, t.top + h, p.z);
+        this.group.add(glow);
+        this.beacons.push(glow);
+      } else if (roll > 0.42) {
+        // String lights across the roof terrace.
+        const a = new THREE.Vector3(t.x - r, t.top + 2.4, t.z + (rnd() - 0.5) * r);
+        const b = new THREE.Vector3(t.x + r, t.top + 2.4, t.z + (rnd() - 0.5) * r);
+        for (let k = 0; k <= 10; k++) {
+          const q = a.clone().lerp(b, k / 10);
+          q.y -= Math.sin((k / 10) * Math.PI) * 0.6;
+          bulbs.push(new THREE.Matrix4().makeTranslation(q.x, q.y, q.z));
+        }
+      }
+    }
+    const mastMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.16, 1, 5), createStylizedMaterial({ color: 0x2d2a33 }), Math.max(1, masts.length));
+    masts.forEach((m, i) => mastMesh.setMatrixAt(i, m));
+    mastMesh.count = masts.length;
+    mastMesh.name = 'kit_tower_antennas';
+    mastMesh.computeBoundingSphere();
+    this.group.add(mastMesh);
+    const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), Math.max(1, bulbs.length));
+    bulbs.forEach((m, i) => bulbMesh.setMatrixAt(i, m));
+    bulbMesh.count = bulbs.length;
+    bulbMesh.name = 'kit_tower_string_lights';
+    bulbMesh.computeBoundingSphere();
+    this.group.add(bulbMesh);
+
+    const props: [string, THREE.Matrix4[]][] = [[ASSETS.props.rooftop_water_tank, tanks], [ASSETS.props.rooftop_ac_unit, acs]];
+    for (const [url, list] of props) {
+      if (!list.length) continue;
+      modelLoader.loadShared(url).then((m) => {
+        const inst = instanceAll(m, list);
+        inst.name = `kit_tower_${url.split('/').pop()!.replace('.glb', '')}`;
+        this.group.add(inst);
+      }).catch(() => undefined);
+    }
+
     modelLoader.loadShared(ASSETS.skylineKit).then((kit) => {
       const mod = (name: string) => {
         const m = kit.getObjectByName(name)!.clone();
         m.position.set(0, 0, 0);
         return m;
       };
-      const heights = { base: 4.2, floor: 3.2, roof: 1 };
       const place: Record<string, THREE.Matrix4[]> = { facade_base: [], facade_floor: [], facade_roof: [], facade_crown: [] };
       const q = new THREE.Quaternion();
       for (const t of spots) {
-        // The kit stack tops out just below our roof; a plain tower runs down to the street.
-        const kitHeight = (heights.base + t.floors * heights.floor + heights.roof) * t.s;
-        let y = -2 - kitHeight - rnd() * 6;
+        let y = t.base;
         const scale = new THREE.Vector3(t.s, t.s, t.s);
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.x < 0 ? Math.PI / 2 : -Math.PI / 2);
+        // Windows face the roof we stand on.
+        q.setFromAxisAngle(up, t.row >= 0 ? 0 : t.x < 0 ? Math.PI / 2 : -Math.PI / 2);
         const at = (name: string, h: number) => {
           place[name].push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y, t.z), q, scale));
           y += h * t.s;
         };
-        const plinth = new THREE.Mesh(
-          new THREE.BoxGeometry(6 * t.s, y + 90, 6 * t.s),
-          createStylizedMaterial({ color: 0x6b4a5e })
-        );
-        plinth.position.set(t.x, (y - 90) / 2, t.z);
-        this.group.add(plinth);
         at('facade_base', heights.base);
         for (let f = 0; f < t.floors; f++) at('facade_floor', heights.floor);
         at('facade_roof', heights.roof);
@@ -330,6 +459,31 @@ export class SkylineBiome implements Biome {
         if (list.length) this.group.add(instanceAll(mod(name), list));
       }
     }).catch(() => undefined);
+  }
+
+  /** Glass skywalks between a few neighbouring mid-band towers. */
+  private buildSkywalks(spots: KitTower[]) {
+    const mat = createStylizedMaterial({ color: 0xd8c3cf, emissive: 0xffc890, emissiveIntensity: 0.35 });
+    const railMat = createStylizedMaterial({ color: 0x3a3448 });
+    const band = spots.filter((t) => t.row >= 0 && Math.abs(t.x) > 22);
+    let built = 0;
+    for (let i = 0; i < band.length && built < 3; i++) {
+      const a = band[i];
+      const b = band.find((o) => o !== a && o.row === a.row && o.x > a.x && o.x - a.x < 18);
+      if (!b || Math.sign(a.x) !== Math.sign(b.x)) continue;
+      const y = Math.min(a.top, b.top) - 6;
+      const len = b.x - a.x;
+      const walk = new THREE.Group();
+      walk.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2);
+      walk.rotation.y = -Math.atan2(b.z - a.z, len);
+      const tube = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(len, b.z - a.z), 2.4, 3.2), mat);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(len, b.z - a.z), 0.3, 3.6), railMat);
+      roof.position.y = 1.35;
+      walk.add(tube, roof);
+      walk.name = `skywalk_${built}`;
+      this.group.add(walk);
+      built++;
+    }
   }
 
   private buildBillboard() {
@@ -347,6 +501,8 @@ export class SkylineBiome implements Biome {
     screen.castShadow = true;
     g.add(screen);
     g.position.set(9.5, 0, -15);
+    // Yaw first, then tip around its own feet (rotation.x) when hit.
+    g.rotation.order = 'YXZ';
     g.rotation.y = -0.35;
     this.billboard = g;
     this.group.add(g);
@@ -426,6 +582,32 @@ export class SkylineBiome implements Biome {
 
   public update(delta: number) {
     this.time += delta;
+    this.burst.update(delta);
+    this.mistSea?.update(delta);
+
+    // Water tower: wobble on its legs and spray from a burst seam.
+    if (this.waterTankTimer > 0) {
+      this.waterTankTimer -= delta;
+      const t = Math.max(0, this.waterTankTimer) / 1.8;
+      this.waterTank.rotation.z = Math.sin(this.time * 26) * 0.07 * t;
+      this.waterTank.rotation.x = Math.cos(this.time * 21) * 0.04 * t;
+      if (t > 0.15) {
+        const seam = this.waterTank.position.clone().add(new THREE.Vector3(1.9, 5.2, 1.2));
+        this.burst.emit(seam, { count: 4, color: 0x8fd6ff, color2: 0xeaf8ff, speed: 7, direction: new THREE.Vector3(1, 0.5, 0.7), spread: 0.22, gravity: 11, life: 1.1, size: 0.22 });
+      }
+      if (this.waterTankTimer <= 0) this.waterTank.rotation.set(0, 0, 0);
+    }
+
+    // Billboard tip-over: damped spring back to upright.
+    if (this.billboardTip !== 0 || this.billboardTipVel !== 0) {
+      this.billboardTipVel += (-38 * this.billboardTip - 3.2 * this.billboardTipVel) * delta;
+      this.billboardTip = Math.max(-0.6, this.billboardTip + this.billboardTipVel * delta);
+      if (Math.abs(this.billboardTip) < 0.002 && Math.abs(this.billboardTipVel) < 0.01) {
+        this.billboardTip = 0;
+        this.billboardTipVel = 0;
+      }
+      this.billboard.rotation.x = this.billboardTip;
+    }
     const blink = Math.sin(this.time * 4) > 0.2;
     this.beacons.forEach((b, i) => {
       (b.material as THREE.SpriteMaterial).opacity = blink !== (i % 2 === 0) ? 1 : 0.15;
