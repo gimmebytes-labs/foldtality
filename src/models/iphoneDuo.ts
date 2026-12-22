@@ -243,6 +243,9 @@ export class IPhoneDuoModel {
           mat.transparent = true;
           mat.opacity = 0.8;
           m.material = mat;
+          // With the L3 front key light the orbiting plates threw hard slabs of shadow across the
+          // phone's back and hid its shape (GIMME-88).
+          m.castShadow = false;
         }
       });
       this.overlay.add(shield);
