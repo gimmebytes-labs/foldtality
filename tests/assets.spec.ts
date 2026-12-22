@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 const props = JSON.parse(readFileSync(new URL('../public/assets/props/props.json', import.meta.url), 'utf8')).props as Record<string, { file: string }>;
 const HARD_SURFACE = ['iphone_duo', 'apple_park_ring', 'keynote_stage', 'skyline_kit', 'folding_table'].map((n) => `/assets/${n}.glb`);
 const ALL_ASSETS = [...HARD_SURFACE, ...Object.values(props).map((p) => p.file)];
+const LEVEL_IDS = ['backyard-blitz', 'skyline-express', 'one-more-thing'];
 
 /** Collects page errors, console errors and failed requests (404s etc.). */
 function watch(page: Page) {
@@ -33,8 +34,8 @@ test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
     expect(ALL_ASSETS).toHaveLength(25);
     const problems = watch(page);
     await start(page);
-    for (const level of [1, 2, 3]) {
-      if (level > 1) {
+    for (const level of LEVEL_IDS) {
+      if (level !== LEVEL_IDS[0]) {
         await page.evaluate((l) => {
           (window as any).__foldtality_progress.unlockAll();
           (window as any).__foldtality_game.startCampaignLevel(l);
@@ -54,7 +55,7 @@ test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
     await start(page);
     await page.evaluate(() => {
       (window as any).__foldtality_progress.unlockAll();
-      (window as any).__foldtality_game.startCampaignLevel(3);
+      (window as any).__foldtality_game.startCampaignLevel('one-more-thing');
     });
     await settle(page);
     const r = await page.evaluate(() => {
@@ -130,8 +131,8 @@ test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
       });
       return { layers, mist };
     });
-    for (const level of [1, 2, 3]) {
-      if (level > 1) {
+    for (const level of LEVEL_IDS) {
+      if (level !== LEVEL_IDS[0]) {
         await page.evaluate((l) => {
           (window as any).__foldtality_progress.unlockAll();
           (window as any).__foldtality_game.startCampaignLevel(l);

@@ -71,7 +71,7 @@ export class BossEncounter {
     if (!bird) return;
     const boss = new BossController(h.scene, h.fx, bird, new THREE.Vector3(0, 1.26, 0));
     boss.onPhaseChange = (phase) => {
-      h.environment.applePark.setAlertLevel(phase - 1);
+      h.environment.peekBiome('applePark')?.setAlertLevel(phase - 1);
       h.emit({ type: 'boss-phase', phase });
       h.emit({ type: 'banner', title: PHASE_INFO[phase].name.toUpperCase(), sub: PHASE_INFO[phase].hint, tone: 'boss', duration: 3000 });
       h.rig.addTrauma(0.6);
@@ -175,7 +175,7 @@ export class BossEncounter {
     for (let i = 0; i < 3; i++) {
       h.schedule(() => confetti({ particleCount: 160, spread: 120, startVelocity: 55, origin: { x: 0.2 + i * 0.3, y: 0.55 }, colors: ['#ff2d55', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff'] }), 600 + i * 450);
     }
-    h.environment.applePark.setAlertLevel(2);
+    h.environment.peekBiome('applePark')?.setAlertLevel(2);
     h.emit({ type: 'banner', title: 'F O L D T A L I T Y', sub: 'The iPhone Duo has been folded. Permanently.', tone: 'gold', points: 'BOSS DEFEATED', duration: 4200 });
   }
 }

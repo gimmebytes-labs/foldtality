@@ -5,7 +5,17 @@ import { ASSETS, boundsOf, modelLoader } from '../assetLoader';
 import { SkylineBiome } from './biomes/skyline';
 import { AppleParkBiome } from './biomes/applePark';
 import { GardenBiome } from './biomes/garden';
-import type { SpecialTarget } from './biomes/types';
+import type { Biome, SpecialTarget } from './biomes/types';
+import type { BiomeKey } from '../levels';
+
+/** Biome classes per key. Instances are built on first entry, not at app start. */
+const BIOME_FACTORIES = {
+  garden: () => new GardenBiome(),
+  skyline: () => new SkylineBiome(),
+  applePark: () => new AppleParkBiome()
+} satisfies Record<BiomeKey, () => Biome>;
+
+type BiomeOf<K extends BiomeKey> = ReturnType<(typeof BIOME_FACTORIES)[K]>;
 
 
 // High-Resolution Procedural Canvas Texture for O'Reilly Parody Book 1 (Level 1: Garden)
@@ -174,13 +184,12 @@ function createPostItTexture(): THREE.CanvasTexture {
 export class Environment {
   public scene: THREE.Scene;
   public tablePosition: THREE.Vector3 = new THREE.Vector3(0, 1.2, 0);
-  public currentLevel: number = 1;
+  /** Biome currently shown (null before the first `setBiome`). */
+  public currentBiome: BiomeKey | null = null;
 
   // Root Environment Groups for Seamless Biome Switching
   public commonTableGroup: THREE.Group = new THREE.Group();
-  public garden: GardenBiome;
-  public skyline: SkylineBiome;
-  public applePark: AppleParkBiome;
+  private biomes: { [K in BiomeKey]?: BiomeOf<K> } = {};
 
   // Table Props Level 1 (Garden)
   private mugGroup: THREE.Group | null = null;
@@ -189,7 +198,7 @@ export class Environment {
   private steamPuffs: THREE.Mesh[] = [];
 
   // Kitchen Aluminium Foil Roll Box on table (unlocked at score threshold)
-  private foilBox: THREE.Mesh | null = null;
+  private foilBox: THREE.Object3D | null = null;
   private foilLip: THREE.Mesh | null = null;
 
   constructor(scene: THREE.Scene) {
@@ -199,17 +208,39 @@ export class Environment {
 
     this.buildTableBase();
     this.buildTableProps();
-
-    this.garden = new GardenBiome();
-    this.scene.add(this.garden.group);
-
-    this.skyline = new SkylineBiome();
-    this.scene.add(this.skyline.group);
-    this.applePark = new AppleParkBiome();
-    this.scene.add(this.applePark.group);
-
-    this.setLevel(1);
   }
+
+  /** The biome for `key`, built (and added to the scene, hidden) on first use. */
+  public biome<K extends BiomeKey>(key: K): BiomeOf<K> {
+    const built = this.biomes as Partial<Record<BiomeKey, Biome>>;
+    let b = built[key];
+    if (!b) {
+      b = BIOME_FACTORIES[key]();
+      b.group.visible = false;
+      this.scene.add(b.group);
+      built[key] = b;
+    }
+    return b as BiomeOf<K>;
+  }
+
+  /** The biome for `key` if it has been built already (never builds). */
+  public peekBiome<K extends BiomeKey>(key: K): BiomeOf<K> | undefined {
+    return (this.biomes as Partial<Record<BiomeKey, Biome>>)[key] as BiomeOf<K> | undefined;
+  }
+
+  /** Keys of the biomes built so far (lazy-build bookkeeping, tests). */
+  public get builtBiomes(): BiomeKey[] {
+    return (Object.keys(this.biomes) as BiomeKey[]);
+  }
+
+  private get active(): Biome | undefined {
+    return this.currentBiome ? this.peekBiome(this.currentBiome) : undefined;
+  }
+
+  /** Named accessors (tests, biome-specific gags). Building on access keeps them always valid. */
+  get garden(): GardenBiome { return this.biome('garden'); }
+  get skyline(): SkylineBiome { return this.biome('skyline'); }
+  get applePark(): AppleParkBiome { return this.biome('applePark'); }
 
   // Universal Table Base shared across biomes
   private buildTableBase() {
@@ -413,28 +444,55 @@ export class Environment {
     this.commonTableGroup.add(appleGroup);
     this.swapTableProp(appleGroup, ASSETS.props.table_apple, 1.6, [appleMesh, appleStem, biteMesh], 0.6);
 
-    // Kitchen Aluminium Foil Roll Box
-    const foilBoxGeo = new THREE.BoxGeometry(0.55, 0.08, 0.08);
-    const foilBoxMat = createStylizedMaterial({ color: 0x2c3e50 });
-    const foilBox = new THREE.Mesh(foilBoxGeo, foilBoxMat);
-    foilBox.position.set(-0.68, 1.245, -0.45);
+    // Kitchen aluminium foil carton (shown once foil is unlocked): teal carton with a cream label
+    // band, rounded silver roll ends and a crinkled foil lip hanging out of the tear-off slot.
+    const foilBox = new THREE.Group();
+    foilBox.name = 'foil_box';
+    foilBox.position.set(-0.68, 1.205, -0.45);
     foilBox.rotation.y = 0.2;
-    foilBox.castShadow = true;
-    foilBox.visible = false;
+    const cartonMat = createStylizedMaterial({ color: 0x2b8780 });
+    const labelMat = createStylizedMaterial({ color: 0xfff1d6 });
+    const stripeMat = createStylizedMaterial({ color: 0xf5b73b });
+    const silverMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: 0.28, metalness: 0.9 });
+    const carton = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.085, 0.09), cartonMat);
+    carton.position.y = 0.0425;
+    carton.castShadow = true;
+    carton.receiveShadow = true;
+    const label = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.092), labelMat);
+    label.position.set(-0.04, 0.042, 0);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.01, 0.093), stripeMat);
+    stripe.position.set(-0.04, 0.02, 0);
+    foilBox.add(carton, label, stripe);
+    for (const side of [-1, 1]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 16), silverMat);
+      cap.rotation.z = Math.PI / 2;
+      cap.position.set(side * 0.278, 0.044, 0);
+      foilBox.add(cap);
+    }
     this.commonTableGroup.add(foilBox);
+    foilBox.visible = false;
     this.foilBox = foilBox;
 
-    const foilLipGeo = new THREE.PlaneGeometry(0.52, 0.06);
-    foilLipGeo.rotateX(-Math.PI / 2);
+    // Crinkled foil lip: a slightly bent, faceted strip coming out of the lid slot.
+    const foilLipGeo = new THREE.PlaneGeometry(0.5, 0.07, 10, 2);
+    const lp = foilLipGeo.attributes.position;
+    for (let i = 0; i < lp.count; i++) {
+      const x = lp.getX(i);
+      lp.setZ(i, Math.sin(x * 38) * 0.004 + (lp.getY(i) < 0 ? -0.006 : 0.004));
+    }
+    foilLipGeo.computeVertexNormals();
+    foilLipGeo.rotateX(-Math.PI / 2.6);
     const foilLipMat = new THREE.MeshStandardMaterial({
       color: 0xecf0f1,
       roughness: 0.25,
       metalness: 0.95,
-      flatShading: true
+      flatShading: true,
+      side: THREE.DoubleSide
     });
     const foilLip = new THREE.Mesh(foilLipGeo, foilLipMat);
-    foilLip.position.set(-0.68, 1.288, -0.41);
+    foilLip.position.set(-0.68 + Math.sin(0.2) * 0.06, 1.29, -0.45 + Math.cos(0.2) * 0.06);
     foilLip.rotation.y = 0.2;
+    foilLip.castShadow = true;
     foilLip.visible = false;
     this.commonTableGroup.add(foilLip);
     this.foilLip = foilLip;
@@ -534,35 +592,30 @@ export class Environment {
 
 
   public getSpecialTargets(): SpecialTarget[] {
-    if (this.currentLevel === 1) return this.garden.specialTargets;
-    if (this.currentLevel === 2) return this.skyline.specialTargets;
-    if (this.currentLevel === 3) return this.applePark.specialTargets;
-    return [];
+    return this.active?.specialTargets ?? [];
   }
 
-  /** Switch biome visibility. Atmosphere (sky, fog, lights, grade) is applied by the game. */
-  public setLevel(levelId: number) {
-    this.currentLevel = levelId;
-    this.garden.group.visible = levelId === 1;
-    this.skyline.group.visible = levelId === 2;
-    this.applePark.group.visible = levelId === 3;
+  /**
+   * Show the biome of a level (building it on first entry) and hide the others.
+   * Atmosphere (sky, fog, lights, grade) is applied by the game.
+   */
+  public setBiome(key: BiomeKey) {
+    const next = this.biome(key);
+    for (const b of Object.values(this.biomes) as Biome[]) b.group.visible = b === next;
+    this.currentBiome = key;
   }
 
   /** Garden gags that other systems trigger (overkill misses, airliner hits). */
   public triggerCarAlarm() {
-    if (this.currentLevel === 1) this.garden.triggerCarAlarm();
+    if (this.currentBiome === 'garden') this.garden.triggerCarAlarm();
   }
 
   public triggerFaintingSheep() {
-    if (this.currentLevel === 1) this.garden.triggerFaintingSheep();
+    if (this.currentBiome === 'garden') this.garden.triggerFaintingSheep();
   }
 
   public update(delta: number) {
     this.updateTableProps(delta);
-    if (this.currentLevel === 1) this.garden.update(delta);
-    if (this.currentLevel === 2) this.skyline.update(delta);
-    if (this.currentLevel === 3) this.applePark.update(delta);
-
-
+    this.active?.update(delta);
   }
 }
