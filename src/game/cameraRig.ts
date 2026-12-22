@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/** Aim-camera tilt per degree of throw pitch (GIMME-88: was 0.85, targets hid behind the HUD). */
+const AIM_CAM_PITCH_FACTOR = 0.7;
+
 export type CameraMode = 'folding' | 'aiming' | 'flying';
 
 /** Everything the rig needs to know about the game for one frame. */
@@ -128,7 +131,9 @@ export class CameraRig {
       lerp = 0.18;
     } else if (ctx.phase === 'aiming' || ctx.phase === 'flying') {
       this.targetCamPos.copy(this.aimCamPos);
-      const pr = THREE.MathUtils.degToRad(ctx.pitchDeg * 0.85);
+      // The camera tilts less than the throw: at the default 32° throw it looks ~22° up, so
+      // the low Level 1 birds (8-19° above the eye) clear the HUD and the boss stays below its bar.
+      const pr = THREE.MathUtils.degToRad(ctx.pitchDeg * AIM_CAM_PITCH_FACTOR);
       const yr = THREE.MathUtils.degToRad(ctx.yawDeg);
       this.targetCamLookAt.set(
         this.aimCamPos.x - Math.sin(yr) * Math.cos(pr) * 25,
