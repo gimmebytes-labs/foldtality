@@ -81,7 +81,7 @@ Die GLBs sind Draco-komprimiert. `src/assetLoader.ts` braucht dafür einen `DRAC
 
 ## Farben nachziehen
 
-Alle Farben, Roughness- und Emissive-Werte stehen in `palette.json`. Wert ändern und `make assets` neu laufen lassen, dann sind alle Modelle aktualisiert. Die Materialnamen (`ft_<key>`) bleiben dabei stabil.
+Alle Farben, Roughness- und Emissive-Werte stehen in `palette.json`. Seit GIMME-86 ist sie auf Stil A („Warmes Tidepost-Spielzeug-Diorama“) und die 18 fal.ai-Props abgestimmt: Creme, Koralle, Salbei, gedecktes Petrol, Terrakotta und weiches Anthrazit statt Schwarz. Die Keys bleiben gleich, auch wo der Name nicht mehr passt (`roof_plum` ist jetzt Terrakotta). Wert ändern und `make assets` neu laufen lassen, dann sind alle Modelle aktualisiert. Die Materialnamen (`ft_<key>`) bleiben dabei stabil.
 
 ## GPU-Verify (`scripts/gpu-verify.mjs`)
 
