@@ -1,11 +1,23 @@
 import * as THREE from 'three';
-import { createStylizedMaterial } from '../materials';
+import { boostRim, createStylizedMaterial } from '../materials';
+import { ASSETS, ensurePlanarUv, modelLoader } from '../assetLoader';
+
+export type DuoPhase = 1 | 2 | 3;
 
 export class IPhoneDuoModel {
   public rootGroup: THREE.Group;
+  /** Sibling of rootGroup that does not turn with the hinge (holds the orbiting shield). */
+  public overlay = new THREE.Group();
   public leftHalf: THREE.Group;
   public rightHalf: THREE.Group;
   public hingeMesh: THREE.Mesh;
+  /** Named parts of iphone_duo.glb, null until (or unless) the GLB has loaded. */
+  public shield: THREE.Object3D | null = null;
+  public weakRing: THREE.Mesh | null = null;
+  public heatFins: THREE.Mesh | null = null;
+  public glbLoaded = false;
+  public phase: DuoPhase = 1;
+  private partTime = 0;
   public screenMat: THREE.MeshBasicMaterial;
   public screenCanvas: HTMLCanvasElement;
   public screenCtx: CanvasRenderingContext2D;
@@ -176,6 +188,89 @@ export class IPhoneDuoModel {
 
     // Initial position: folded closed
     this.applyFoldAngle(this.currentFoldAngle);
+
+    modelLoader.load(ASSETS.iphoneDuo).then((glb) => this.adoptGlb(glb)).catch(() => undefined);
+  }
+
+  /**
+   * Swap the procedural phone for the bpy GLB. Its halves pivot on the hinge axis exactly
+   * like the procedural groups, so the GLB meshes move into leftHalf / rightHalf and every
+   * fold, flash and screen animation keeps working.
+   */
+  private adoptGlb(glb: THREE.Group) {
+    // Look every part up before re-parenting, so nothing is searched in the wrong tree.
+    const parts = new Map<string, THREE.Object3D>();
+    glb.traverse((o) => { if (o.name) parts.set(o.name, o); });
+    const find = (name: string) => parts.get(name);
+    const halfL = find('half_left');
+    const halfR = find('half_right');
+    const hinge = find('hinge_core');
+    if (!halfL || !halfR || !hinge) return;
+
+    const moveChildren = (from: THREE.Object3D, to: THREE.Group) => {
+      to.clear();
+      for (const child of [...from.children]) to.add(child);
+    };
+    moveChildren(halfL, this.leftHalf);
+    moveChildren(halfR, this.rightHalf);
+    for (const child of [...this.rootGroup.children]) {
+      if (child !== this.leftHalf && child !== this.rightHalf) child.removeFromParent();
+    }
+    this.rootGroup.add(hinge);
+    if ((hinge as THREE.Mesh).isMesh) this.hingeMesh = hinge as THREE.Mesh;
+
+    // Both screens share the canvas: left uses u 0–0.5, right u 0.5–1.
+    ([['screen_left', 0, 0.5], ['screen_right', 0.5, 1]] as const).forEach(([name, u0, u1]) => {
+      const screen = find(name) as THREE.Mesh | undefined;
+      if (!screen) return;
+      ensurePlanarUv(screen, u0, u1);
+      screen.material = this.screenMat;
+    });
+
+    const own = (mesh: THREE.Mesh | null) => {
+      if (mesh) mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
+      return mesh;
+    };
+    this.weakRing = own((find('phase2_weak_spot_ring') as THREE.Mesh) ?? null);
+    if (this.weakRing) this.rootGroup.add(this.weakRing);
+    this.heatFins = own((find('phase3_heat_fins') as THREE.Mesh) ?? null);
+    const shield = find('phase1_shield');
+    if (shield) {
+      shield.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          const mat = (m.material as THREE.MeshStandardMaterial).clone();
+          mat.transparent = true;
+          mat.opacity = 0.8;
+          m.material = mat;
+        }
+      });
+      this.overlay.add(shield);
+      this.shield = shield;
+    }
+
+    boostRim(this.rootGroup);
+    this.glbLoaded = true;
+    this.setPhase(this.phase);
+  }
+
+  /** Show the parts of the current boss phase: shield (1), weak-spot ring (2+), heat fins (3). */
+  public setPhase(phase: DuoPhase) {
+    this.phase = phase;
+    if (this.shield) this.shield.visible = phase === 1;
+    if (this.weakRing) this.weakRing.visible = phase >= 2;
+    if (this.heatFins) this.heatFins.visible = phase === 3;
+  }
+
+  /** Brightness of the GLB shield plates (BossController flashes it on deflects). */
+  public setShieldGlow(opacity: number) {
+    this.shield?.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.isMeshStandardMaterial) {
+        m.opacity = THREE.MathUtils.clamp(0.45 + opacity, 0.45, 1);
+        m.emissiveIntensity = 0.6 + opacity * 3;
+      }
+    });
   }
 
   private createAppleLogoMesh(material: THREE.Material): THREE.Group {
@@ -480,6 +575,17 @@ export class IPhoneDuoModel {
   }
 
   public update(delta: number) {
+    this.partTime += delta;
+    if (this.weakRing?.visible) {
+      const m = this.weakRing.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 1.4 + Math.sin(this.partTime * 9) * 0.8;
+      this.weakRing.rotation.z += delta * 2.5;
+    }
+    if (this.heatFins?.visible) {
+      const m = this.heatFins.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 1.2 + Math.abs(Math.sin(this.partTime * 14)) * 1.6;
+    }
+
     // Smooth fold angle animation toward targetFoldAngle (snappy mechanical unfold)
     if (Math.abs(this.currentFoldAngle - this.targetFoldAngle) > 0.005) {
       this.applyFoldAngle(THREE.MathUtils.lerp(this.currentFoldAngle, this.targetFoldAngle, Math.min(1.0, delta * 5.0)));

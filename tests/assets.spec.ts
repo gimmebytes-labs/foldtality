@@ -1,0 +1,145 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const props = JSON.parse(readFileSync(new URL('../public/assets/props/props.json', import.meta.url), 'utf8')).props as Record<string, { file: string }>;
+const HARD_SURFACE = ['iphone_duo', 'apple_park_ring', 'keynote_stage', 'skyline_kit', 'folding_table'].map((n) => `/assets/${n}.glb`);
+const ALL_ASSETS = [...HARD_SURFACE, ...Object.values(props).map((p) => p.file)];
+
+/** Collects page errors, console errors and failed requests (404s etc.). */
+function watch(page: Page) {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+  page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
+  page.on('requestfailed', (r) => problems.push(`failed: ${r.url()}`));
+  return problems;
+}
+
+async function start(page: Page) {
+  await page.goto('/');
+  await page.locator('#intro-start-btn').click();
+  await expect.poll(() => page.evaluate(() => !!(window as any).__foldtality_game)).toBe(true);
+}
+
+const settle = (page: Page) => page.evaluate(async () => {
+  const a = (window as any).__foldtality_assets;
+  await a.settled();
+  return a.report() as Record<string, string>;
+});
+
+test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
+  test('all 23 GLBs load via DRACOLoader in all 3 levels without 404s or console errors', async ({ page }) => {
+    test.setTimeout(150_000);
+    expect(ALL_ASSETS).toHaveLength(23);
+    const problems = watch(page);
+    await start(page);
+    for (const level of [1, 2, 3]) {
+      if (level > 1) {
+        await page.evaluate((l) => {
+          (window as any).__foldtality_progress.unlockAll();
+          (window as any).__foldtality_game.startCampaignLevel(l);
+        }, level);
+      }
+      const report = await settle(page);
+      expect(Object.entries(report).filter(([, s]) => s !== 'loaded')).toEqual([]);
+      await page.waitForTimeout(300);
+    }
+    const report = await settle(page);
+    const loaded = Object.keys(report).map((u) => new URL(u, 'http://x').pathname);
+    for (const asset of ALL_ASSETS) expect(loaded, asset).toContain(asset);
+    expect(problems).toEqual([]);
+  });
+
+  test('iPhone Duo GLB: hinge halves drive the fold, phase parts follow the boss phases', async ({ page }) => {
+    await start(page);
+    await page.evaluate(() => {
+      (window as any).__foldtality_progress.unlockAll();
+      (window as any).__foldtality_game.startCampaignLevel(3);
+    });
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const b = (window as any).__foldtality_game.boss;
+      const m = b.boss.iphoneDuoModel;
+      const names: string[] = [];
+      m.rootGroup.traverse((o: any) => names.push(o.name));
+      const out: any = {
+        loaded: m.glbLoaded,
+        names,
+        p1: { shield: m.shield.visible, ring: m.weakRing.visible, fins: m.heatFins.visible },
+        foldBefore: m.leftHalf.rotation.y
+      };
+      b.boss.health = 7; b.syncPhase();
+      out.p2 = { shield: m.shield.visible, ring: m.weakRing.visible, fins: m.heatFins.visible, target: m.targetFoldAngle };
+      b.boss.health = 3; b.syncPhase();
+      out.p3 = { shield: m.shield.visible, ring: m.weakRing.visible, fins: m.heatFins.visible };
+      for (let i = 0; i < 120; i++) m.update(1 / 30);
+      out.foldAfter = m.leftHalf.rotation.y;
+      return out;
+    });
+    expect(r.loaded).toBe(true);
+    for (const n of ['half_left_body', 'half_right_body', 'hinge_core', 'phase3_heat_fins', 'phase2_weak_spot_ring', 'screen_left', 'screen_right']) {
+      expect(r.names).toContain(n);
+    }
+    expect(r.p1).toEqual({ shield: true, ring: false, fins: false });
+    expect(r.p2).toMatchObject({ shield: false, ring: true, fins: false, target: 0 });
+    expect(r.p3).toEqual({ shield: false, ring: true, fins: true });
+    expect(r.foldBefore).toBeGreaterThan(1);
+    expect(Math.abs(r.foldAfter)).toBeLessThan(0.05);
+  });
+
+  test('garden: kettle grill lid opens on its hinge, sheep faints onto its side', async ({ page }) => {
+    await start(page);
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const g = (window as any).__foldtality_game;
+      const garden = g.environment.garden;
+      const lid = g.scene.getObjectByName('kettle_grill_lid_hinge');
+      const out: any = { hinge: !!lid, lidChild: lid?.children[0]?.name };
+      garden.hitGrill();
+      for (let i = 0; i < 20; i++) garden.update(1 / 30);
+      out.lidOpen = lid.rotation.x;
+      garden.triggerFaintingSheep();
+      for (let i = 0; i < 12; i++) garden.update(1 / 30);
+      const sheep = garden.sheepFlock[0];
+      out.sheep = { state: sheep.state, roll: sheep.body.rotation.z, y: sheep.body.position.y, glb: sheep.body.children.length };
+      return out;
+    });
+    expect(r.hinge).toBe(true);
+    expect(r.lidChild).toBe('kettle_grill_lid');
+    expect(r.lidOpen).toBeLessThan(-0.8);
+    expect(r.sheep.state).toBe('down');
+    expect(r.sheep.roll).toBeCloseTo(Math.PI / 2, 2);
+    // Lying on its side: body centre at half the sheep's width, i.e. resting on the grass.
+    expect(r.sheep.y).toBeCloseTo(0.43, 1);
+    expect(r.sheep.glb).toBe(1);
+  });
+
+  test('every level has a soft layered horizon with mist', async ({ page }) => {
+    await start(page);
+    const count = async () => page.evaluate(() => {
+      const g = (window as any).__foldtality_game;
+      let layers = 0;
+      let mist = 0;
+      g.scene.traverse((o: any) => {
+        if (!o.userData?.horizon) return;
+        let v = true;
+        for (let p = o; p; p = p.parent) v = v && p.visible;
+        if (!v) return;
+        if (o.name.startsWith('horizon_layer')) layers++;
+        if (o.name.startsWith('horizon_mist')) mist++;
+      });
+      return { layers, mist };
+    });
+    for (const level of [1, 2, 3]) {
+      if (level > 1) {
+        await page.evaluate((l) => {
+          (window as any).__foldtality_progress.unlockAll();
+          (window as any).__foldtality_game.startCampaignLevel(l);
+        }, level);
+      }
+      const c = await count();
+      expect(c.layers, `level ${level}`).toBeGreaterThanOrEqual(2);
+      expect(c.mist, `level ${level}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+});

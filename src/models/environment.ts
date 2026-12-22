@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createStylizedMaterial, GOOSE_PALETTE } from '../materials';
 import { woodTexture } from '../textures';
+import { ASSETS, boundsOf, modelLoader } from '../assetLoader';
 import { SkylineBiome } from './biomes/skyline';
 import { AppleParkBiome } from './biomes/applePark';
 import { GardenBiome } from './biomes/garden';
@@ -214,6 +215,7 @@ export class Environment {
   private buildTableBase() {
     const woodMat = createStylizedMaterial({ color: GOOSE_PALETTE.tableWood, map: woodTexture() });
     const darkWoodMat = createStylizedMaterial({ color: GOOSE_PALETTE.tableLegs });
+    const placeholder: THREE.Object3D[] = [];
 
     // Tabletop planks
     const plankWidth = 0.45;
@@ -226,6 +228,7 @@ export class Environment {
       plank.castShadow = true;
       plank.receiveShadow = true;
       this.commonTableGroup.add(plank);
+      placeholder.push(plank);
     }
 
     // Table legs
@@ -241,6 +244,7 @@ export class Environment {
       leg.position.set(lx, ly, lz);
       leg.castShadow = true;
       this.commonTableGroup.add(leg);
+      placeholder.push(leg);
     });
 
     // Cross braces
@@ -250,6 +254,13 @@ export class Environment {
     const braceR = new THREE.Mesh(braceGeo, darkWoodMat);
     braceR.position.set(0.95, 0.3, 0);
     this.commonTableGroup.add(braceL, braceR);
+    placeholder.push(braceL, braceR);
+
+    // bpy folding table (top exactly at 1.20 m, same footprint as the planks) replaces the
+    // procedural planks once it has loaded.
+    modelLoader.swapIn(this.commonTableGroup, ASSETS.foldingTable, (table) => {
+      table.name = 'folding_table';
+    }, placeholder);
 
     // Origami dark green cutting mat on table for contrast with bright white paper
     const matGeo = new THREE.BoxGeometry(1.1, 0.006, 0.85);
@@ -300,6 +311,7 @@ export class Environment {
     }
     this.commonTableGroup.add(mugGroup);
     this.mugGroup = mugGroup;
+    this.swapTableProp(mugGroup, ASSETS.props.table_mug, 2.2, [mugMesh, handle, coffee], -Math.PI / 2);
 
     // Coffee stain ring on the honey wood table next to the mug
     const stainGeo = new THREE.RingGeometry(0.082, 0.098, 24);
@@ -348,6 +360,8 @@ export class Environment {
     spineMesh.position.set(-0.17, 0.029, 0);
     bookGroup.add(spineMesh);
     this.commonTableGroup.add(bookGroup);
+    // The parody cover stays readable as a decal on top of the GLB book.
+    this.swapTableProp(bookGroup, ASSETS.props.table_book, 1.9, [pagesMesh, coverMesh, spineMesh], 0, coverTex);
 
     // 3. 3M Yellow Post-it Note Pad with urgent TODO notes
     const postItGroup = new THREE.Group();
@@ -370,6 +384,7 @@ export class Environment {
     postItMesh.castShadow = true;
     postItGroup.add(postItMesh);
     this.commonTableGroup.add(postItGroup);
+    this.swapTableProp(postItGroup, ASSETS.props.table_postit, 2.0, [postItMesh], 0, postItTex);
 
     // 4. Parody Bitten Apple
     const appleGroup = new THREE.Group();
@@ -396,6 +411,7 @@ export class Environment {
     biteMesh.position.set(0.045, 0.075, 0.02);
     appleGroup.add(biteMesh);
     this.commonTableGroup.add(appleGroup);
+    this.swapTableProp(appleGroup, ASSETS.props.table_apple, 1.6, [appleMesh, appleStem, biteMesh], 0.6);
 
     // Kitchen Aluminium Foil Roll Box
     const foilBoxGeo = new THREE.BoxGeometry(0.55, 0.08, 0.08);
@@ -426,6 +442,39 @@ export class Environment {
   }
 
 
+
+  /**
+   * Replace a table prop's procedural meshes with its fal.ai GLB, scaled up to the game's
+   * slightly oversized table scale. An optional `decal` texture is laid on the prop's top
+   * face (parody book cover, TODO note).
+   */
+  private swapTableProp(
+    group: THREE.Group,
+    url: string,
+    scale: number,
+    placeholder: THREE.Object3D[],
+    rotY = 0,
+    decal?: THREE.Texture
+  ) {
+    modelLoader.swapIn(group, url, (model) => {
+      model.scale.setScalar(scale);
+      model.rotation.y = rotY;
+      if (!decal) return;
+      const box = boundsOf(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(size.x * 0.86, size.z * 0.86),
+        new THREE.MeshStandardMaterial({ map: decal, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 })
+      );
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(center.x, box.max.y + 0.002, center.z);
+      plane.receiveShadow = true;
+      plane.name = 'table_prop_decal';
+      // Lives in the group (not the scaled model) so the decal keeps its own size.
+      group.add(plane);
+    }, placeholder);
+  }
 
   // Reveal or hide aluminium foil dispenser box on table based on unlock state
   public setFoilUnlocked(unlocked: boolean) {

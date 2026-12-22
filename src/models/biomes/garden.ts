@@ -1,20 +1,28 @@
 import * as THREE from 'three';
 import { sound } from '../../sound';
 import { createStylizedMaterial, GOOSE_PALETTE } from '../../materials';
-import { modelLoader } from '../../assetLoader';
+import { ASSETS, modelLoader } from '../../assetLoader';
 import { grassTexture } from '../../textures';
+import { buildHorizon } from '../horizon';
 import type { Biome, SpecialTarget } from './types';
 
 interface OrigamiSheep {
+  /** Stands on the grass and carries the heading. */
   group: THREE.Group;
-  headGroup?: THREE.Group;
-  legs?: THREE.Mesh[];
+  /** Pivot at the sheep's belly centre: the faint rolls this onto its side. */
+  body: THREE.Group;
   state: 'grazing' | 'fainting' | 'down' | 'recovering';
   timer: number;
-  baseY: number;
-  baseRotY: number;
   chewPhase: number;
 }
+
+/** sheep.glb: 0.69 × 0.90 × 0.79 m at scale 1. Game scale makes it a chunky toy sheep. */
+const SHEEP_SCALE = 1.25;
+const SHEEP_HEIGHT = 0.9 * SHEEP_SCALE;
+const SHEEP_HALF_WIDTH = 0.344 * SHEEP_SCALE;
+/** kettle_grill.glb is 1.0 m tall; at 1.3 the rim sits where the old procedural bowl was (0.92 m). */
+const GRILL_SCALE = 1.3;
+const GRILL_LID_OPEN = -1.05;
 
 /** Level 1: English back garden with the neighbor's house, car, cat, grill and fainting sheep. */
 export class GardenBiome implements Biome {
@@ -24,6 +32,8 @@ export class GardenBiome implements Biome {
   // Sneaky Neighbor Cat (Level 1)
   private catGroup: THREE.Group | null = null;
   private catTail: THREE.Mesh | null = null;
+  private catBody: THREE.Group | null = null;
+  private catTime = 0;
   private catDirection: number = 1;
   private catState: 'stalking' | 'startled' = 'stalking';
   private catStartledTimer: number = 0;
@@ -31,7 +41,9 @@ export class GardenBiome implements Biome {
 
   // Neighbor BBQ Grill (Level 1)
   private grillGroup: THREE.Group | null = null;
-  private grillLid: THREE.Mesh | null = null;
+  /** Lid pivot (hinged at the back rim); rotation.x < 0 opens it. */
+  private grillLid: THREE.Object3D | null = null;
+  private grillLidTarget = 0;
   private grillFlame: THREE.Mesh | null = null;
   private grillSmokePuffs: THREE.Mesh[] = [];
   private grillHitTimer: number = 0;
@@ -79,6 +91,19 @@ export class GardenBiome implements Biome {
     ground.receiveShadow = true;
     this.group.add(ground);
 
+    // 2. Soft Tidepost horizon: three rolling hill layers fading into the haze hide the
+    //    edge of the lawn plane (which rises to ~5 m at 150 m).
+    this.group.add(buildHorizon({
+      style: 'hills',
+      mistColor: 0xb4daf3,
+      mistHeight: 16,
+      layers: [
+        { radius: 140, height: 18, color: 0x6f9f5c, seed: 11 },
+        { radius: 195, height: 30, color: 0x7fa889, seed: 23 },
+        { radius: 265, height: 46, color: 0x8db2ad, seed: 37 }
+      ]
+    }));
+
     // 3. Low-Poly Trees in the background
     const treePositions = [
       [-36, 0, -26],
@@ -101,25 +126,23 @@ export class GardenBiome implements Biome {
     this.createDaisies();
   }
 
-  // Neighbor house, garage driveway, red car with blinkers and wobbly fence
-    // Neighbor house, garage driveway, stylized sedan with blinkers
+  // Neighbor cottage, gravel driveway and the neighbor's car with hazard blinkers
   private buildNeighborProperty() {
     const houseGroup = new THREE.Group();
     houseGroup.position.set(-25, 0, -28);
 
-    // High-Quality Stylized Suburban Cottage
-    modelLoader.load('/models/building-type-a.glb').then((house) => {
-      house.scale.set(14.0, 14.0, 14.0);
-      house.position.set(0, 0, 0);
-      house.rotation.y = Math.PI * 0.5;
-      houseGroup.add(house);
-    }).catch(() => {
-      const houseGeo = new THREE.BoxGeometry(16, 8, 12);
-      const houseMat = createStylizedMaterial({ color: GOOSE_PALETTE.plasterWall });
-      const house = new THREE.Mesh(houseGeo, houseMat);
-      house.position.set(0, 4, 0);
-      houseGroup.add(house);
-    });
+    // fal.ai cottage (6.7 × 7.5 × 4.6 m), scaled up to a proper two-storey house that
+    // turns its front door towards the table.
+    const houseBox = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 8, 12),
+      createStylizedMaterial({ color: GOOSE_PALETTE.plasterWall })
+    );
+    houseBox.position.set(0, 4, 0);
+    houseGroup.add(houseBox);
+    modelLoader.swapIn(houseGroup, ASSETS.props.neighbor_cottage, (house) => {
+      house.scale.setScalar(1.75);
+      house.rotation.y = 0.55;
+    }, [houseBox]);
 
     // Driveway gravel patch
     const driveGeo = new THREE.PlaneGeometry(10, 16);
@@ -135,19 +158,18 @@ export class GardenBiome implements Biome {
     carGroup.position.set(13, 0.05, 4);
     carGroup.rotateY(-Math.PI * 0.15);
 
-    modelLoader.load('/models/sedan.glb').then((car) => {
-      car.scale.set(2.3, 2.3, 2.3);
-      car.rotation.y = Math.PI;
-      carGroup.add(car);
+    // fal.ai car: 2.0 × 1.9 × 3.8 m, nose +Z. 1.2 keeps the old sedan's 4.6 m length.
+    modelLoader.swapIn(carGroup, ASSETS.props.neighbor_car, (car) => {
+      car.scale.setScalar(1.2);
     });
 
     // Hazard Blinkers for car alarm
     const blinkerGeo = new THREE.BoxGeometry(0.35, 0.2, 0.15);
     const blinkerPositions = [
-      [-1.1, 0.75, 2.2],
-      [1.1, 0.75, 2.2],
-      [-1.1, 0.75, -2.2],
-      [1.1, 0.75, -2.2]
+      [-1.0, 0.8, 2.25],
+      [1.0, 0.8, 2.25],
+      [-1.0, 0.8, -2.25],
+      [1.0, 0.8, -2.25]
     ];
     this.carBlinkers = [];
     blinkerPositions.forEach(([bx, by, bz]) => {
@@ -197,21 +219,23 @@ export class GardenBiome implements Biome {
       sheepGroup.position.set(cfg.x, 0.05, cfg.z);
       sheepGroup.rotateY(cfg.rotY);
 
-      modelLoader.load('/models/sheep.glb').then((model) => {
-        model.scale.set(0.42, 0.42, 0.42);
-        model.rotation.y = Math.PI;
-        model.position.y = -0.4;
-        sheepGroup.add(model);
+      // The faint rolls the body around its centre (not its feet), so the sheep lands
+      // on its side instead of sinking into the grass.
+      const body = new THREE.Group();
+      body.position.y = SHEEP_HEIGHT / 2;
+      sheepGroup.add(body);
+      modelLoader.swapIn(body, ASSETS.props.sheep, (model) => {
+        model.scale.setScalar(SHEEP_SCALE);
+        model.position.y = -SHEEP_HEIGHT / 2;
       });
 
       pastureGroup.add(sheepGroup);
 
       return {
         group: sheepGroup,
+        body,
         state: 'grazing',
         timer: 0,
-        baseY: 0.05,
-        baseRotY: cfg.rotY,
         chewPhase: Math.random() * Math.PI * 2
       };
     });
@@ -244,7 +268,7 @@ export class GardenBiome implements Biome {
     this.grillHitCount++;
     sound.playGrillSizzle();
     if (this.grillFlame) this.grillFlame.visible = true;
-    if (this.grillLid) this.grillLid.rotation.x = -0.85;
+    this.grillLidTarget = GRILL_LID_OPEN;
     return true;
   }
 
@@ -270,8 +294,7 @@ export class GardenBiome implements Biome {
   public getSheepWorldPosition(index: number = 0): THREE.Vector3 {
     if (this.sheepFlock && this.sheepFlock[index]) {
       const wp = new THREE.Vector3();
-      this.sheepFlock[index].group.getWorldPosition(wp);
-      wp.y += 0.45;
+      this.sheepFlock[index].body.getWorldPosition(wp);
       return wp;
     }
     return new THREE.Vector3(13.5, 0.45, -24.0);
@@ -291,6 +314,11 @@ export class GardenBiome implements Biome {
   private buildSneakyCat() {
     const catGroup = new THREE.Group();
     catGroup.position.set(-3.5, 0.89, -12.0);
+    const placeholder: THREE.Object3D[] = [];
+    const add = (...parts: THREE.Object3D[]) => {
+      catGroup.add(...parts);
+      placeholder.push(...parts);
+    };
 
     const catMat = createStylizedMaterial({ color: 0xd35400 });
     const darkMat = createStylizedMaterial({ color: 0xa04000 });
@@ -301,18 +329,18 @@ export class GardenBiome implements Biome {
     const body = new THREE.Mesh(bodyGeo, catMat);
     body.position.set(0, 0.11, 0);
     body.castShadow = true;
-    catGroup.add(body);
+    add(body);
 
     const chestGeo = new THREE.BoxGeometry(0.20, 0.13, 0.184);
     const chest = new THREE.Mesh(chestGeo, whiteMat);
     chest.position.set(0.06, 0.09, 0);
-    catGroup.add(chest);
+    add(chest);
 
     const headGeo = new THREE.BoxGeometry(0.18, 0.16, 0.16);
     const head = new THREE.Mesh(headGeo, catMat);
     head.position.set(0.24, 0.21, 0);
     head.castShadow = true;
-    catGroup.add(head);
+    add(head);
 
     const earGeo = new THREE.ConeGeometry(0.045, 0.08, 4);
     earGeo.rotateY(Math.PI / 4);
@@ -320,14 +348,14 @@ export class GardenBiome implements Biome {
     earL.position.set(0.24, 0.32, 0.055);
     const earR = new THREE.Mesh(earGeo, darkMat);
     earR.position.set(0.24, 0.32, -0.055);
-    catGroup.add(earL, earR);
+    add(earL, earR);
 
     const eyeGeo = new THREE.BoxGeometry(0.02, 0.028, 0.028);
     const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
     eyeL.position.set(0.33, 0.23, 0.045);
     const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
     eyeR.position.set(0.33, 0.23, -0.045);
-    catGroup.add(eyeL, eyeR);
+    add(eyeL, eyeR);
 
     const legGeo = new THREE.BoxGeometry(0.06, 0.12, 0.06);
     const legCoords = [
@@ -339,7 +367,7 @@ export class GardenBiome implements Biome {
     legCoords.forEach(([lx, ly, lz]) => {
       const leg = new THREE.Mesh(legGeo, whiteMat);
       leg.position.set(lx, ly, lz);
-      catGroup.add(leg);
+      add(leg);
     });
 
     const tailGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.24, 6);
@@ -347,8 +375,18 @@ export class GardenBiome implements Biome {
     tailGeo.rotateZ(Math.PI * 0.32);
     const tail = new THREE.Mesh(tailGeo, darkMat);
     tail.position.set(-0.18, 0.15, 0);
-    catGroup.add(tail);
+    add(tail);
     this.catTail = tail;
+
+    // fal.ai ginger cat (0.32 m, faces +Z) turned to face +X like the walk cycle expects.
+    const catBody = new THREE.Group();
+    catGroup.add(catBody);
+    this.catBody = catBody;
+    modelLoader.swapIn(catBody, ASSETS.props.ginger_cat, (cat) => {
+      cat.scale.setScalar(1.9);
+      cat.rotation.y = Math.PI / 2;
+      this.catTail = null;
+    }, placeholder);
 
     this.catGroup = catGroup;
     this.group.add(catGroup);
@@ -358,6 +396,7 @@ export class GardenBiome implements Biome {
   private buildNeighborGrill() {
     const grillGroup = new THREE.Group();
     grillGroup.position.set(-18.0, 0, -20.0);
+    const placeholder: THREE.Object3D[] = [];
 
     const metalMat = createStylizedMaterial({ color: 0x242424 });
     const legMat = createStylizedMaterial({ color: 0x7f8c8d });
@@ -369,17 +408,20 @@ export class GardenBiome implements Biome {
     bowl.position.set(0, 0.9, 0);
     bowl.castShadow = true;
     grillGroup.add(bowl);
+    placeholder.push(bowl);
 
     const coalGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.06, 12);
     const coals = new THREE.Mesh(coalGeo, coalMat);
     coals.position.set(0, 0.88, 0);
     grillGroup.add(coals);
+    placeholder.push(coals);
 
     const grateGeo = new THREE.CylinderGeometry(0.50, 0.50, 0.02, 12);
     const grateMat = new THREE.MeshStandardMaterial({ color: 0xbdc3c7, metalness: 0.85, roughness: 0.3 });
     const grate = new THREE.Mesh(grateGeo, grateMat);
     grate.position.set(0, 0.92, 0);
     grillGroup.add(grate);
+    placeholder.push(grate);
 
     const lidGeo = new THREE.SphereGeometry(0.53, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const lid = new THREE.Mesh(lidGeo, metalMat);
@@ -392,6 +434,7 @@ export class GardenBiome implements Biome {
     lid.add(handle);
 
     grillGroup.add(lid);
+    placeholder.push(lid);
     this.grillLid = lid;
 
     const flameGeo = new THREE.ConeGeometry(0.62, 1.35, 7);
@@ -415,6 +458,7 @@ export class GardenBiome implements Biome {
     l3.rotation.z = -0.22;
     l3.rotation.x = 0.15;
     grillGroup.add(l1, l2, l3);
+    placeholder.push(l1, l2, l3);
 
     const wheelGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.04, 10);
     wheelGeo.rotateZ(Math.PI / 2);
@@ -423,6 +467,7 @@ export class GardenBiome implements Biome {
     const w2 = new THREE.Mesh(wheelGeo, wheelMat);
     w2.position.set(0.38, 0.1, -0.32);
     grillGroup.add(w1, w2);
+    placeholder.push(w1, w2);
 
     this.grillSmokePuffs = [];
     const smokeMat = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.35 });
@@ -432,6 +477,23 @@ export class GardenBiome implements Biome {
       grillGroup.add(puff);
       this.grillSmokePuffs.push(puff);
     }
+
+    // fal.ai kettle grill with a separate `kettle_grill_lid` node. The lid gets a pivot on
+    // its back rim so a hit flips it open like a real hinge.
+    modelLoader.swapIn(grillGroup, ASSETS.props.kettle_grill, (grill) => {
+      grill.scale.setScalar(GRILL_SCALE);
+      grill.rotation.y = 0.7;
+      const lidNode = grill.getObjectByName('kettle_grill_lid');
+      if (!lidNode) return;
+      const depth = 0.42;
+      const hinge = new THREE.Group();
+      hinge.name = 'kettle_grill_lid_hinge';
+      hinge.position.set(lidNode.position.x, lidNode.position.y, lidNode.position.z - depth);
+      grill.add(hinge);
+      hinge.add(lidNode);
+      lidNode.position.set(0, 0, depth);
+      this.grillLid = hinge;
+    }, placeholder);
 
     this.grillGroup = grillGroup;
     this.group.add(grillGroup);
@@ -471,20 +533,17 @@ export class GardenBiome implements Biome {
     treeGroup.position.set(x, y, z);
     this.group.add(treeGroup);
 
-    const modelUrl = variant % 2 === 0 ? '/models/tree_oak.glb' : '/models/tree_detailed.glb';
-    modelLoader.load(modelUrl).then((tree) => {
-      const scale = 5.8 + (variant % 3) * 0.7;
-      tree.scale.set(scale, scale, scale);
+    // Tree kit: round, apple and poplar (4.5–8 m), slightly varied in size and heading.
+    const kit = [ASSETS.props.tree_round, ASSETS.props.tree_apple, ASSETS.props.tree_poplar];
+    const trunkGeo = new THREE.CylinderGeometry(0.3, 0.45, 2.5, 6);
+    const trunk = new THREE.Mesh(trunkGeo, createStylizedMaterial({ color: GOOSE_PALETTE.woodBark }));
+    trunk.position.y = 1.25;
+    trunk.castShadow = true;
+    treeGroup.add(trunk);
+    modelLoader.swapIn(treeGroup, kit[variant % kit.length], (tree) => {
+      tree.scale.setScalar(1.15 + (variant % 3) * 0.15);
       tree.rotation.y = variant * 1.6;
-      treeGroup.add(tree);
-    }).catch(() => {
-      const trunkGeo = new THREE.CylinderGeometry(0.3, 0.45, 2.5, 6);
-      const trunkMat = createStylizedMaterial({ color: GOOSE_PALETTE.woodBark });
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.25;
-      trunk.castShadow = true;
-      treeGroup.add(trunk);
-    });
+    }, [trunk]);
   }
 
   private createFence(startX: number, z: number, length: number) {
@@ -588,7 +647,7 @@ export class GardenBiome implements Biome {
       });
 
       if (this.neighborCarGroup) {
-        this.neighborCarGroup.position.y = 0.65 + (flash ? 0.05 : 0);
+        this.neighborCarGroup.position.y = 0.05 + (flash ? 0.06 : 0);
       }
 
       if (this.carAlarmTimer <= 0) {
@@ -596,7 +655,7 @@ export class GardenBiome implements Biome {
         this.carBlinkers.forEach((b) => {
           (b.material as THREE.MeshBasicMaterial).color.setHex(0x332200);
         });
-        if (this.neighborCarGroup) this.neighborCarGroup.position.y = 0.65;
+        if (this.neighborCarGroup) this.neighborCarGroup.position.y = 0.05;
       }
     }
 
@@ -609,26 +668,34 @@ export class GardenBiome implements Biome {
 
     this.sheepFlock.forEach((sheep) => {
       sheep.chewPhase += delta * 4;
+      const body = sheep.body;
+      // Lying on its side the body centre sits half a body-width above the grass.
+      const lie = (roll: number) => {
+        body.rotation.z = roll;
+        body.position.y = THREE.MathUtils.lerp(SHEEP_HEIGHT / 2, SHEEP_HALF_WIDTH, Math.sin(roll));
+      };
 
       if (sheep.state === 'grazing') {
-        if (sheep.headGroup) sheep.headGroup.rotation.x = 0.2 + Math.sin(sheep.chewPhase) * 0.12;
+        // Gentle grazing nod of the whole toy sheep.
+        body.rotation.x = Math.sin(sheep.chewPhase) * 0.04;
       } else if (sheep.state === 'fainting') {
         sheep.timer += delta * 4.5;
-        const roll = Math.min(Math.PI / 2, sheep.timer * (Math.PI / 2));
-        sheep.group.rotation.z = roll;
-        sheep.group.position.y = sheep.baseY - Math.sin(roll) * 0.35;
-
-        sheep.legs?.forEach((leg) => {
-          leg.rotation.z = -0.4;
-        });
+        body.rotation.x = 0;
+        // Stiff-legged topple with a small overshoot bounce at the end.
+        const t = Math.min(1, sheep.timer);
+        const ease = t < 1 ? t * t : 1;
+        lie(ease * (Math.PI / 2) + Math.sin(Math.min(1, t) * Math.PI) * 0.08);
 
         if (sheep.timer >= 1.0) {
+          lie(Math.PI / 2);
           sheep.state = 'down';
           sheep.timer = 4.5;
           sound.playSheepBaa();
         }
       } else if (sheep.state === 'down') {
         sheep.timer -= delta;
+        // Legs-up twitch while it plays dead.
+        body.rotation.x = Math.sin(sheep.timer * 18) * 0.02;
         if (sheep.timer <= 0) {
           sheep.state = 'recovering';
           sheep.timer = 0;
@@ -636,17 +703,11 @@ export class GardenBiome implements Biome {
       } else if (sheep.state === 'recovering') {
         sheep.timer += delta * 2.5;
         const progress = Math.min(1.0, sheep.timer);
-        const roll = (1.0 - progress) * (Math.PI / 2);
-        sheep.group.rotation.z = roll;
-        sheep.group.position.y = sheep.baseY - Math.sin(roll) * 0.35;
+        lie((1.0 - progress) * (Math.PI / 2));
 
         if (progress >= 1.0) {
           sheep.state = 'grazing';
-          sheep.group.rotation.z = 0;
-          sheep.group.position.y = sheep.baseY;
-          sheep.legs?.forEach((leg) => {
-            leg.rotation.z = 0;
-          });
+          lie(0);
         }
       }
     });
@@ -659,6 +720,12 @@ export class GardenBiome implements Biome {
 
         if (this.catTail) {
           this.catTail.rotation.z = Math.PI * 0.32 + Math.sin(performance.now() * 0.005) * 0.25;
+        }
+        // Prowling waddle (the GLB cat is one mesh, so the whole body sways).
+        this.catTime += delta;
+        if (this.catBody) {
+          this.catBody.position.y = Math.abs(Math.sin(this.catTime * 7)) * 0.025;
+          this.catBody.rotation.x = Math.sin(this.catTime * 7) * 0.05;
         }
 
         if (this.catGroup.position.x > 9.5 && this.catDirection > 0) {
@@ -694,8 +761,13 @@ export class GardenBiome implements Biome {
         }
         if (this.grillHitTimer <= 0) {
           if (this.grillFlame) this.grillFlame.visible = false;
-          if (this.grillLid) this.grillLid.rotation.x = 0;
+          this.grillLidTarget = 0;
         }
+      }
+      if (this.grillLid) {
+        // Snappy open, slow close.
+        const rate = this.grillLidTarget < this.grillLid.rotation.x ? 14 : 3;
+        this.grillLid.rotation.x = THREE.MathUtils.lerp(this.grillLid.rotation.x, this.grillLidTarget, Math.min(1, delta * rate));
       }
 
       this.grillSmokePuffs.forEach((puff, idx) => {

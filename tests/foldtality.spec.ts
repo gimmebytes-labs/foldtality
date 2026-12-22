@@ -215,6 +215,8 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
   });
 
   test('level select shows exactly the 3 campaign levels', async ({ page }) => {
+    // Opening the modal renders a level card per biome; software WebGL needs ~35 s here.
+    test.setTimeout(90_000);
     await start(page);
     await page.locator('#mode-indicator-btn').click();
     await expect(page.locator('#level-select-modal')).not.toHaveClass(/hidden/);

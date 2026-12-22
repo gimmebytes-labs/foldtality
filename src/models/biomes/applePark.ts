@@ -4,6 +4,8 @@ import { sound } from '../../sound';
 import { grassTexture } from '../../textures';
 import { makeGlow, makeLightCone, makeToonTree } from './props';
 import type { Biome, SpecialTarget } from './types';
+import { ASSETS, ensurePlanarUv, instanceAll, modelLoader } from '../../assetLoader';
+import { buildHorizon } from '../horizon';
 
 /**
  * Level 3 — Apple Park HQ ("The Spaceship"). The table sits on the courtyard lawn
@@ -91,6 +93,20 @@ export class AppleParkBiome implements Biome {
     pond.rotation.x = -Math.PI / 2;
     pond.position.set(-16, 0.04, -14);
     this.group.add(pond);
+
+    // Twilight hills of Cupertino behind the ring, melting into the indigo haze, so the
+    // lawn disc never shows its edge.
+    this.group.add(buildHorizon({
+      center: new THREE.Vector3(this.ringCenter.x, 0, this.ringCenter.z),
+      style: 'hills',
+      mistColor: 0x4a2a66,
+      mistHeight: 22,
+      layers: [
+        { radius: 150, height: 22, color: 0x2e3a5c, seed: 3 },
+        { radius: 200, height: 36, color: 0x3c3466, seed: 17 },
+        { radius: 245, height: 52, color: 0x55356e, seed: 29 }
+      ]
+    }));
   }
 
   private buildRing() {
@@ -117,10 +133,12 @@ export class AppleParkBiome implements Biome {
       emissive: 0x2a4a8a,
       emissiveIntensity: 0.25
     });
+    const placeholder: THREE.Object3D[] = [];
     for (const r of [R - 6, R + 6]) {
       const glass = new THREE.Mesh(new THREE.CylinderGeometry(r, r, height, 128, 1, true), glassMat);
       glass.position.set(c.x, height / 2, c.z);
       this.group.add(glass);
+      placeholder.push(glass);
     }
 
     // White floor slabs and the signature overhanging roof canopy.
@@ -130,6 +148,7 @@ export class AppleParkBiome implements Biome {
       slab.rotation.x = -Math.PI / 2;
       slab.position.set(c.x, y, c.z);
       this.group.add(slab);
+      placeholder.push(slab);
     }
     // Roof canopy: a flat ring with inner and outer lips.
     const canopyHole = new THREE.Mesh(new THREE.RingGeometry(R - 9, R + 9, 128, 1), slabMat);
@@ -141,6 +160,7 @@ export class AppleParkBiome implements Biome {
     const outerLip = new THREE.Mesh(new THREE.CylinderGeometry(R + 9, R + 9, 0.9, 128, 1, true), slabMat);
     outerLip.position.set(c.x, height + 0.45, c.z);
     this.group.add(lip, outerLip);
+    placeholder.push(canopyHole, lip, outerLip);
 
     // Solar panel shimmer strip on the roof.
     const solar = new THREE.Mesh(
@@ -150,6 +170,7 @@ export class AppleParkBiome implements Biome {
     solar.rotation.x = -Math.PI / 2;
     solar.position.set(c.x, height + 0.95, c.z);
     this.group.add(solar);
+    placeholder.push(solar);
 
     // Vertical mullions for scale.
     const mullionMat = createStylizedMaterial({ color: 0xdedbd2 });
@@ -159,7 +180,15 @@ export class AppleParkBiome implements Biome {
       const m = new THREE.Mesh(mullionGeo, mullionMat);
       m.position.set(c.x + Math.cos(a) * (R - 6), height / 2, c.z + Math.sin(a) * (R - 6));
       this.group.add(m);
+      placeholder.push(m);
     }
+
+    // bpy Apple Park ring (radius 72 m, 15 m high) replaces glass, slabs, canopy, solar and
+    // mullions. The warm interior band stays: it glows through the GLB's glass.
+    const ringRoot = new THREE.Group();
+    ringRoot.position.set(c.x, 0, c.z);
+    this.group.add(ringRoot);
+    modelLoader.swapIn(ringRoot, ASSETS.appleParkRing, () => undefined, placeholder);
   }
 
   private buildOrchard() {
@@ -169,6 +198,8 @@ export class AppleParkBiome implements Biome {
       return seed / 2147483647;
     };
     const greens = [0x3e8a4c, 0x4f9a56, 0x2f7240];
+    const placeholder: THREE.Object3D[] = [];
+    const transforms: THREE.Matrix4[] = [];
     for (let i = 0; i < 46; i++) {
       const a = rnd() * Math.PI * 2;
       const d = 18 + rnd() * 40;
@@ -176,23 +207,35 @@ export class AppleParkBiome implements Biome {
       const z = this.ringCenter.z + Math.sin(a) * d;
       // Keep the lane in front of the table clear for aiming and the stage.
       if (Math.abs(x) < 12 && z > -46) continue;
-      const tree = makeToonTree(4 + rnd() * 2.5, greens[i % greens.length]);
+      const h = 4 + rnd() * 2.5;
+      const tree = makeToonTree(h, greens[i % greens.length]);
       tree.position.set(x, 0, z);
       tree.rotation.y = rnd() * Math.PI;
       this.group.add(tree);
+      placeholder.push(tree);
+      transforms.push(new THREE.Matrix4().compose(tree.position, tree.quaternion, new THREE.Vector3().setScalar(h / 4.5)));
       // Fruit dots
       if (rnd() > 0.4) {
         for (let k = 0; k < 4; k++) {
           const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), createStylizedMaterial({ color: 0xe8453c }));
           fruit.position.set(x + (rnd() - 0.5) * 2.4, 3 + rnd() * 1.6, z + (rnd() - 0.5) * 2.4);
           this.group.add(fruit);
+          placeholder.push(fruit);
         }
       }
     }
+    // The campus orchard becomes the fal.ai apple tree (it brings its own fruit), instanced.
+    modelLoader.loadShared(ASSETS.props.tree_apple).then((tree) => {
+      placeholder.forEach((p) => p.removeFromParent());
+      const orchard = instanceAll(tree, transforms);
+      orchard.name = 'orchard_tree_apple';
+      this.group.add(orchard);
+    }).catch(() => undefined);
   }
 
   private buildStage() {
     const stage = new THREE.Group();
+    const placeholder: THREE.Object3D[] = [];
     const deck = new THREE.Mesh(new THREE.BoxGeometry(26, 1.2, 9), createStylizedMaterial({ color: 0x15131c }));
     deck.position.y = 0.6;
     deck.receiveShadow = true;
@@ -200,6 +243,7 @@ export class AppleParkBiome implements Biome {
     const edge = new THREE.Mesh(new THREE.BoxGeometry(26.2, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xff3fa4 }));
     edge.position.set(0, 1.2, 4.5);
     stage.add(edge);
+    placeholder.push(deck, edge);
 
     // Giant keynote screen (canvas-driven, blooms in the dark).
     this.screenCanvas = document.createElement('canvas');
@@ -207,13 +251,14 @@ export class AppleParkBiome implements Biome {
     this.screenCanvas.height = 512;
     this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
-    this.stageScreenMat = new THREE.MeshBasicMaterial({ map: this.screenTex, color: 0xb0b0b0 });
+    this.stageScreenMat = new THREE.MeshBasicMaterial({ map: this.screenTex, color: 0xb0b0b0, side: THREE.DoubleSide });
     this.drawScreen();
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(22, 11), this.stageScreenMat);
     screen.position.set(0, 7.8, -3.6);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(23, 12, 0.4), createStylizedMaterial({ color: 0x0b0a10 }));
     frame.position.set(0, 7.8, -3.85);
     stage.add(frame, screen);
+    placeholder.push(frame, screen);
 
     // Speaker towers.
     const spkMat = createStylizedMaterial({ color: 0x1d1b24 });
@@ -221,6 +266,7 @@ export class AppleParkBiome implements Biome {
       const tower = new THREE.Mesh(new THREE.BoxGeometry(2, 10, 2), spkMat);
       tower.position.set(x, 5, -2);
       stage.add(tower);
+      placeholder.push(tower);
     }
 
     // Podium.
@@ -230,6 +276,7 @@ export class AppleParkBiome implements Biome {
     const logo = makeGlow(0xffffff, 0.7);
     logo.position.set(0, 1.0, 0.5);
     podium.add(body, logo);
+    placeholder.push(body);
     podium.position.set(6.5, 1.2, 1.5);
     stage.add(podium);
     this.podium = podium;
@@ -250,6 +297,28 @@ export class AppleParkBiome implements Biome {
 
     stage.position.set(0, 0, -44);
     this.group.add(stage);
+
+    // bpy keynote stage: same footprint as the procedural one. The canvas keynote screen is
+    // put onto `stage_screen` and the `podium` mesh moves into the podium group, so the
+    // screen story and the mic-drop target keep working.
+    modelLoader.swapIn(stage, ASSETS.keynoteStage, (glb) => {
+      const screenMesh = glb.getObjectByName('stage_screen') as THREE.Mesh | undefined;
+      if (screenMesh) {
+        ensurePlanarUv(screenMesh);
+        screenMesh.material = this.stageScreenMat;
+      }
+      const podiumMesh = glb.getObjectByName('podium');
+      if (podiumMesh) {
+        glb.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(podiumMesh);
+        podium.position.set((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+        // GLB space equals stage space here (the GLB sits at the stage origin, unrotated).
+        const at = podiumMesh.getWorldPosition(new THREE.Vector3()).sub(podium.position);
+        podium.add(podiumMesh);
+        podiumMesh.position.copy(at);
+        logo.position.set(0, 1.0, box.max.z - podium.position.z + 0.02);
+      }
+    }, placeholder);
 
     // Lamp posts along the path.
     for (let i = 0; i < 5; i++) {
