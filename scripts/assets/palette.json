@@ -1,0 +1,42 @@
+{
+  "_doc": "Warm, matte Tidepost-diorama placeholder palette. Every bpy model pulls its materials from here; change a value and re-run `make assets` to retune all assets at once. hex = base color (sRGB), roughness/metallic override defaults, emissive/emissiveStrength for glowing parts.",
+  "defaults": { "roughness": 0.8, "metallic": 0.0 },
+  "colors": {
+    "wood_light":    { "hex": "#D9A36A" },
+    "wood_dark":     { "hex": "#7A4A31" },
+    "iron_warm":     { "hex": "#5E5552", "roughness": 0.65 },
+
+    "titanium":      { "hex": "#8F8B96", "roughness": 0.55 },
+    "titanium_dark": { "hex": "#4F4B58", "roughness": 0.6 },
+    "screen":        { "hex": "#1F2536", "roughness": 0.35, "emissive": "#3C4C70", "emissiveStrength": 0.6 },
+    "glass_back":    { "hex": "#BDB5CF", "roughness": 0.45 },
+    "lens":          { "hex": "#27232E", "roughness": 0.3 },
+    "flash":         { "hex": "#FFE9B0", "emissive": "#FFE9B0", "emissiveStrength": 0.8 },
+    "shield":        { "hex": "#A3E4E6", "roughness": 0.35, "emissive": "#5FC9D4", "emissiveStrength": 0.35 },
+    "weak_spot":     { "hex": "#FF7A6B", "emissive": "#FF6A5C", "emissiveStrength": 2.0 },
+    "overclock":     { "hex": "#FFB04A", "emissive": "#FF9A2E", "emissiveStrength": 1.2 },
+
+    "stone":         { "hex": "#E6DAC6" },
+    "canopy":        { "hex": "#F5EEE2" },
+    "glass_ring":    { "hex": "#9FC9D2", "roughness": 0.35 },
+    "interior_warm": { "hex": "#F2C88E", "emissive": "#F2B870", "emissiveStrength": 0.35 },
+    "solar":         { "hex": "#5E6F88", "roughness": 0.5 },
+    "mullion":       { "hex": "#D8D2C8" },
+
+    "stage_deck":    { "hex": "#3D3646" },
+    "stage_trim":    { "hex": "#FF92A5", "emissive": "#FF7A95", "emissiveStrength": 1.5 },
+    "speaker":       { "hex": "#2F2B36" },
+    "speaker_cone":  { "hex": "#57505F" },
+    "podium":        { "hex": "#F2EDE6" },
+
+    "plaster_sand":  { "hex": "#E8C79C" },
+    "plaster_sage":  { "hex": "#B5C6A8" },
+    "plaster_rose":  { "hex": "#E3A79A" },
+    "plaster_teal":  { "hex": "#82ADAA" },
+    "trim_cream":    { "hex": "#F4EBDA" },
+    "roof_plum":     { "hex": "#6E5A79" },
+    "awning":        { "hex": "#E8735D" },
+    "window_lit":    { "hex": "#FFDB8E", "emissive": "#FFC765", "emissiveStrength": 0.9 },
+    "window_dark":   { "hex": "#3F4B5E", "roughness": 0.4 }
+  }
+}
