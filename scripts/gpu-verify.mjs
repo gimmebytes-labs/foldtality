@@ -2,8 +2,11 @@
 // Mac mini GPU verification: real hardware WebGL (ANGLE Metal) screenshots + FPS
 // of the production build, optionally plus a three.js render of every GLB in public/assets.
 //
-//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,2,3 | --levels terminal-one,hype-lab]
+//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--credits] [--levels 1,2,3 | --levels terminal-one,hype-lab]
 //                               [--seconds 5] [--out screenshots/gpu-verify] [--allow-software]
+//
+// --credits plays the full in-game credits parade (GIMME-111) in real time: one screenshot per
+// parade section plus the frame-time stats of the whole 56 s run.
 //
 // Expects `make build` (dist/) unless --build is passed. Serves dist/ with `vite preview`
 // on a private port and stops it again. Exits 1 if the renderer is a software
@@ -131,6 +134,49 @@ async function verifyGame(page, report) {
   }
 }
 
+/** Credits parade (GIMME-111): real-time run, a screenshot in every section, FPS over the whole parade. */
+async function verifyCredits(page, report) {
+  await page.evaluate(() => {
+    const g = window.__foldtality_game;
+    window.__foldtality_progress.unlockAll();
+    g.startCampaignLevel(window.__foldtality_levels.find((l) => l.isFinale).id);
+    g.director.stop();
+  });
+  await page.waitForTimeout(1500);
+  // Screenshot moments on the music clock: mid-move in every section, the finale card at the end.
+  const moments = [
+    ['garden', 4.8], ['terminal1', 17.6], ['hypeLab', 24.6], ['theCloud', 36.4],
+    ['applePark', 45.2], ['applePark-closeup', 48.6], ['outro', 54.4],
+  ];
+  const started = await page.evaluate(() => window.__foldtality_game.playCredits({ trigger: 'replay' }));
+  if (!started) throw new Error('credits did not start');
+  const frames = page.evaluate((s) => new Promise((done) => {
+    const times = [];
+    let last = performance.now();
+    const end = last + s * 1000;
+    const tick = (t) => { times.push(t - last); last = t; if (t < end) requestAnimationFrame(tick); else done(times); };
+    requestAnimationFrame(tick);
+  }), 55.5);
+  const shots = [];
+  for (const [name, at] of moments) {
+    await page.waitForFunction((t) => window.__foldtality_game.credits.paradeTime >= t || !window.__foldtality_game.credits.isActive, at, { timeout: 90_000, polling: 50 });
+    const file = `credits-${String(shots.length + 1).padStart(2, '0')}-${name}.png`;
+    await page.screenshot({ path: join(OUT, file) });
+    const section = await page.evaluate(() => window.__foldtality_game.credits.section);
+    shots.push({ file, section, at });
+    console.log(`  credits ${name} @ ${at}s → ${file} (section ${section})`);
+  }
+  const times = await frames;
+  const sorted = [...times].sort((a, b) => a - b);
+  const q = (p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+  const avg = times.reduce((a, b) => a + b, 0) / times.length;
+  const stats = { frames: times.length, fps: +(1000 / avg).toFixed(1), p50_ms: +q(0.5).toFixed(2), p95_ms: +q(0.95).toFixed(2), max_ms: +sorted.at(-1).toFixed(2) };
+  await page.waitForFunction(() => !window.__foldtality_game.credits.isActive, null, { timeout: 30_000 });
+  const visited = await page.evaluate(() => window.__foldtality_game.credits.visited);
+  report.credits = { ...stats, visited, screenshots: shots };
+  console.log(`  credits: ${stats.fps} fps, p50 ${stats.p50_ms} ms, p95 ${stats.p95_ms} ms, max ${stats.max_ms} ms · ${visited.join(' → ')}`);
+}
+
 // Minimal three.js viewer for the optimised GLBs (Draco + WebP), independent of src/.
 const VIEWER_HTML = `<!doctype html><html><head><style>html,body{margin:0;height:100%;background:#cfe3ea}</style>
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
@@ -225,7 +271,13 @@ try {
   if (software && !flag('allow-software')) {
     throw new Error('software WebGL renderer detected; this run would not show the real GPU look (use --allow-software to continue anyway)');
   }
-  await verifyGame(page, report);
+  if (!flag('credits-only')) await verifyGame(page, report);
+  else {
+    await page.evaluate(() => window.__foldtality_levels.forEach((l) => window.__foldtality_progress.markIntroSeen(l.id)));
+    await page.locator('#intro-start-btn').click();
+    await page.waitForTimeout(800);
+  }
+  if (flag('credits') || flag('credits-only')) await verifyCredits(page, report);
   if (flag('assets')) await verifyAssets(context, report);
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
   console.log(`✔ report + screenshots in ${OUT}`);

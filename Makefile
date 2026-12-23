@@ -33,7 +33,7 @@ assets-preview: ## Render EEVEE previews of public/assets/*.glb -> scripts/asset
 	node scripts/assets/pipeline.mjs preview
 
 gpu-verify: ## Hardware-WebGL screenshots + FPS of the production build (run make build first)
-	node scripts/gpu-verify.mjs --assets
+	node scripts/gpu-verify.mjs --assets --credits
 
 docker-build: ## Build local Docker image
 	docker build -t faltality:latest .

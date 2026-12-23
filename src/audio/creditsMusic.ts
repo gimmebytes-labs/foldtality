@@ -123,6 +123,11 @@ export class CreditsMusic {
     if (this._state === 'stopping' && gen === this.generation) this.halt(audio);
   }
 
+  /** Jump to `seconds` into the track (credits parade catching up after a late start). */
+  seek(seconds: number): void {
+    if (this.audio) safeSeek(this.audio, Math.max(0, seconds));
+  }
+
   /** Re-apply the game's sound toggle right away (it is also polled while playing). */
   syncMute(): void {
     if (this.audio) this.audio.muted = !this.isSoundEnabled();

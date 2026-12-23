@@ -9,6 +9,8 @@ import type { CampaignLevel, LevelProgress } from './levels';
 import { BOSS_MAX_HP, PHASE_INFO } from './boss';
 import { AMMO_INFO } from './game/bossArsenal';
 import { modelLoader } from './assetLoader';
+import { creditsUnlocked } from './creditsParade';
+import { creditsMusic } from './audio/creditsMusic';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -116,7 +118,6 @@ window.addEventListener('DOMContentLoaded', () => {
     foldtalityReady: $('foldtality-ready'),
     foldtalityReadySub: $('foldtality-ready-sub')
   };
-  game.director.onChange = () => updateUI();
 
   for (let i = 0; i < BOSS_MAX_HP; i++) el.bossSegments.appendChild(document.createElement('span'));
 
@@ -208,6 +209,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     // The bonus shelf only shows up once the registry has bonus levels.
     el.bonusSection.classList.toggle('hidden', bonusCount === 0);
+    // Credits replay (GIMME-111) once the finale has been cleared.
+    const credits = creditsUnlocked();
+    $('level-credits-btn').style.display = credits ? '' : 'none';
+    if (credits) void creditsMusic.preload();
   };
   const openLevelSelect = () => {
     renderLevelCards();
@@ -216,6 +221,14 @@ window.addEventListener('DOMContentLoaded', () => {
   el.levelChip.addEventListener('click', openLevelSelect);
   $('drawer-level-select-btn').addEventListener('click', openLevelSelect);
   $('level-select-close-btn').addEventListener('click', () => toggle(el.levelModal, false));
+  // Replay the credits from the menus; afterwards the level restarts and the level select comes back.
+  const watchCredits = () => {
+    closeAll();
+    closeResult();
+    if (!game.playCredits({ trigger: 'replay', onEnd: () => openLevelSelect() })) openLevelSelect();
+    updateUI();
+  };
+  $('level-credits-btn').addEventListener('click', watchCredits);
   $('unlock-all-cheat-btn').addEventListener('click', () => { CampaignProgressManager.unlockAll(); renderLevelCards(); });
   $('reset-campaign-progress-btn').addEventListener('click', () => { CampaignProgressManager.resetProgress(); game.syncFoilUnlock(); renderLevelCards(); });
 
@@ -237,8 +250,10 @@ window.addEventListener('DOMContentLoaded', () => {
     $('result-perfect-val').textContent = `×${game.bestChain}`;
     const hasNext = victory && Boolean(nextMainLevel(level));
     $('result-next-btn').style.display = hasNext ? '' : 'none';
+    $('result-credits-btn').style.display = victory && level.isFinale && creditsUnlocked() ? '' : 'none';
   };
   const closeResult = () => el.resultModal.classList.add('hidden');
+  $('result-credits-btn').addEventListener('click', () => watchCredits());
   $('result-next-btn').addEventListener('click', () => { closeResult(); game.nextLevel(); });
   $('result-retry-btn').addEventListener('click', () => { closeResult(); game.retryCurrentLevel(); });
   $('result-select-btn').addEventListener('click', () => { closeResult(); openLevelSelect(); });
@@ -312,8 +327,14 @@ window.addEventListener('DOMContentLoaded', () => {
       case 'foldtality':
         el.foldtalityReady.classList.toggle('hidden', e.state !== 'ready');
         break;
-      case 'level-complete':
-        openResult(e.level, e.stars, e.score, true);
+      case 'level-complete': {
+        // Finale won: the credits roll first, the crown screen comes after them (watched or skipped).
+        const { level, stars, score } = e;
+        if (level.isFinale) game.playCredits({ trigger: 'finale', onEnd: () => openResult(level, stars, score, true) });
+        else openResult(level, stars, score, true);
+        break;
+      }
+      case 'cinematic':
         break;
       case 'level-failed':
         openResult(e.level, 0, 0, false, e.reason);
