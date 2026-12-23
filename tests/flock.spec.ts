@@ -34,13 +34,13 @@ test.describe('Foldtality - Flock-Frenzy core loop', () => {
 
     await page.evaluate(() => {
       (window as any).__foldtality_progress.unlockAll();
-      (window as any).__foldtality_game.startCampaignLevel(2);
+      (window as any).__foldtality_game.startCampaignLevel('skyline-express');
     });
     const l2 = await read();
     expect(l2.count).toBeGreaterThanOrEqual(12);
     expect(l2.count).toBeLessThanOrEqual(20);
 
-    await page.evaluate(() => (window as any).__foldtality_game.startCampaignLevel(3));
+    await page.evaluate(() => (window as any).__foldtality_game.startCampaignLevel('one-more-thing'));
     expect((await read()).count).toBe(0);
   });
 

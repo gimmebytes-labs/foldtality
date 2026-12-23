@@ -7,7 +7,7 @@ import { PaperSheet } from './models/paper';
 import type { CreaseQuality, OrigamiArchetype } from './models/paper';
 import type { SpecialTarget } from './models/biomes/types';
 import { sound } from './sound';
-import { CAMPAIGN_LEVELS, CampaignProgressManager } from './levels';
+import { CampaignProgressManager, finaleLevel, firstLevel, getLevel, nextMainLevel } from './levels';
 import type { CampaignLevel } from './levels';
 import { PostFX } from './postfx';
 import { SKY_PRESETS } from './sky';
@@ -155,7 +155,9 @@ export class FoldtalityGame {
   public levelFocusPerfects = 0;
   public levelEnded = false;
 
-  public static readonly FOIL_UNLOCK_SCORE = 1500;
+  public static readonly FOIL_UNLOCK_SCORE = CampaignProgressManager.FOIL_UNLOCK_SCORE;
+  /** Foil reached 1,500 pts once (persisted in the campaign save, survives reloads). */
+  private foilUnlocked = false;
 
   public onStatsChanged?: () => void;
   public onPhaseChange?: (phase: GamePhase) => void;
@@ -224,7 +226,8 @@ export class FoldtalityGame {
       const t = pickTargetAt(this.getAllTargets(), this.camera, x, y);
       if (t) this.selectTarget(t);
     });
-    this.startCampaignLevel(1);
+    this.syncFoilUnlock();
+    this.startCampaignLevel(firstLevel().id);
 
     this.lastTime = performance.now();
     requestAnimationFrame(this.animate.bind(this));
@@ -321,7 +324,7 @@ export class FoldtalityGame {
     this.foldYawOffset = 0;
     this.foldPitchOffset = 0;
 
-    if (this.currentLevel?.id !== 3 && this.paper.folds >= 11) this.birdManager.ensureSatelliteSpawned();
+    if (!this.currentLevel?.isFinale && this.paper.folds >= 11) this.birdManager.ensureSatelliteSpawned();
     if (this.targetedBird && !this.targetedBird.alive) {
       this.targetedBird = null;
       this.currentTarget = null;
@@ -365,7 +368,29 @@ export class FoldtalityGame {
   }
 
   public isFoilUnlocked(): boolean {
-    return this.state.score >= FoldtalityGame.FOIL_UNLOCK_SCORE;
+    return this.foilUnlocked;
+  }
+
+  /** Re-read the persisted foil unlock (start-up, campaign reset) and show/hide the foil box. */
+  public syncFoilUnlock() {
+    this.foilUnlocked = CampaignProgressManager.isFoilUnlocked() || this.state.score >= FoldtalityGame.FOIL_UNLOCK_SCORE;
+    if (this.foilUnlocked) CampaignProgressManager.unlockFoil();
+    if (!this.foilUnlocked && this.paper.materialType === 'foil') {
+      this.paper.materialType = 'paper';
+      this.paper.rebuildMesh();
+    }
+    this.environment.setFoilUnlocked(this.foilUnlocked);
+    this.stats();
+  }
+
+  /** First time the score reaches 1,500: unlock foil for good, reveal the box, tell the HUD. */
+  private checkFoilUnlock() {
+    if (this.foilUnlocked || this.state.score < FoldtalityGame.FOIL_UNLOCK_SCORE) return;
+    this.foilUnlocked = true;
+    CampaignProgressManager.unlockFoil();
+    this.environment.setFoilUnlocked(true);
+    sound.playFoilCrinkle(1);
+    this.emit({ type: 'foil-unlocked' });
   }
 
   public toggleMaterial(): 'paper' | 'foil' {
@@ -495,7 +520,7 @@ export class FoldtalityGame {
 
     this.paper.fold(quality, () => {
       const folds = this.paper.folds;
-      if (folds >= 11 && this.currentLevel?.id !== 3) {
+      if (folds >= 11 && !this.currentLevel?.isFinale) {
         this.birdManager.ensureSatelliteSpawned();
         if (folds === 11) sound.playMacStartupChime();
       } else {
@@ -680,6 +705,7 @@ export class FoldtalityGame {
     const storm = this.storm.scoreMult;
     const points = Math.round(base * mult * focus * foil * storm);
     this.state.score += points;
+    this.checkFoilUnlock();
     this.state.currentCombo++;
     this.state.bestCombo = Math.max(this.state.bestCombo, this.state.currentCombo);
 
@@ -771,7 +797,7 @@ export class FoldtalityGame {
     if (heavy) {
       this.environment.triggerFaintingSheep();
       this.environment.triggerCarAlarm();
-      if (this.currentLevel?.id === 1 && fromPaper) this.isChaosSpectating = true;
+      if (this.currentLevel?.biome === 'garden' && fromPaper) this.isChaosSpectating = true;
     }
 
     confetti({ particleCount: fromPaper ? 70 : 30, spread: 75, origin: { y: 0.55 }, colors: ['#ff3b30', '#ffd700', '#4cd964', '#5ac8fa', '#5856d6'] });
@@ -952,7 +978,8 @@ export class FoldtalityGame {
   }
 
   public summonBoss(): BirdData {
-    this.startCampaignLevel(3);
+    const finale = finaleLevel();
+    if (finale) this.startCampaignLevel(finale.id);
     return this.boss!.boss;
   }
 
@@ -986,7 +1013,7 @@ export class FoldtalityGame {
         const pos = this.paper.mesh.position.clone();
         this.impactJuice(pos, 0.7, 0xffa040);
         sound.playGroundImpact();
-        if (this.currentLevel?.id === 1) {
+        if (this.currentLevel?.biome === 'garden') {
           this.environment.triggerCarAlarm();
           this.environment.triggerFaintingSheep();
           this.isChaosSpectating = true;
@@ -1081,9 +1108,12 @@ export class FoldtalityGame {
   // Campaign
   // ---------------------------------------------------------------------------
 
-  public startCampaignLevel(levelId: number) {
-    const lvl = CAMPAIGN_LEVELS.find((l) => l.id === levelId);
-    if (!lvl) return;
+  public startCampaignLevel(levelId: string) {
+    const lvl = getLevel(levelId);
+    if (!lvl) {
+      console.warn(`Unknown campaign level "${levelId}"`);
+      return;
+    }
     // A restart must not inherit the previous run's finale, fail or reset timers.
     this.clock.cancelAll();
     this.flightResetTimer = null;
@@ -1119,12 +1149,12 @@ export class FoldtalityGame {
     this.clock.reset();
     this.fx.clear();
 
-    this.environment.setLevel(lvl.id);
+    this.environment.setBiome(lvl.biome);
     this.atmosphere.apply(SKY_PRESETS[lvl.sky]);
     this.birdManager.loadLevelSpawns([...lvl.spawns, ...lvl.ambient]);
     this.flock.setLevel(lvl.swarm);
     this.encounter.setup();
-    if (lvl.id === 3) this.environment.applePark.setAlertLevel(0);
+    if (lvl.biome === 'applePark') this.environment.applePark.setAlertLevel(0);
 
     if (this.paper.isFlying) this.paper.isFlying = false;
     this.paper.resetNewSheet();
@@ -1136,12 +1166,12 @@ export class FoldtalityGame {
   }
 
   public retryCurrentLevel() {
-    this.startCampaignLevel(this.currentLevel?.id ?? 1);
+    this.startCampaignLevel(this.currentLevel?.id ?? firstLevel().id);
   }
 
   public nextLevel() {
-    const next = CAMPAIGN_LEVELS.find((l) => l.id === (this.currentLevel?.id ?? 0) + 1);
-    this.startCampaignLevel(next ? next.id : 1);
+    const next = this.currentLevel ? nextMainLevel(this.currentLevel) : undefined;
+    this.startCampaignLevel((next ?? firstLevel()).id);
   }
 
   // ---------------------------------------------------------------------------

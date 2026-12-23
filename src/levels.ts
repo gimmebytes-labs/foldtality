@@ -14,6 +14,8 @@ export interface LevelSpawnConfig {
 
 export type TargetActionType = 'hit_birds' | 'defeat_boss';
 export type SkyKey = 'garden' | 'skyline' | 'applePark';
+/** Diorama a level is played in. Built lazily by `Environment` on first entry. */
+export type BiomeKey = 'garden' | 'skyline' | 'applePark';
 
 export interface WindConfig {
   /** Mean wind in m/s along world X (positive = blows to the right). */
@@ -36,9 +38,11 @@ export interface StarStats {
 }
 
 export interface CampaignLevel {
-  id: number;
+  /** Stable save key. Never renumber or rename: progress is stored under it. */
+  id: string;
   title: string;
-  subtitle: string;
+  /** Place name; the "Level N ·" prefix is derived from the registry order (see `levelSubtitle`). */
+  location: string;
   description: string;
   icon: string;
   objective: string;
@@ -54,7 +58,12 @@ export interface CampaignLevel {
   wind: WindConfig;
   /** Optional fairness help for manual aiming (extra contact radius in metres). */
   assist?: { hitTolerance: number };
+  biome: BiomeKey;
   sky: SkyKey;
+  /** Last main level: boss fight, crown result screen, boss banner. */
+  isFinale: boolean;
+  /** Optional side level: no level number, skipped by "Next level", unlocked with the main level before it. */
+  isBonus: boolean;
   starHints: [string, string, string];
   checkStars: (stats: StarStats) => number;
 }
@@ -65,13 +74,29 @@ export interface LevelProgress {
   unlocked: boolean;
 }
 
-export const CAMPAIGN_STORAGE_KEY = 'foldtality_campaign_v2';
+export const CAMPAIGN_STORAGE_KEY = 'foldtality_campaign_v3';
+/** v2 saves keyed progress by level number (1..3). Read once for the migration, never written. */
+export const LEGACY_CAMPAIGN_STORAGE_KEY_V2 = 'foldtality_campaign_v2';
+/** v2 level number -> stable v3 level id. Frozen: only the three original levels ever existed in v2. */
+export const LEGACY_V2_LEVEL_IDS: Readonly<Record<string, string>> = Object.freeze({
+  1: 'backyard-blitz',
+  2: 'skyline-express',
+  3: 'one-more-thing'
+});
+
+/** Persistent campaign state (save format v3). */
+export interface CampaignSave {
+  version: 3;
+  levels: Record<string, LevelProgress>;
+  /** Aluminium foil reached once (1,500 pts): stays unlocked across reloads. */
+  foilUnlocked: boolean;
+}
 
 export const CAMPAIGN_LEVELS: CampaignLevel[] = [
   {
-    id: 1,
+    id: 'backyard-blitz',
     title: 'Backyard Blitz',
-    subtitle: 'Level 1 · Suburban Garden',
+    location: 'Suburban Garden',
     description: 'A sunny garden, a nosy cat and a sky full of origami pigeons. Learn to fold, focus and fire.',
     icon: '🏡',
     objective: 'Hit 3 origami birds',
@@ -101,7 +126,10 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     },
     wind: { base: 0.4, gust: 0.4, frequency: 0.1 },
     assist: { hitTolerance: 0.9 },
+    biome: 'garden',
     sky: 'garden',
+    isFinale: false,
+    isBonus: false,
     starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land a crease chain of 3'],
     checkStars: ({ objectiveMet, sheetsUsed, bestChain }) => {
       if (!objectiveMet) return 0;
@@ -112,9 +140,9 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     }
   },
   {
-    id: 2,
+    id: 'skyline-express',
     title: 'Skyline Express',
-    subtitle: 'Level 2 · Downtown Rooftop',
+    location: 'Downtown Rooftop',
     description: 'Golden hour, 300 m up. Gusty crosswinds, courier drones and flight FL-404 on final approach.',
     icon: '🌆',
     objective: 'Down the FL-404 airliner and 2 drones',
@@ -142,7 +170,10 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
       ]
     },
     wind: { base: -3.2, gust: 2.6, frequency: 0.22 },
+    biome: 'skyline',
     sky: 'skyline',
+    isFinale: false,
+    isBonus: false,
     starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 2 Perfect Focus shots'],
     checkStars: ({ objectiveMet, sheetsUsed, focusPerfects }) => {
       if (!objectiveMet) return 0;
@@ -153,9 +184,9 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     }
   },
   {
-    id: 3,
+    id: 'one-more-thing',
     title: 'One More Thing',
-    subtitle: 'Level 3 · Apple Park HQ',
+    location: 'Apple Park HQ',
     description: 'The Spaceship. The keynote. The iPhone Duo. Break its Ceramic Shield, dodge the Unfold Ray, fold it for good.',
     icon: '📱',
     objective: 'Defeat the iPhone Duo',
@@ -168,7 +199,10 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     ],
     ambient: [],
     wind: { base: 1.2, gust: 1.4, frequency: 0.16 },
+    biome: 'applePark',
     sky: 'applePark',
+    isFinale: true,
+    isBonus: false,
     starHints: ['Defeat the iPhone Duo', 'Use 10 sheets or fewer', 'Interrupt 1 Unfold Ray'],
     checkStars: ({ objectiveMet, sheetsUsed, rayInterrupts }) => {
       if (!objectiveMet) return 0;
@@ -180,45 +214,159 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
   }
 ];
 
+// ---------------------------------------------------------------------------
+// Registry lookups: everything that used to compare level numbers goes through these.
+// ---------------------------------------------------------------------------
+
+export function getLevel(id: string): CampaignLevel | undefined {
+  return CAMPAIGN_LEVELS.find((l) => l.id === id);
+}
+
+/** First level of the campaign (fresh saves start here). */
+export function firstLevel(): CampaignLevel {
+  return CAMPAIGN_LEVELS.find((l) => !l.isBonus) ?? CAMPAIGN_LEVELS[0];
+}
+
+/** The boss finale (also what the B debug key jumps to). */
+export function finaleLevel(): CampaignLevel | undefined {
+  return CAMPAIGN_LEVELS.find((l) => l.isFinale);
+}
+
+/** 1-based position among the main levels; null for bonus levels. */
+export function levelNumber(level: CampaignLevel): number | null {
+  if (level.isBonus) return null;
+  return CAMPAIGN_LEVELS.filter((l) => !l.isBonus).indexOf(level) + 1;
+}
+
+/** "Level 2" or "Bonus". */
+export function levelLabel(level: CampaignLevel): string {
+  const n = levelNumber(level);
+  return n === null ? 'Bonus' : `Level ${n}`;
+}
+
+/** "Level 2 · Downtown Rooftop". */
+export function levelSubtitle(level: CampaignLevel): string {
+  return `${levelLabel(level)} · ${level.location}`;
+}
+
+/** Main level after `level` (bonus levels have none: they return to the campaign via the level select). */
+export function nextMainLevel(level: CampaignLevel): CampaignLevel | undefined {
+  if (level.isBonus) return undefined;
+  const idx = CAMPAIGN_LEVELS.indexOf(level);
+  return CAMPAIGN_LEVELS.slice(idx + 1).find((l) => !l.isBonus);
+}
+
+/**
+ * Levels a clear of `level` unlocks: the next main level plus the bonus levels that sit between
+ * the two in the registry.
+ */
+export function levelsUnlockedBy(level: CampaignLevel): CampaignLevel[] {
+  const idx = CAMPAIGN_LEVELS.indexOf(level);
+  if (idx < 0) return [];
+  const out: CampaignLevel[] = [];
+  for (const l of CAMPAIGN_LEVELS.slice(idx + 1)) {
+    out.push(l);
+    if (!l.isBonus) break;
+  }
+  return out;
+}
+
+const freshProgress = (level: CampaignLevel): LevelProgress => ({
+  stars: 0,
+  highscore: 0,
+  unlocked: level === firstLevel()
+});
+
+const readProgress = (raw: unknown): Partial<LevelProgress> | null =>
+  raw && typeof raw === 'object' ? (raw as Partial<LevelProgress>) : null;
+
+/**
+ * Turn a v2 save (`{ "1": {...}, "2": {...} }`) into v3 level entries. Foil was never saved in v2:
+ * a level highscore of 1,500+ proves the player crossed the threshold, so that counts as unlocked.
+ * @internal exported for tests
+ */
+export function migrateV2Save(v2: unknown, foilScore: number): CampaignSave {
+  const save: CampaignSave = { version: 3, levels: {}, foilUnlocked: false };
+  if (!v2 || typeof v2 !== 'object') return save;
+  for (const [num, id] of Object.entries(LEGACY_V2_LEVEL_IDS)) {
+    const p = readProgress((v2 as Record<string, unknown>)[num]);
+    if (!p) continue;
+    save.levels[id] = { stars: Number(p.stars) || 0, highscore: Number(p.highscore) || 0, unlocked: Boolean(p.unlocked) };
+    if (save.levels[id].highscore >= foilScore) save.foilUnlocked = true;
+  }
+  return save;
+}
+
 export class CampaignProgressManager {
-  private static progressCache: Record<number, LevelProgress> | null = null;
+  /** Score that unlocks the aluminium foil for good. */
+  public static readonly FOIL_UNLOCK_SCORE = 1500;
 
-  public static loadProgress(): Record<number, LevelProgress> {
-    if (this.progressCache) return this.progressCache;
+  private static cache: CampaignSave | null = null;
 
-    const initial: Record<number, LevelProgress> = {};
-    for (const lvl of CAMPAIGN_LEVELS) {
-      initial[lvl.id] = { stars: 0, highscore: 0, unlocked: lvl.id === 1 };
-    }
+  /** Load (and if needed migrate) the save. Every registry level gets an entry. */
+  private static load(): CampaignSave {
+    if (this.cache) return this.cache;
 
-    const stored = safeLocalStorage.getItem(CAMPAIGN_STORAGE_KEY);
-    if (stored) {
+    let stored: CampaignSave | null = null;
+    const raw = safeLocalStorage.getItem(CAMPAIGN_STORAGE_KEY);
+    if (raw) {
       try {
-        const parsed = JSON.parse(stored);
-        for (const lvl of CAMPAIGN_LEVELS) {
-          const p = parsed[lvl.id];
-          if (p) {
-            initial[lvl.id] = {
-              stars: p.stars || 0,
-              highscore: p.highscore || 0,
-              unlocked: lvl.id === 1 || Boolean(p.unlocked)
-            };
-          }
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 3 && parsed.levels && typeof parsed.levels === 'object') {
+          stored = { version: 3, levels: parsed.levels, foilUnlocked: Boolean(parsed.foilUnlocked) };
         }
       } catch {
-        // Corrupt save: start fresh.
+        // Corrupt v3 save: fall through to the v2 migration / a fresh start.
       }
     }
 
-    this.progressCache = initial;
-    return this.progressCache;
+    let migrated = false;
+    if (!stored) {
+      const legacy = safeLocalStorage.getItem(LEGACY_CAMPAIGN_STORAGE_KEY_V2);
+      if (legacy) {
+        try {
+          stored = migrateV2Save(JSON.parse(legacy), this.FOIL_UNLOCK_SCORE);
+          migrated = true;
+        } catch {
+          // Corrupt v2 save: start fresh.
+        }
+      }
+    }
+
+    const save: CampaignSave = { version: 3, levels: {}, foilUnlocked: stored?.foilUnlocked ?? false };
+    // Keep entries of levels this build does not know (yet): a rollback must not wipe them.
+    if (stored) {
+      for (const [id, p] of Object.entries(stored.levels)) {
+        const r = readProgress(p);
+        if (r) save.levels[id] = { stars: Number(r.stars) || 0, highscore: Number(r.highscore) || 0, unlocked: Boolean(r.unlocked) };
+      }
+    }
+    for (const lvl of CAMPAIGN_LEVELS) {
+      const p = save.levels[lvl.id] ?? freshProgress(lvl);
+      if (lvl === firstLevel()) p.unlocked = true;
+      save.levels[lvl.id] = p;
+    }
+
+    this.cache = save;
+    // The v2 key stays untouched as a backup; v3 is written once so the migration runs only once.
+    if (migrated) this.persist();
+    return save;
+  }
+
+  private static persist() {
+    if (this.cache) safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(this.cache));
+  }
+
+  /** Progress per level id. */
+  public static loadProgress(): Record<string, LevelProgress> {
+    return this.load().levels;
   }
 
   public static saveLevelCompletion(
-    levelId: number,
+    levelId: string,
     earnedStars: number,
     score: number
-  ): { isNewRecord: boolean; newlyUnlockedLevel?: number } {
+  ): { isNewRecord: boolean; newlyUnlockedLevel?: string } {
     const progress = this.loadProgress();
     const current = progress[levelId] || { stars: 0, highscore: 0, unlocked: true };
 
@@ -227,15 +375,34 @@ export class CampaignProgressManager {
     current.highscore = Math.max(current.highscore, score);
     progress[levelId] = current;
 
-    let newlyUnlockedLevel: number | undefined;
-    const next = progress[levelId + 1];
-    if (earnedStars >= 1 && next && !next.unlocked) {
-      next.unlocked = true;
-      newlyUnlockedLevel = levelId + 1;
+    let newlyUnlockedLevel: string | undefined;
+    const level = getLevel(levelId);
+    if (earnedStars >= 1 && level) {
+      for (const next of levelsUnlockedBy(level)) {
+        const p = progress[next.id];
+        if (p && !p.unlocked) {
+          p.unlocked = true;
+          // Report the main level: that is where "Next level" goes.
+          if (!next.isBonus || !newlyUnlockedLevel) newlyUnlockedLevel = next.id;
+        }
+      }
     }
 
-    safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
+    this.persist();
     return { isNewRecord, newlyUnlockedLevel };
+  }
+
+  public static isFoilUnlocked(): boolean {
+    return this.load().foilUnlocked;
+  }
+
+  /** Persist the foil unlock. Returns true only the first time. */
+  public static unlockFoil(): boolean {
+    const save = this.load();
+    if (save.foilUnlocked) return false;
+    save.foilUnlocked = true;
+    this.persist();
+    return true;
   }
 
   public static unlockAll(): void {
@@ -243,12 +410,19 @@ export class CampaignProgressManager {
     for (const lvl of CAMPAIGN_LEVELS) {
       if (progress[lvl.id]) progress[lvl.id].unlocked = true;
     }
-    safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
+    this.persist();
   }
 
+  /** Wipe the campaign (v3 and the v2 backup, otherwise the next load would migrate it back). */
   public static resetProgress(): void {
-    this.progressCache = null;
+    this.cache = null;
     safeLocalStorage.removeItem(CAMPAIGN_STORAGE_KEY);
-    this.loadProgress();
+    safeLocalStorage.removeItem(LEGACY_CAMPAIGN_STORAGE_KEY_V2);
+    this.load();
+  }
+
+  /** Drop the in-memory copy so the next read comes from storage. @internal tests */
+  public static reloadFromStorage(): void {
+    this.cache = null;
   }
 }

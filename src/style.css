@@ -387,6 +387,43 @@ body:not(.in-game) .boss-hud { opacity: 0; }
 .chain-val.hot { color: var(--ink); display: inline-block; padding: 0 9px; border-radius: 999px; background: var(--marigold); box-shadow: 0 2px 0 var(--marigold-deep); }
 .damage-preview { margin-top: 8px; font-size: 0.76rem; font-weight: 800; color: var(--berry-deep); }
 
+/* Material pill (paper / aluminium foil, [U]): a little storybook tag at the foot of the fold meter. */
+.material-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 5px 7px 5px 6px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--paper-edge);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.material-pill:focus-visible { outline: none; box-shadow: var(--focus); }
+.material-icon { font-size: 1rem; line-height: 1; width: 1.2em; text-align: center; }
+.material-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.material-name { font-size: 0.78rem; font-weight: 900; color: inherit; white-space: nowrap; }
+.material-note { font-size: 0.66rem; font-weight: 700; opacity: 0.8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.material-pill kbd { font-size: 0.66rem; padding: 1px 6px; }
+.material-pill[data-state='locked'] { cursor: help; }
+.material-pill[data-state='paper'] { border-style: solid; border-color: var(--tide); color: var(--tide-deep); background: var(--tide-wash); }
+.material-pill[data-state='paper']:hover { background: #c3e4dc; }
+.material-pill[data-state='foil'] {
+  border-style: solid;
+  border-color: #8f9aa3;
+  color: var(--ink);
+  background: linear-gradient(115deg, #eef1f3 0%, #cfd6dc 38%, #ffffff 50%, #c8d0d6 62%, #e9edf0 100%);
+  box-shadow: 0 2px 0 #9aa4ac;
+}
+.material-pill.pop { animation: storm-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.material-pill.nudge { animation: material-nudge 0.4s ease-in-out; }
+@keyframes material-nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
 /* ===== Boss HUD ===== */
 .boss-hud {
   position: absolute;
@@ -832,6 +869,7 @@ body[data-phase='flying'] .crease-hud { display: none; }
   .fold-meter { top: 76px; left: 10px; width: 124px; padding: 9px 11px 10px; }
   #tower-folds-val { font-size: 2.2rem; }
   .fold-stats span:last-child { display: none; }
+  .material-pill kbd, .material-note { display: none; }
   .mission-panel { top: 76px; bottom: auto; right: 10px; left: 142px; width: auto; padding: 9px 12px 10px; }
   .mission-name { font-size: 0.85rem; }
   .mission-objective { font-size: 0.85rem; }

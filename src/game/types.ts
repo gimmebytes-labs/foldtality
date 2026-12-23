@@ -34,10 +34,11 @@ export type GameEvent =
   | { type: 'crease-result'; quality: CreaseQuality; chain: number }
   | { type: 'tear' }
   | { type: 'level-start'; level: CampaignLevel }
-  | { type: 'level-complete'; level: CampaignLevel; stars: number; score: number; isNewRecord: boolean; newlyUnlocked?: number }
+  | { type: 'level-complete'; level: CampaignLevel; stars: number; score: number; isNewRecord: boolean; newlyUnlocked?: string }
   | { type: 'level-failed'; level: CampaignLevel; reason: string }
   | { type: 'boss-phase'; phase: BossPhase }
   | { type: 'ray-warning' }
   | { type: 'ray-fire'; hitPlayer: boolean }
   | { type: 'focus-release'; accuracy: number; perfect: boolean }
-  | { type: 'storm'; state: 'ready' | 'active' | 'ended' };
+  | { type: 'storm'; state: 'ready' | 'active' | 'ended' }
+  | { type: 'foil-unlocked' };

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { FoldtalityGame, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE, STORM } from './game';
 import type { GameEvent } from './game';
 import { sound } from './sound';
-import { CAMPAIGN_LEVELS, CampaignProgressManager } from './levels';
+import * as registry from './levels';
+import { CAMPAIGN_LEVELS, CampaignProgressManager, levelLabel, levelSubtitle, nextMainLevel } from './levels';
 import type { CampaignLevel } from './levels';
 import { BOSS_MAX_HP, PHASE_INFO } from './boss';
 import { modelLoader } from './assetLoader';
@@ -21,6 +22,7 @@ window.addEventListener('DOMContentLoaded', () => {
     (window as any).__foldtality_game = game;
     (window as any).__foldtality_progress = CampaignProgressManager;
     (window as any).__foldtality_levels = CAMPAIGN_LEVELS;
+    (window as any).__foldtality_registry = registry;
     (window as any).__foldtality_assets = modelLoader;
   } catch (err) {
     console.error('Failed to initialize WebGL:', err);
@@ -61,6 +63,10 @@ window.addEventListener('DOMContentLoaded', () => {
     stressPreview: $('stress-preview'),
     chainVal: $('chain-val'),
     dmgPreview: $('damage-preview'),
+    material: $('material-pill'),
+    materialIcon: $('material-icon'),
+    materialName: $('material-name'),
+    materialNote: $('material-note'),
     bossHud: $('boss-hud'),
     bossPhase: $('boss-phase-badge'),
     bossFill: $('boss-hp-fill'),
@@ -153,11 +159,12 @@ window.addEventListener('DOMContentLoaded', () => {
     for (const lvl of CAMPAIGN_LEVELS) {
       const p = progress[lvl.id];
       const card = document.createElement('div');
-      card.className = `level-card level-${lvl.sky} ${p.unlocked ? '' : 'locked'} ${game.currentLevel?.id === lvl.id ? 'active' : ''}`;
+      card.className = `level-card level-${lvl.biome} ${lvl.isBonus ? 'bonus' : ''} ${p.unlocked ? '' : 'locked'} ${game.currentLevel?.id === lvl.id ? 'active' : ''}`;
+      card.dataset.levelId = lvl.id;
       card.innerHTML = `
         <div class="level-card-art"><span>${p.unlocked ? lvl.icon : '🔒'}</span></div>
         <div class="level-card-body">
-          <div class="level-card-sub">${lvl.subtitle}</div>
+          <div class="level-card-sub">${levelSubtitle(lvl)}</div>
           <div class="level-card-title">${lvl.title}</div>
           <div class="level-card-desc">${p.unlocked ? lvl.description : 'Clear the previous level to unlock.'}</div>
           <div class="level-card-foot">
@@ -184,12 +191,12 @@ window.addEventListener('DOMContentLoaded', () => {
   $('drawer-level-select-btn').addEventListener('click', openLevelSelect);
   $('level-select-close-btn').addEventListener('click', () => toggle(el.levelModal, false));
   $('unlock-all-cheat-btn').addEventListener('click', () => { CampaignProgressManager.unlockAll(); renderLevelCards(); });
-  $('reset-campaign-progress-btn').addEventListener('click', () => { CampaignProgressManager.resetProgress(); renderLevelCards(); });
+  $('reset-campaign-progress-btn').addEventListener('click', () => { CampaignProgressManager.resetProgress(); game.syncFoilUnlock(); renderLevelCards(); });
 
   const openResult = (level: CampaignLevel, stars: number, score: number, victory: boolean, reason = '') => {
     el.resultModal.classList.remove('hidden');
-    $('result-icon-badge').textContent = victory ? (level.id === 3 ? '👑' : '🏆') : '📄';
-    $('result-title').textContent = victory ? (level.id === 3 ? 'FOLDTALITY!' : 'Level Complete!') : 'Out of Paper';
+    $('result-icon-badge').textContent = victory ? (level.isFinale ? '👑' : '🏆') : '📄';
+    $('result-title').textContent = victory ? (level.isFinale ? 'FOLDTALITY!' : 'Level Complete!') : 'Out of Paper';
     $('result-subtitle').textContent = victory
       ? `${level.title} cleared with ${stars} star${stars === 1 ? '' : 's'}.`
       : reason === 'no_sheets' ? 'No sheets left. Fold cleaner, focus harder, try again.' : 'Try again.';
@@ -202,7 +209,7 @@ window.addEventListener('DOMContentLoaded', () => {
     $('result-score-val').textContent = fmt(score);
     $('result-sheets-val').textContent = `${game.levelSheetsUsed} / ${level.maxSheets}`;
     $('result-perfect-val').textContent = `×${game.bestChain}`;
-    const hasNext = victory && CAMPAIGN_LEVELS.some((l) => l.id === level.id + 1);
+    const hasNext = victory && Boolean(nextMainLevel(level));
     $('result-next-btn').style.display = hasNext ? '' : 'none';
   };
   const closeResult = () => el.resultModal.classList.add('hidden');
@@ -268,7 +275,7 @@ window.addEventListener('DOMContentLoaded', () => {
         el.starsHint.textContent = `★ ${e.level.starHints[1]} · ★ ${e.level.starHints[2]}`;
         el.starsHint.classList.add('hint-visible');
         window.setTimeout(() => el.starsHint.classList.remove('hint-visible'), 6000);
-        if (!introActive) showBanner(e.level.title.toUpperCase(), e.level.description, e.level.id === 3 ? 'boss' : 'info', e.level.subtitle.toUpperCase(), 3200);
+        if (!introActive) showBanner(e.level.title.toUpperCase(), e.level.description, e.level.isFinale ? 'boss' : 'info', levelSubtitle(e.level).toUpperCase(), 3200);
         break;
       case 'level-complete':
         openResult(e.level, e.stars, e.score, true);
@@ -287,6 +294,12 @@ window.addEventListener('DOMContentLoaded', () => {
         el.rayWarning.classList.add('hidden');
         break;
       case 'focus-release':
+        break;
+      case 'foil-unlocked':
+        showBanner('🌯 FOIL UNLOCKED!', 'Press U or tap the foil pill: aluminium foil scores double, flies faster and shrugs off the wind.', 'gold', '×2 POINTS', 4500);
+        el.material.classList.remove('pop');
+        void el.material.offsetWidth;
+        el.material.classList.add('pop');
         break;
       case 'storm':
         document.body.classList.toggle('storm-active', e.state === 'active');
@@ -329,10 +342,23 @@ window.addEventListener('DOMContentLoaded', () => {
     // Folds buy punch, not points: chain-reaction reach and swarm birds pierced per throw.
     el.chainVal.textContent = game.chain > 0 ? `×${game.chain}` : '—';
     el.chainVal.classList.toggle('hot', game.chain >= 3);
-    el.dmgPreview.textContent = lvl?.id === 3
+    el.dmgPreview.textContent = game.boss
       ? `Boss damage ${game.shotDamage()}${game.chain >= 3 ? ' (chain bonus)' : ''}`
       : `Punch: pierces ${game.pierceCount()} · reach ${game.chainRadius().toFixed(1)} m`;
     el.dmgPreview.style.display = '';
+
+    // Material pill: locked until 1,500 pts (persisted), then U / click swaps paper and foil.
+    const foilOpen = game.isFoilUnlocked();
+    const onFoil = game.paper.materialType === 'foil';
+    el.material.dataset.state = !foilOpen ? 'locked' : onFoil ? 'foil' : 'paper';
+    el.materialIcon.textContent = !foilOpen ? '🔒' : onFoil ? '🌯' : '📄';
+    el.materialName.textContent = !foilOpen ? 'Foil locked' : onFoil ? 'Foil ×2' : 'Paper';
+    el.materialNote.textContent = !foilOpen
+      ? `${fmt(Math.max(0, FoldtalityGame.FOIL_UNLOCK_SCORE - game.state.score))} pts to go`
+      : onFoil ? 'U → paper' : 'U → foil';
+    el.material.title = !foilOpen
+      ? `Aluminium foil unlocks at ${fmt(FoldtalityGame.FOIL_UNLOCK_SCORE)} pts`
+      : 'Swap paper / aluminium foil [U]';
 
     // Mission
     if (lvl) {
@@ -344,11 +370,11 @@ window.addEventListener('DOMContentLoaded', () => {
         req = BOSS_MAX_HP;
       }
       const progress = Math.min(1, req > 0 ? cur / req : 0);
-      el.levelChipText.textContent = `Level ${lvl.id} · ${lvl.title}`;
+      el.levelChipText.textContent = `${levelLabel(lvl)} · ${lvl.title}`;
       el.ringIcon.textContent = lvl.icon;
       el.ringPercent.textContent = `${Math.round(progress * 100)}%`;
       el.ringFill.style.strokeDashoffset = `${81.68 * (1 - progress)}px`;
-      el.missionName.textContent = `Level ${lvl.id}: ${lvl.title}`;
+      el.missionName.textContent = `${levelLabel(lvl)}: ${lvl.title}`;
       el.missionObjective.textContent = lvl.targetAction === 'defeat_boss'
         ? `${lvl.objective} · ${game.boss?.hp ?? BOSS_MAX_HP}/${BOSS_MAX_HP} HP`
         : `${lvl.objective} · ${Math.min(cur, req)}/${req}`;
@@ -359,7 +385,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Boss
     const boss = game.boss;
-    if (boss && lvl?.id === 3) {
+    if (boss && lvl?.targetAction === 'defeat_boss') {
       el.bossHud.classList.remove('hidden');
       const hp = boss.hp;
       el.bossFill.style.width = `${(hp / BOSS_MAX_HP) * 100}%`;
@@ -536,6 +562,20 @@ window.addEventListener('DOMContentLoaded', () => {
     game.adjustPower(e.deltaY < 0 ? 5 : -5);
   }, { passive: false });
 
+  // Material pill: same as U. Locked: a little nudge instead of a silent no-op.
+  const swapMaterial = () => {
+    if (!game.isFoilUnlocked()) {
+      el.material.classList.remove('nudge');
+      void el.material.offsetWidth;
+      el.material.classList.add('nudge');
+      return;
+    }
+    game.toggleMaterial();
+  };
+  // pointerdown keeps focus off the button, so Space never "clicks" it while aiming.
+  el.material.addEventListener('pointerdown', (e) => e.preventDefault());
+  el.material.addEventListener('click', () => { swapMaterial(); updateUI(); });
+
   let iAimTimer: number | undefined;
   const flashIAim = () => {
     let gag = document.getElementById('iaim-gag');
@@ -610,7 +650,7 @@ window.addEventListener('DOMContentLoaded', () => {
         game.resetCameraLook();
         break;
       case 'KeyU':
-        game.toggleMaterial();
+        swapMaterial();
         break;
       case 'KeyA':
         game.toggleAutoAim();

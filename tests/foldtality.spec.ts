@@ -383,7 +383,7 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
     await start(page);
     await page.evaluate(() => {
       (window as any).__foldtality_progress.unlockAll();
-      (window as any).__foldtality_game.startCampaignLevel(3);
+      (window as any).__foldtality_game.startCampaignLevel('one-more-thing');
     });
     await expect(page.locator('#boss-hud')).not.toHaveClass(/hidden/);
 
@@ -440,13 +440,13 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
       g.fastResetFlight();
       return { met: g.levelObjectiveMet, ended: g.levelEnded, pending: g.clock.pending };
     });
-    const progress3 = () => page.evaluate(() => (window as any).__foldtality_progress.loadProgress()[3]);
+    const progress3 = () => page.evaluate(() => (window as any).__foldtality_progress.loadProgress()['one-more-thing']);
 
     await page.evaluate(() => {
       const w = window as any;
       w.__foldtality_progress.resetProgress();
       w.__foldtality_progress.unlockAll();
-      w.__foldtality_game.startCampaignLevel(3);
+      w.__foldtality_game.startCampaignLevel('one-more-thing');
     });
     const killed = await killBoss();
     expect(killed.met).toBe(true);
