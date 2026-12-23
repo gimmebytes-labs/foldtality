@@ -228,8 +228,8 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
     await expect(cards).toHaveCount(5);
     await expect(cards.nth(0)).toContainText('Backyard Blitz');
     await expect(cards.nth(1)).toContainText('Final Boarding Call');
-    await expect(cards.nth(2)).toContainText('Skyline Express');
-    await expect(cards.nth(3)).toContainText('Hype Lab');
+    await expect(cards.nth(2)).toContainText('Hype Lab');
+    await expect(cards.nth(3)).toContainText('Cloud Nine');
     await expect(cards.nth(4)).toContainText('One More Thing');
   });
 

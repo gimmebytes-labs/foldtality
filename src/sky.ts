@@ -6,6 +6,7 @@ import type { PostFXGrade } from './postfx';
 import { isFastRenderMode } from './renderQuality';
 import type { SkyKey } from './levels';
 import { HYPE_LAB_PRESET } from './models/biomes/hypeLabPreset';
+import { THE_CLOUD_PRESET } from './models/biomes/theCloudPreset';
 
 /** Per-level atmosphere: sky gradient, sun, fog, light rig and color grade. */
 export interface SkyPreset {
@@ -173,7 +174,9 @@ export const SKY_PRESETS: Record<SkyKey, SkyPreset> = {
     }
   },
   // Neon-evening start-up office interior (GIMME-104).
-  hypeLab: HYPE_LAB_PRESET
+  hypeLab: HYPE_LAB_PRESET,
+  // Neon night over the cloud-island data centre (GIMME-109).
+  theCloud: THE_CLOUD_PRESET
 };
 
 /** Gradient sky dome with a soft sun disc and optional star field. */

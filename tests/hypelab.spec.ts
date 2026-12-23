@@ -33,7 +33,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
 test.describe('Foldtality - Hype Lab (AI start-up office)', () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test('registered as main level 4 before the finale, with its own biome and interior light', async ({ page }) => {
+  test('registered as main level 3 after Terminal 1, with its own biome and interior light', async ({ page }) => {
     await enterHypeLab(page, true);
     const r = await page.evaluate(() => {
       const w = window as any;
@@ -51,11 +51,11 @@ test.describe('Foldtality - Hype Lab (AI start-up office)', () => {
       };
     });
     expect(r).toMatchObject({
-      label: 'Level 4 · AI Start-up Office', next: 'one-more-thing', biome: 'hypeLab', sky: 'hypeLab',
+      label: 'Level 3 · AI Start-up Office', next: 'the-cloud', biome: 'hypeLab', sky: 'hypeLab',
       isFinale: false, isBonus: false, current: 'hypeLab', visible: true
     });
     expect(r.preset).toBe(0xbff5ee);
-    await expect(page.locator('#campaign-mission-name')).toHaveText('Level 4: Hype Lab');
+    await expect(page.locator('#campaign-mission-name')).toHaveText('Level 3: Hype Lab');
   });
 
   test('all Hype Lab GLBs load and are placed; drones, swarm and bonus targets sit inside the room', async ({ page }, info) => {
