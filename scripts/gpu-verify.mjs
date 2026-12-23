@@ -2,7 +2,7 @@
 // Mac mini GPU verification: real hardware WebGL (ANGLE Metal) screenshots + FPS
 // of the production build, optionally plus a three.js render of every GLB in public/assets.
 //
-//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,2,3]
+//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,hype-lab]
 //                               [--seconds 5] [--out screenshots/gpu-verify] [--allow-software]
 //
 // Expects `make build` (dist/) unless --build is passed. Serves dist/ with `vite preview`
@@ -21,7 +21,8 @@ const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i
 
 const OUT = resolve(ROOT, opt('out', 'screenshots/gpu-verify'));
 const SECONDS = Number(opt('seconds', '5'));
-const LEVELS = opt('levels', '1,2,3').split(',').map(Number);
+// Registry positions (1-based) or level ids; default: every level in the registry.
+const LEVELS = opt('levels', '').split(',').filter(Boolean);
 const PORT = Number(opt('port', '4199'));
 const BASE = `http://127.0.0.1:${PORT}`;
 
@@ -94,22 +95,30 @@ async function verifyGame(page, report) {
   await page.goto(BASE);
   await page.waitForTimeout(2500);
   await page.screenshot({ path: join(OUT, 'game-00-intro.png') });
+  // Measure gameplay, not the first-visit flyovers (GIMME-95).
+  await page.evaluate(() => window.__foldtality_levels.forEach((l) => window.__foldtality_progress.markIntroSeen(l.id)));
   await page.locator('#intro-start-btn').click();
   await page.waitForTimeout(800);
-  for (const id of LEVELS) {
+  // Since the v3 registry (GIMME-94) levels have string ids: numbers are registry positions.
+  const ids = await page.evaluate((want) => {
+    const all = window.__foldtality_levels.map((l) => l.id);
+    if (!want.length) return all;
+    return want.map((w) => (/^\d+$/.test(w) ? all[Number(w) - 1] : w)).filter((id) => all.includes(id));
+  }, LEVELS);
+  for (const id of ids) {
     await page.evaluate((lvl) => {
       window.__foldtality_progress.unlockAll();
       window.__foldtality_game.startCampaignLevel(lvl);
     }, id);
     await page.waitForTimeout(2600);
     const stats = await measure(page, SECONDS);
-    const shot = `game-l${id}-table.png`;
+    const shot = `game-${id}-table.png`;
     await page.screenshot({ path: join(OUT, shot) });
     let aimShot = null;
     try {
       await page.evaluate(() => window.__foldtality_game.enterAimingMode());
       await page.waitForTimeout(1800);
-      aimShot = `game-l${id}-aim.png`;
+      aimShot = `game-${id}-aim.png`;
       await page.screenshot({ path: join(OUT, aimShot) });
     } catch (e) {
       console.warn(`  (aim shot skipped: ${e.message.split('\n')[0]})`);
