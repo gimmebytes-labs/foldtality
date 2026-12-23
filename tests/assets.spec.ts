@@ -1,9 +1,30 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-const props = JSON.parse(readFileSync(new URL('../public/assets/props/props.json', import.meta.url), 'utf8')).props as Record<string, { file: string }>;
+const allProps = JSON.parse(readFileSync(new URL('../public/assets/props/props.json', import.meta.url), 'utf8')).props as Record<string, { file: string; group: string }>;
+/** Props for the upcoming worlds (GIMME-97) are not placed in any level yet; they get their own test below. */
+const NEW_WORLD_GROUPS = ['terminal1', 'hype_lab', 'the_cloud'];
+const props = Object.fromEntries(Object.entries(allProps).filter(([, p]) => !NEW_WORLD_GROUPS.includes(p.group)));
+const newWorldProps = Object.entries(allProps).filter(([, p]) => NEW_WORLD_GROUPS.includes(p.group));
 const HARD_SURFACE = ['iphone_duo', 'apple_park_ring', 'keynote_stage', 'skyline_kit', 'folding_table'].map((n) => `/assets/${n}.glb`);
 const ALL_ASSETS = [...HARD_SURFACE, ...Object.values(props).map((p) => p.file)];
+
+/** Animation / screen nodes the world set pieces must keep through gltf-transform optimize. */
+const WORLD_NODES: Record<string, string[]> = {
+  t1_gate_facade: ['gate_glass', 'gate_sign', 'jet_bridge'],
+  t1_control_tower: ['tower_radar', 'tower_beacon', 'tower_glass'],
+  t1_deck_railing: ['railing_segment', 'railing_end_post', 'deck_viewer_head'],
+  t1_runway_lights: ['edge_light_lamp', 'taxi_light_lamp', 'approach_bar_lamps', 'papi_unit_lamps', 'runway_sign_face'],
+  t1_suitcase_kit: ['suitcase_0', 'suitcase_1', 'suitcase_2', 'suitcase_3'],
+  t1_pushback_tug: ['tug_body', 'tug_beacon', 'tug_wheel_0', 'tug_wheel_3'],
+  hl_office_shell: ['office_floor', 'office_glass_wall', 'office_glass_door', 'office_ceiling_lights'],
+  hl_desk_kit: ['workstation', 'monitor_screen_0', 'monitor_screen_1', 'chair'],
+  hl_whiteboard: ['whiteboard_surface', 'whiteboard_headline'],
+  hl_holo_projector: ['holo_emitter', 'holo_beam', 'holo_anchor'],
+  cl_server_rack: ['rack_leds_teal', 'rack_leds_amber', 'rack_leds_coral', 'rack_door'],
+  cl_cooling_pod: ['cooling_fan', 'cooling_glow'],
+  cl_cloud_island: ['island_deck', 'island_cloud', 'island_deck_lights']
+};
 const LEVEL_IDS = ['backyard-blitz', 'skyline-express', 'one-more-thing'];
 
 /** Collects page errors, console errors and failed requests (404s etc.). */
@@ -52,6 +73,36 @@ test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
     const report = await settle(page);
     const loaded = Object.keys(report).map((u) => new URL(u, 'http://x').pathname);
     for (const asset of ALL_ASSETS) expect(loaded, asset).toContain(asset);
+    expect(problems).toEqual([]);
+  });
+
+  test('new-world set pieces and props (Terminal 1, Hype Lab, The Cloud) load via the asset loader with their nodes', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await start(page);
+    const r = await page.evaluate(async (propFiles) => {
+      const loader = (window as any).__foldtality_assets;
+      const worldUrls = Object.values(loader.assets.worlds).flatMap((w: any) => Object.values(w)) as string[];
+      const propUrls = propFiles.map((f) => (Object.values(loader.assets.props) as string[]).find((u) => u.endsWith(f)) ?? `missing:${f}`);
+      const out: Record<string, { names: string[]; meshes: number }> = {};
+      for (const url of [...worldUrls, ...propUrls]) {
+        const model = await loader.load(url);
+        const names: string[] = [];
+        let meshes = 0;
+        model.traverse((o: any) => { names.push(o.name); if (o.isMesh) meshes++; });
+        out[url.split('/').pop()!.replace('.glb', '')] = { names, meshes };
+      }
+      return out;
+    }, newWorldProps.map(([, p]) => p.file));
+    for (const [asset, nodes] of Object.entries(WORLD_NODES)) {
+      expect(r[asset], asset).toBeTruthy();
+      for (const n of nodes) expect(r[asset].names, `${asset} > ${n}`).toContain(n);
+    }
+    expect(newWorldProps).toHaveLength(9);
+    for (const [name] of newWorldProps) {
+      expect(r[name], name).toBeTruthy();
+      expect(r[name].meshes, name).toBeGreaterThan(0);
+    }
     expect(problems).toEqual([]);
   });
 

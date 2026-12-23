@@ -54,6 +54,30 @@
     "drone_rubber":  { "hex": "#4C4447", "roughness": 0.8 },
     "kraft":         { "hex": "#C99A68", "roughness": 0.9 },
     "tape":          { "hex": "#E9D9B4", "roughness": 0.7 },
-    "drone_eye":     { "hex": "#BFEFE4", "roughness": 0.3, "emissive": "#8FE3D2", "emissiveStrength": 1.2 }
+    "drone_eye":     { "hex": "#BFEFE4", "roughness": 0.3, "emissive": "#8FE3D2", "emissiveStrength": 1.2 },
+
+    "tarmac":        { "hex": "#6A6467", "roughness": 0.9 },
+    "steel_soft":    { "hex": "#B9B0A6", "roughness": 0.55 },
+    "glass_terminal":{ "hex": "#93BCC4", "roughness": 0.3, "emissive": "#F2C88E", "emissiveStrength": 0.12 },
+    "signal_mustard":{ "hex": "#F2B84B", "roughness": 0.7 },
+    "light_amber":   { "hex": "#FFD99A", "roughness": 0.3, "emissive": "#FFC765", "emissiveStrength": 2.2 },
+    "light_teal":    { "hex": "#BFEFE4", "roughness": 0.3, "emissive": "#7FE6D6", "emissiveStrength": 2.0 },
+    "light_coral":   { "hex": "#F7A08C", "roughness": 0.3, "emissive": "#F26A50", "emissiveStrength": 2.2 },
+    "light_white":   { "hex": "#FFF4DE", "roughness": 0.3, "emissive": "#FFF0D2", "emissiveStrength": 1.8 },
+
+    "office_floor":  { "hex": "#D8BE98", "roughness": 0.75 },
+    "whiteboard":    { "hex": "#FAF6EE", "roughness": 0.45 },
+    "marker_ink":    { "hex": "#3F5A6B", "roughness": 0.6 },
+    "fabric_sage":   { "hex": "#A9C29A", "roughness": 0.95 },
+    "ceiling_light": { "hex": "#FFF4DE", "roughness": 0.4, "emissive": "#FFE9C4", "emissiveStrength": 1.4 },
+    "holo_beam":     { "hex": "#9FEDE0", "roughness": 0.2, "emissive": "#7FE6D6", "emissiveStrength": 1.6, "alpha": 0.32 },
+
+    "server_shell":  { "hex": "#4A5363", "roughness": 0.6 },
+    "server_face":   { "hex": "#69738A", "roughness": 0.55 },
+    "led_teal":      { "hex": "#BFF5EC", "roughness": 0.3, "emissive": "#7FF0DE", "emissiveStrength": 2.6 },
+    "led_coral":     { "hex": "#FFB4A2", "roughness": 0.3, "emissive": "#FF7A5E", "emissiveStrength": 2.4 },
+    "led_amber":     { "hex": "#FFE0A6", "roughness": 0.3, "emissive": "#FFC24E", "emissiveStrength": 2.2 },
+    "cloud_puff":    { "hex": "#F6EFE8", "roughness": 0.95 },
+    "cloud_shade":   { "hex": "#E3D8DA", "roughness": 0.95 }
   }
 }

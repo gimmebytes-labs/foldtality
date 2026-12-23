@@ -61,6 +61,19 @@ Einschränkung: Viele Image→3D-Meshes haben getrennte Vertices pro Fläche. Da
 | `bird_seagull.glb` | Origami-Möwe (Level 2), Papier + Crease-AO | 84 / 150 | 11 KB |
 | `bird_swarm.glb` | Schwarm-LOD für die instanzierten Tauben (`src/game/flock.ts`) | 24 / 60 | 3 KB |
 | `courier_drone.glb` | Spielzeug-Kurierdrohne (Level-2-Ziel) mit Rotoren und Paket | 7 256 / 8 000 | 36 KB |
+| `t1_gate_facade.glb` | Terminal 1: Gate-Fassade 24 m mit Glasfront, Gate-Schild (Canvas-UV) und schwenkbarer Fluggastbrücke | 6 482 / 30 000 | 29 KB |
+| `t1_control_tower.glb` | Terminal 1: Kontrollturm ~31 m, Radar dreht separat, Warnlicht | 13 436 / 15 000 | 45 KB |
+| `t1_deck_railing.glb` | Terminal 1: Aussichtsdeck-Kit (4-m-Geländer, Endpfosten, Münzfernglas) | 3 592 / 8 000 | 21 KB |
+| `t1_runway_lights.glb` | Terminal 1: Befeuerungs-Kit (Randfeuer, Taxi-Stud, Anflugbalken, PAPI, Schild) | 3 798 / 6 000 | 25 KB |
+| `t1_suitcase_kit.glb` | Terminal 1: 4 Koffer als einzelne Nodes für den Gepäckwagen | 8 164 / 9 000 | 37 KB |
+| `t1_pushback_tug.glb` | Terminal 1: Pushback-Schlepper (bpy statt fal.ai, s. u.), Räder als Nodes | 4 096 / 10 000 | 17 KB |
+| `hl_office_shell.glb` | Hype Lab: Büro-Raumrahmen 16 × 11 m, Glaswand mit Tür, Lichtleisten | 4 180 / 20 000 | 23 KB |
+| `hl_desk_kit.glb` | Hype Lab: Arbeitsplatz (Tisch, 2 Monitore mit Canvas-UV, Drehstuhl) | 3 468 / 15 000 | 25 KB |
+| `hl_whiteboard.glb` | Hype Lab: Whiteboard „Move fast and fold things“ (Text als Geometrie) | 4 506 / 20 000 | 23 KB |
+| `hl_holo_projector.glb` | Hype Lab: Hologramm-Sockel mit transparentem Lichtkegel (BLEND) und `holo_anchor` | 7 020 / 8 000 | 26 KB |
+| `cl_server_rack.glb` | The Cloud: Serverrack mit 3 LED-Gruppen (teal/amber/coral) und Tür | 4 712 / 12 000 | 17 KB |
+| `cl_cooling_pod.glb` | The Cloud: Kühl-Pod mit drehbarem Lüfter | 10 156 / 12 000 | 38 KB |
+| `cl_cloud_island.glb` | The Cloud: schwebende Wolkeninsel, Pivot = Deck-Oberkante | 9 056 / 20 000 | 30 KB |
 
 **iPhone Duo, Node-Baum** (`gltf.scene.getObjectByName(...)`):
 
@@ -92,6 +105,30 @@ bird_crane | bird_pigeon | bird_seagull
 **Courier-Drohne:** `drone_body`, `drone_frame`, `rotor_0` … `rotor_3` (Pivot auf der Motorachse, Drehen = rotation.y) und `parcel` (Pivot an den Gurten). Bei einem Treffer löst `birds.ts` das Paket ab und lässt es separat fallen.
 
 **Skyline-Kit:** `facade_base` (4,2 m), `facade_floor` (3,2 m, stapelbar), `facade_roof` und `facade_crown`. Jedes Modul hat seinen Pivot unten-mittig. In der Datei stehen die Module nebeneinander, im Spiel also klonen und `position` neu setzen. Die Fenster nutzen `ft_window_lit` und `ft_window_dark`.
+
+## Neue Welten (GIMME-97): Animations-Nodes
+
+Alle Set-Pieces liegen über `ASSETS.worlds.{terminal1,hypeLab,cloud}` in `src/assetLoader.ts`, die fal.ai-Props über `ASSETS.props`. Pivot unten-mittig, wenn nicht anders angegeben. Kits (Geländer, Befeuerung, Koffer) liegen nebeneinander entlang X: Modul-Node klonen und `position` neu setzen.
+
+| Asset | Nodes für Animation / Gameplay |
+|---|---|
+| `t1_gate_facade` | `jet_bridge` (Pivot Rotunde, Schwenk = rotation.y), `gate_sign` (Canvas-UV) |
+| `t1_control_tower` | `tower_radar` (Spin = rotation.y), `tower_beacon` (Blinken über emissiveIntensity) |
+| `t1_deck_railing` | `railing_segment`, `railing_end_post`, `deck_viewer` > `deck_viewer_head` (Pan/Tilt) |
+| `t1_runway_lights` | `edge_light`, `taxi_light`, `approach_bar`, `papi_unit`, `runway_sign`; Leuchtteile `*_lamp(s)` mit eigenem Material, `runway_sign_face` (Canvas-UV) |
+| `t1_suitcase_kit` | `suitcase_0` … `suitcase_3` (Pivot je Koffer unten-mittig, zum Stapeln auf `baggage_cart` und Wegschleudern) |
+| `t1_pushback_tug` | `tug_wheel_0` … `tug_wheel_3` (Rollen = rotation.x), `tug_beacon` |
+| `hl_office_shell` | `office_glass_door` (Scharnier, rotation.y), `office_ceiling_lights` (Flackern), Bodenoberkante 0,2 m |
+| `hl_desk_kit` | `workstation` (klonen), `monitor_screen_0` (u 0–0,5) / `monitor_screen_1` (u 0,5–1), `chair` (Drehen = rotation.y) |
+| `hl_whiteboard` | `whiteboard_surface` (Canvas-UV), `whiteboard_headline` |
+| `hl_holo_projector` | `holo_emitter`, `holo_beam` (BLEND, alpha 0,32), `holo_anchor` (Empty auf 1,9 m für das „AGI“-Hologramm) |
+| `cl_server_rack` | `rack_leds_teal` / `rack_leds_amber` / `rack_leds_coral` (je eigenes Emissive-Material), `rack_door` (Ruhepose offen, rotation.y → 0 schließt) |
+| `cl_cooling_pod` | `cooling_fan` (Spin = rotation.y), `cooling_glow` |
+| `cl_cloud_island` | Pivot = Mitte der Deck-Oberfläche (y = 0), Wolkenunterseite hängt darunter |
+
+fal.ai-Props (ein Mesh pro Prop, Gruppe `terminal1` / `hype_lab` / `the_cloud` in `props.json`): `baggage_tug`, `baggage_cart`, `follow_me_car`, `catering_truck`, `robot_vacuum`, `espresso_machine`, `foosball_table`, `agi_core`, `maintenance_bot`. Den Pushback-Schlepper gibt es nur als bpy-Modell (`t1_pushback_tug`): zwei fal.ai-Versuche lieferten trotz Prompt Pickup-Trucks statt eines kniehohen Schleppers. Der Import-Finish entfernt Emissive-Maps; das Glühen des `agi_core`-Kristalls und den Dampfstoß der Kaffeemaschine baut die Welt selbst (Punktlicht/Bloom bzw. Partikel an der Bounding-Box).
+
+Kontaktblätter pro Welt auf echter GPU: `node scripts/world-sheets.mjs [--out screenshots/worlds]`.
 
 ## Einbindung im Spiel (Hinweis für `src/`)
 

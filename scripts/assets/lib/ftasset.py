@@ -101,6 +101,10 @@ class Palette:
         if "emissive" in spec:
             bsdf.inputs["Emission Color"].default_value = _hex_to_linear(spec["emissive"])
             bsdf.inputs["Emission Strength"].default_value = spec.get("emissiveStrength", 1.0)
+        if spec.get("alpha", 1.0) < 1.0:
+            # Exported as glTF alphaMode BLEND (holo beams, soft glow shells).
+            bsdf.inputs["Alpha"].default_value = spec["alpha"]
+            mat.surface_render_method = "BLENDED"
         mat.diffuse_color = rgba  # viewport colour
         self._cache[key] = mat
         return mat
@@ -268,6 +272,43 @@ def bm_merge(*bms):
         bpy.data.meshes.remove(me)
         b.free()
     return out
+
+
+def bm_text(text, size, depth, center=(0, 0, 0), align="CENTER", spacing=1.0):
+    """Extruded text (Blender's built-in font) standing in the XZ plane, facing -Y.
+
+    ``size`` is the cap height-ish font size in metres, ``depth`` the total extrusion.
+    """
+    cu = bpy.data.curves.new("_txt", "FONT")
+    cu.body = text
+    cu.size = size
+    cu.extrude = depth / 2
+    cu.align_x = align
+    cu.align_y = "CENTER"
+    cu.space_character = spacing
+    cu.resolution_u = 3
+    ob = bpy.data.objects.new("_txt", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.transform(bm, verts=bm.verts, matrix=Matrix.Rotation(math.pi / 2, 4, "X"))
+    bmesh.ops.translate(bm, verts=bm.verts, vec=center)
+    return bm
+
+
+def bm_blob(radius, center=(0, 0, 0), subdiv=3, squash=(1.0, 1.0, 1.0)):
+    """Smooth icosphere puff (clouds, cushions), optionally squashed per axis."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=radius)
+    bmesh.ops.transform(bm, verts=bm.verts,
+                        matrix=Matrix.Translation(center) @ Matrix.Diagonal((*squash, 1.0)))
+    return bm
 
 
 def bm_transform(bm, matrix):
