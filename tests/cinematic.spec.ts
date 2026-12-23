@@ -18,6 +18,10 @@ const director = (page: Page) => page.evaluate(() => {
   return { active: d.isActive as boolean, shot: d.currentShotId as string | null, labels: d.labels as string[] };
 });
 
+/** Seen intros as persisted in the campaign save v3 (GIMME-98). */
+const introsInSave = (page: Page) => page.evaluate(() =>
+  (JSON.parse(localStorage.getItem('foldtality_campaign_v3') || '{}').introSeen ?? []) as string[]);
+
 async function shot(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
   await page.screenshot({ path });
@@ -77,15 +81,16 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
     expect((await director(page)).active).toBe(false);
     expect(await page.evaluate(() => (window as any).__foldtality_game.phase)).toBe('folding');
     await expect(page.locator('#cinematic-overlay')).not.toHaveClass(/active/);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('backyard-blitz');
+    expect(await introsInSave(page)).toContain('backyard-blitz');
 
     // A held F at level start doesn't eat the intro: it is only marked once it really plays.
     const held = await page.evaluate(() => {
       const g = (window as any).__foldtality_game;
-      localStorage.removeItem('foldtality_intro_seen_v1');
+      const pm = (window as any).__foldtality_progress;
+      pm.resetIntros();
       const holding = g.beginFoldHold(performance.now());
       const started = g.playLevelIntro();
-      const seen = JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]');
+      const seen = JSON.parse(localStorage.getItem('foldtality_campaign_v3') || '{}').introSeen ?? [];
       g.releaseFoldHold(performance.now());
       return { holding, started, seen };
     });
@@ -98,7 +103,7 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
     expect((await director(page)).shot).toBe('intro-backyard-blitz');
     await page.keyboard.press('Space');
     expect((await director(page)).active).toBe(false);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('backyard-blitz');
+    expect(await introsInSave(page)).toContain('backyard-blitz');
 
     // Revisit (reload, retry): no unasked replay.
     await page.reload();

@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { isFastRenderMode } from './renderQuality';
 import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js';
 import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 
@@ -238,7 +239,7 @@ export class PostFX {
     this.scene = scene;
     this.camera = camera;
     const params = new URLSearchParams(window.location.search);
-    this.enabled = params.get('fx') !== '0' && renderer.capabilities.isWebGL2;
+    this.enabled = params.get('fx') !== '0' && !isFastRenderMode() && renderer.capabilities.isWebGL2;
     if (!this.enabled) return;
 
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
