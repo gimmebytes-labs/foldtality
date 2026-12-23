@@ -13,9 +13,9 @@ export interface LevelSpawnConfig {
 }
 
 export type TargetActionType = 'hit_birds' | 'defeat_boss';
-export type SkyKey = 'garden' | 'terminal1' | 'skyline' | 'applePark' | 'hypeLab';
+export type SkyKey = 'garden' | 'terminal1' | 'skyline' | 'applePark' | 'hypeLab' | 'theCloud';
 /** Diorama a level is played in. Built lazily by `Environment` on first entry. */
-export type BiomeKey = 'garden' | 'terminal1' | 'skyline' | 'applePark' | 'hypeLab';
+export type BiomeKey = 'garden' | 'terminal1' | 'skyline' | 'applePark' | 'hypeLab' | 'theCloud';
 
 export interface WindConfig {
   /** Mean wind in m/s along world X (positive = blows to the right). */
@@ -192,50 +192,6 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     }
   },
   {
-    id: 'skyline-express',
-    title: 'Skyline Express',
-    location: 'Downtown Rooftop',
-    description: 'Golden hour, 300 m up. Gusty crosswinds, courier drones and flight FL-404 on final approach.',
-    icon: '🌆',
-    objective: 'Down the FL-404 airliner and 2 drones',
-    maxSheets: 6,
-    targetAction: 'hit_birds',
-    requiredTargetCount: 3,
-    targetBirdTypes: ['drone', 'airplane'],
-    spawns: [
-      { type: 'drone', altitude: 9, x: -16, z: -18, speed: 6.5 },
-      { type: 'drone', altitude: 13, x: 18, z: -20, speed: 7.2 },
-      { type: 'airplane', altitude: 22, x: -30, z: -30, speed: 9.0 }
-    ],
-    ambient: [
-      { type: 'seagull', altitude: 7, x: 6, z: -14, speed: 5.0 }
-    ],
-    // 18 rooftop pigeons in 4 clusters between the drones and the airliner lane.
-    swarm: {
-      scoreValue: 80,
-      palette: [0xfff8e8, 0xe9c9a0, 0xc9d7e6, 0xf5b73b, 0xe98f7a],
-      clusters: [
-        { x: -10, z: -20, altitude: 11, patrol: 18, speed: 3.0, size: 5 },
-        { x: 10, z: -24, altitude: 15, patrol: 20, speed: -3.4, size: 5 },
-        { x: 0, z: -17, altitude: 7.5, patrol: 14, speed: 2.6, size: 4 },
-        { x: -4, z: -29, altitude: 19, patrol: 22, speed: -2.4, size: 4 }
-      ]
-    },
-    wind: { base: -3.2, gust: 2.6, frequency: 0.22 },
-    biome: 'skyline',
-    sky: 'skyline',
-    isFinale: false,
-    isBonus: false,
-    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 2 Perfect Focus shots'],
-    checkStars: ({ objectiveMet, sheetsUsed, focusPerfects }) => {
-      if (!objectiveMet) return 0;
-      let stars = 1;
-      if (sheetsUsed <= 4) stars++;
-      if (focusPerfects >= 2) stars++;
-      return stars;
-    }
-  },
-  {
     // GIMME-104: closed interior world. Everything flies under the 10.5 m ceiling and patrols
     // inside the ±20 m room, so spawns are lower, slower and closer than outdoors.
     id: 'hype-lab',
@@ -282,6 +238,52 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
     }
   },
   {
+    // GIMME-109: data centre on floating cloud islands at neon night, the last world before
+    // the finale. Objective targets patrol between the islands; the bonus gags sit on them.
+    id: 'the-cloud',
+    title: 'Cloud Nine',
+    location: 'The Cloud Data Centre',
+    description: 'Neon night above the cloud sea. Server racks on floating islands, a turbo-happy cooling pod and an "AGI" core that glows with confidence.',
+    icon: '☁️',
+    objective: 'Ground 2 courier drones and the origami crane',
+    maxSheets: 6,
+    targetAction: 'hit_birds',
+    requiredTargetCount: 3,
+    targetBirdTypes: ['drone', 'goose'],
+    spawns: [
+      { type: 'drone', altitude: 7.6, x: -10, z: -16, speed: 4.2, patrol: 14 },
+      { type: 'drone', altitude: 10.6, x: 11, z: -20, speed: 4.6, patrol: 15 },
+      { type: 'goose', altitude: 13.2, x: 0, z: -27, speed: 4.0, patrol: 17 }
+    ],
+    ambient: [],
+    // 18 neon origami birds in 4 clusters between the islands.
+    swarm: {
+      scoreValue: 100,
+      palette: [0xfff8e8, 0xc9fff6, 0xffc2e2, 0xf5b73b, 0xb8b2ff],
+      clusters: [
+        { x: -8, z: -18, altitude: 8.4, patrol: 15, speed: 2.5, size: 5 },
+        { x: 9, z: -23, altitude: 12.2, patrol: 17, speed: -2.9, size: 5 },
+        { x: 0, z: -30, altitude: 16.0, patrol: 19, speed: 2.2, size: 4 },
+        { x: -12, z: -14, altitude: 6.0, patrol: 12, speed: -1.9, size: 4, spread: 1.3 }
+      ]
+    },
+    // Updraft from the cooling pods: steady drift to the left with gusts.
+    wind: { base: -1.8, gust: 1.8, frequency: 0.2 },
+    assist: { hitTolerance: 0.5 },
+    biome: 'theCloud',
+    sky: 'theCloud',
+    isFinale: false,
+    isBonus: false,
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 4 Perfect creases'],
+    checkStars: ({ objectiveMet, sheetsUsed, perfectCreases }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (perfectCreases >= 4) stars++;
+      return stars;
+    }
+  },
+  {
     id: 'one-more-thing',
     title: 'One More Thing',
     location: 'Apple Park HQ',
@@ -307,6 +309,52 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
       let stars = 1;
       if (sheetsUsed <= 10) stars++;
       if (rayInterrupts >= 1) stars++;
+      return stars;
+    }
+  },
+  {
+    // GIMME-109: the rooftop left the main campaign for the 5-world line-up. As a bonus level
+    // after the finale it unlocks with the finale clear and keeps its id (old progress stays).
+    id: 'skyline-express',
+    title: 'Skyline Express',
+    location: 'Downtown Rooftop',
+    description: 'Golden hour, 300 m up. Gusty crosswinds, courier drones and flight FL-404 on final approach.',
+    icon: '🌆',
+    objective: 'Down the FL-404 airliner and 2 drones',
+    maxSheets: 6,
+    targetAction: 'hit_birds',
+    requiredTargetCount: 3,
+    targetBirdTypes: ['drone', 'airplane'],
+    spawns: [
+      { type: 'drone', altitude: 9, x: -16, z: -18, speed: 6.5 },
+      { type: 'drone', altitude: 13, x: 18, z: -20, speed: 7.2 },
+      { type: 'airplane', altitude: 22, x: -30, z: -30, speed: 9.0 }
+    ],
+    ambient: [
+      { type: 'seagull', altitude: 7, x: 6, z: -14, speed: 5.0 }
+    ],
+    // 18 rooftop pigeons in 4 clusters between the drones and the airliner lane.
+    swarm: {
+      scoreValue: 80,
+      palette: [0xfff8e8, 0xe9c9a0, 0xc9d7e6, 0xf5b73b, 0xe98f7a],
+      clusters: [
+        { x: -10, z: -20, altitude: 11, patrol: 18, speed: 3.0, size: 5 },
+        { x: 10, z: -24, altitude: 15, patrol: 20, speed: -3.4, size: 5 },
+        { x: 0, z: -17, altitude: 7.5, patrol: 14, speed: 2.6, size: 4 },
+        { x: -4, z: -29, altitude: 19, patrol: 22, speed: -2.4, size: 4 }
+      ]
+    },
+    wind: { base: -3.2, gust: 2.6, frequency: 0.22 },
+    biome: 'skyline',
+    sky: 'skyline',
+    isFinale: false,
+    isBonus: true,
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 2 Perfect Focus shots'],
+    checkStars: ({ objectiveMet, sheetsUsed, focusPerfects }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (focusPerfects >= 2) stars++;
       return stars;
     }
   }
@@ -486,6 +534,12 @@ export class CampaignProgressManager {
         if (lvl.isBonus || stored!.levels[lvl.id]) return;
         if (CAMPAIGN_LEVELS.slice(i + 1).some((l) => !l.isBonus && save.levels[l.id]?.unlocked)) save.levels[lvl.id].unlocked = true;
       });
+      // A reordered registry (GIMME-109: rooftop moved to the bonus shelf, Hype Lab now follows
+      // Terminal 1) must not strand a player: whatever a cleared level unlocks today is open.
+      for (const lvl of CAMPAIGN_LEVELS) {
+        if ((save.levels[lvl.id]?.stars ?? 0) < 1) continue;
+        for (const next of levelsUnlockedBy(lvl)) save.levels[next.id].unlocked = true;
+      }
     }
 
     this.cache = save;

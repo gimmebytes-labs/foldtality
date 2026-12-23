@@ -27,7 +27,7 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
   // Reloads and biome builds run on software WebGL in CI: give them room.
   test.describe.configure({ timeout: 120_000 });
 
-  test('level registry: stable string ids, one finale at the end, no bonus levels yet', async ({ page }) => {
+  test('level registry: stable string ids, 5 main worlds, finale last, rooftop as bonus', async ({ page }) => {
     await start(page);
     const r = await page.evaluate(() => {
       const levels = (window as any).__foldtality_levels as any[];
@@ -42,14 +42,14 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
         next: levels.map((l) => reg.nextMainLevel(l)?.id ?? null)
       };
     });
-    expect(r.ids).toEqual(['backyard-blitz', 'terminal-one', 'skyline-express', 'hype-lab', 'one-more-thing']);
+    expect(r.ids).toEqual(['backyard-blitz', 'terminal-one', 'hype-lab', 'the-cloud', 'one-more-thing', 'skyline-express']);
     expect(new Set(r.ids).size).toBe(r.ids.length);
-    expect(r.biomes).toEqual(['garden', 'terminal1', 'skyline', 'hypeLab', 'applePark']);
+    expect(r.biomes).toEqual(['garden', 'terminal1', 'hypeLab', 'theCloud', 'applePark', 'skyline']);
     expect(r.finales).toEqual(['one-more-thing']);
-    expect(r.bonus).toBe(0);
-    expect(r.numbers).toEqual([1, 2, 3, 4, 5]);
-    expect(r.subtitles).toEqual(['Level 1 · Suburban Garden', 'Level 2 · Terminal 1 Observation Deck', 'Level 3 · Downtown Rooftop', 'Level 4 · AI Start-up Office', 'Level 5 · Apple Park HQ']);
-    expect(r.next).toEqual(['terminal-one', 'skyline-express', 'hype-lab', 'one-more-thing', null]);
+    expect(r.bonus).toBe(1);
+    expect(r.numbers).toEqual([1, 2, 3, 4, 5, null]);
+    expect(r.subtitles).toEqual(['Level 1 · Suburban Garden', 'Level 2 · Terminal 1 Observation Deck', 'Level 3 · AI Start-up Office', 'Level 4 · The Cloud Data Centre', 'Level 5 · Apple Park HQ', 'Bonus · Downtown Rooftop']);
+    expect(r.next).toEqual(['terminal-one', 'hype-lab', 'the-cloud', 'one-more-thing', null, null]);
   });
 
   test('bonus levels: no number, skipped by Next level, unlocked together with the next main level', async ({ page }) => {
@@ -59,7 +59,7 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
       const levels = w.__foldtality_levels as any[];
       const reg = w.__foldtality_registry;
       // Simulate the planned layout: the rooftop as a bonus level between garden and a new main level.
-      const bonus = { ...levels[2], id: 'test-bonus', isBonus: true };
+      const bonus = { ...levels.find((l) => l.id === 'skyline-express'), id: 'test-bonus', isBonus: true };
       levels.splice(1, 0, bonus);
       w.__foldtality_progress.resetProgress();
       const res = w.__foldtality_progress.saveLevelCompletion('backyard-blitz', 1, 100);
@@ -79,7 +79,7 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
       w.__foldtality_progress.resetProgress();
       return out;
     });
-    expect(r.numbers).toEqual([1, null, 2, 3, 4, 5]);
+    expect(r.numbers).toEqual([1, null, 2, 3, 4, 5, null]);
     expect(r.label).toBe('Bonus · Downtown Rooftop');
     expect(r.nextOfGarden).toBe('terminal-one');
     expect(r.nextOfBonus).toBeNull();
@@ -116,9 +116,10 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
     expect(r.foil).toBe(true);
     expect(r.v3.version).toBe(3);
     expect(r.v3.foilUnlocked).toBe(true);
-    // Levels added after v2 (Terminal 1, Hype Lab) get a fresh entry, unlocked because a later main level (the finale) already is.
-    expect(Object.keys(r.v3.levels)).toEqual(['backyard-blitz', 'skyline-express', 'one-more-thing', 'terminal-one', 'hype-lab']);
+    // Levels added after v2 (Terminal 1, Hype Lab, The Cloud) get a fresh entry, unlocked because a later main level (the finale) already is.
+    expect(Object.keys(r.v3.levels)).toEqual(['backyard-blitz', 'skyline-express', 'one-more-thing', 'terminal-one', 'hype-lab', 'the-cloud']);
     expect(r.progress['hype-lab']).toEqual({ stars: 0, highscore: 0, unlocked: true });
+    expect(r.progress['the-cloud']).toEqual({ stars: 0, highscore: 0, unlocked: true });
     expect(r.v2).not.toBeNull();
     // Foil from the migrated save is live right away: pill open, box on the table.
     await expect(page.locator('#material-pill')).toHaveAttribute('data-state', 'paper');
@@ -312,30 +313,21 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
     expect(corrupt).toEqual({ seen: true, legacy: null });
   });
 
-  test('level select: bonus shelf for isBonus levels, locked until the finale is cleared', async ({ page }, info) => {
+  test('level select: 5 main worlds, rooftop on the bonus shelf, locked until the finale is cleared', async ({ page }, info) => {
     await start(page);
     const modal = page.locator('#level-select-modal');
     const main = page.locator('#level-cards-grid .level-card');
     const bonusSection = page.locator('#bonus-level-section');
     const bonus = page.locator('#bonus-cards-grid .level-card');
 
-    // Today's registry has no bonus level: no shelf, only the 5 campaign cards.
+    // Fresh campaign: the rooftop (GIMME-109 bonus level) sits locked on the bonus shelf.
+    await page.evaluate(() => (window as any).__foldtality_progress.resetProgress());
     await page.locator('#mode-indicator-btn').click();
     await expect(modal).not.toHaveClass(/hidden/);
     await expect(main).toHaveCount(5);
-    await expect(bonusSection).toHaveClass(/hidden/);
-    await page.locator('#level-select-close-btn').click();
-
-    // Planned layout: the rooftop as a bonus level after the finale.
-    await page.evaluate(() => {
-      const w = window as any;
-      const levels = w.__foldtality_levels as any[];
-      levels.push({ ...levels[2], id: 'rooftop-bonus', title: 'Rooftop Rumble', isBonus: true, isFinale: false });
-      w.__foldtality_progress.resetProgress();
-    });
-    await page.locator('#mode-indicator-btn').click();
-    await expect(main).toHaveCount(5);
-    await expect(main.nth(4)).toContainText('One More Thing');
+    const titles = ['Backyard Blitz', 'Final Boarding Call', 'Hype Lab', 'Cloud Nine', 'One More Thing'];
+    for (let i = 0; i < titles.length; i++) await expect(main.nth(i)).toContainText(titles[i]);
+    await expect(main.nth(4)).toContainText('Level 5 · Apple Park HQ');
     await expect(bonusSection).not.toHaveClass(/hidden/);
     await expect(bonusSection).toContainText('Bonus Levels');
     await expect(bonus).toHaveCount(1);
@@ -347,29 +339,34 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
     await expect(bonus.first().locator('.level-play-btn')).toBeDisabled();
     await expect(main.locator('.bonus-badge')).toHaveCount(0);
 
-    // Clearing the finale unlocks the bonus; it stays out of "Next level".
+    // Clearing the finale unlocks the rooftop; it stays out of "Next level".
     const res = await page.evaluate(() => {
       const w = window as any;
       w.__foldtality_progress.unlockAll();
       const p = w.__foldtality_progress.loadProgress();
-      p['rooftop-bonus'].unlocked = false;
+      p['skyline-express'].unlocked = false;
       const out = w.__foldtality_progress.saveLevelCompletion('one-more-thing', 2, 4200);
       return { ...out, next: w.__foldtality_registry.nextMainLevel(w.__foldtality_registry.finaleLevel()) ?? null };
     });
-    expect(res.newlyUnlockedLevel).toBe('rooftop-bonus');
+    expect(res.newlyUnlockedLevel).toBe('skyline-express');
     expect(res.next).toBeNull();
     await page.locator('#level-select-close-btn').click();
     await page.locator('#mode-indicator-btn').click();
     await expect(bonus.first()).not.toHaveClass(/locked/);
     await expect(bonus.first().locator('.level-play-btn')).toBeEnabled();
     await expect(bonus.first()).toContainText('Golden hour');
-    const path = info.outputPath('level-select-bonus.png');
+    const path = info.outputPath('level-select-5-worlds-bonus-rooftop.png');
     await page.locator('#level-select-modal .modal').screenshot({ path });
-    await info.attach('level-select-bonus', { path, contentType: 'image/png' });
+    await info.attach('level-select-5-worlds-bonus-rooftop', { path, contentType: 'image/png' });
 
-    // Playing it starts the bonus level with the "Bonus" label in the HUD.
+    // Playing it starts the rooftop with the "Bonus" label in the HUD and its own biome.
     await bonus.first().click();
     await expect(modal).toHaveClass(/hidden/);
-    await expect(page.locator('#campaign-mission-name')).toHaveText('Bonus: Rooftop Rumble');
+    await expect(page.locator('#campaign-mission-name')).toHaveText('Bonus: Skyline Express');
+    const r = await page.evaluate(() => {
+      const g = (window as any).__foldtality_game;
+      return { id: g.currentLevel.id, biome: g.environment.currentBiome, phase: g.phase };
+    });
+    expect(r).toMatchObject({ id: 'skyline-express', biome: 'skyline' });
   });
 });

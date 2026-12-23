@@ -48,7 +48,7 @@ test.describe('Foldtality - Terminal 1 world', () => {
     });
     expect(r).toEqual({
       index: 1, biome: 'terminal1', sky: 'terminal1', bonus: false, finale: false,
-      subtitle: 'Level 2 · Terminal 1 Observation Deck', nextOfGarden: 'terminal-one', next: 'skyline-express'
+      subtitle: 'Level 2 · Terminal 1 Observation Deck', nextOfGarden: 'terminal-one', next: 'hype-lab'
     });
   });
 
