@@ -135,6 +135,24 @@ export class BossEncounter {
     h.emit({ type: 'banner', title, sub: `${damage} damage · ${boss.hp}/${bird.maxHealth} HP left`, tone: 'boss', points: `+${points.toLocaleString('en-US')}`, duration: 1600 });
   }
 
+  /**
+   * FOLDTALITY takedown (GIMME-95): the Paper Rocket reached the hinge. Whatever HP is left
+   * goes at once; the camera belongs to the CinematicDirector, so no impact camera here.
+   */
+  public foldtalityFinish(bird: BirdData, pos: THREE.Vector3, velocity: THREE.Vector3) {
+    const boss = this.controller;
+    if (!boss || !bird.alive) return;
+    const h = this.host;
+    const damage = Math.max(1, boss.hp);
+    h.markTargetHit();
+    h.birdManager.hitBird(bird, velocity, damage);
+    h.impactJuice(pos, 1, 0xffd34d, false);
+    const points = h.scoreHit(pos.clone().add(new THREE.Vector3(0, 2.2, 0)), 1500 * damage * 2, 'boss', true);
+    h.fx.floatText(pos, `-${damage}`, 'ft-crit ft-big', 1.3);
+    h.fx.floatText(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 'HINGE CRITICAL', 'ft-gold', 1.2);
+    this.startFinale(bird, `+${points.toLocaleString('en-US')}`);
+  }
+
   /** The boss ray flattens whatever is lying on the table. */
   private onUnfoldRay() {
     const h = this.host;
@@ -154,7 +172,7 @@ export class BossEncounter {
     h.stats();
   }
 
-  private startFinale(bird: BirdData) {
+  private startFinale(bird: BirdData, foldtalityPoints?: string) {
     const h = this.host;
     h.completeObjective();
     h.rig.startFinale(bird.mesh.position);
@@ -176,6 +194,9 @@ export class BossEncounter {
       h.schedule(() => confetti({ particleCount: 160, spread: 120, startVelocity: 55, origin: { x: 0.2 + i * 0.3, y: 0.55 }, colors: ['#ff2d55', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2', '#ffffff'] }), 600 + i * 450);
     }
     h.environment.peekBiome('applePark')?.setAlertLevel(2);
-    h.emit({ type: 'banner', title: 'F O L D T A L I T Y', sub: 'The iPhone Duo has been folded. Permanently.', tone: 'gold', points: 'BOSS DEFEATED', duration: 4200 });
+    const sub = foldtalityPoints
+      ? 'Paper Rocket, straight into the hinge. The iPhone Duo folded itself shut. Forever.'
+      : 'The iPhone Duo has been folded. Permanently.';
+    h.emit({ type: 'banner', title: 'F O L D T A L I T Y', sub, tone: 'gold', points: foldtalityPoints ? `FOLDTALITY · ${foldtalityPoints}` : 'BOSS DEFEATED', duration: 4200 });
   }
 }

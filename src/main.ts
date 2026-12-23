@@ -106,8 +106,11 @@ window.addEventListener('DOMContentLoaded', () => {
     levelModal: $('level-select-modal'),
     levelGrid: $('level-cards-grid'),
     resultModal: $('level-result-modal'),
-    keymapModal: $('keymap-modal')
+    keymapModal: $('keymap-modal'),
+    foldtalityReady: $('foldtality-ready'),
+    foldtalityReadySub: $('foldtality-ready-sub')
   };
+  game.director.onChange = () => updateUI();
 
   for (let i = 0; i < BOSS_MAX_HP; i++) el.bossSegments.appendChild(document.createElement('span'));
 
@@ -120,6 +123,8 @@ window.addEventListener('DOMContentLoaded', () => {
     sound.playRetroStart();
     el.intro.classList.add('hidden');
     document.body.classList.add('in-game');
+    // First visit of the level: automatic flyover (skippable with Space).
+    game.playLevelIntro();
     updateUI();
   };
   const showIntro = () => {
@@ -148,6 +153,10 @@ window.addEventListener('DOMContentLoaded', () => {
   $('menu-keymap-btn').addEventListener('click', () => toggle(el.keymapModal, true));
   $('keymap-close-btn').addEventListener('click', () => toggle(el.keymapModal, false));
   $('menu-replay-intro-btn').addEventListener('click', showIntro);
+  $('menu-replay-flyover-btn').addEventListener('click', () => {
+    toggle(el.drawer, false);
+    game.playLevelIntro(true);
+  });
   el.soundBtn.addEventListener('click', () => {
     sound.enabled = !sound.enabled;
     el.soundBtn.textContent = sound.enabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
@@ -276,6 +285,13 @@ window.addEventListener('DOMContentLoaded', () => {
         el.starsHint.classList.add('hint-visible');
         window.setTimeout(() => el.starsHint.classList.remove('hint-visible'), 6000);
         if (!introActive) showBanner(e.level.title.toUpperCase(), e.level.description, e.level.isFinale ? 'boss' : 'info', levelSubtitle(e.level).toUpperCase(), 3200);
+        if (!introActive) game.playLevelIntro();
+        break;
+      case 'rocket':
+        document.body.classList.toggle('rocket-armed', e.state === 'armed');
+        break;
+      case 'foldtality':
+        el.foldtalityReady.classList.toggle('hidden', e.state !== 'ready');
         break;
       case 'level-complete':
         openResult(e.level, e.stars, e.score, true);
@@ -318,6 +334,11 @@ window.addEventListener('DOMContentLoaded', () => {
   // ---------------------------------------------------------------------------
   const updateUI = () => {
     const stats = game.paper.getStats();
+    const rocket = game.paper.rocketArmed;
+    document.body.classList.toggle('rocket-armed', rocket);
+    el.foldtalityReadySub.innerHTML = rocket
+      ? '🚀 Rocket armed · throw it into the hinge'
+      : `<kbd>Hold F</kbd> 3 Perfect releases in a row · ${game.crease.perfectReleases}/3`;
     const lvl = game.currentLevel;
     el.score.textContent = fmt(game.state.score);
     el.hits.textContent = String(game.state.birdsHitCount);
@@ -426,7 +447,7 @@ window.addEventListener('DOMContentLoaded', () => {
     } else if (game.phase === 'aiming') {
       el.prompt.innerHTML = game.isCharging
         ? 'Release on the <b>inner circle</b> — Perfect Focus lets iAim steer'
-        : `<kbd>Drag</kbd>/<kbd>←↑↓→</kbd> aim · <kbd>Wheel</kbd>/<kbd>W</kbd><kbd>S</kbd> power · <kbd>Hold Space</kbd> focus & throw${target ? ` · marked: <b>${target}</b>` : ' · <kbd>T</kbd> mark target'}`;
+        : `${rocket ? '🚀 <b>Paper Rocket</b> flies dead straight · ' : ''}<kbd>Drag</kbd>/<kbd>←↑↓→</kbd> aim · <kbd>Wheel</kbd>/<kbd>W</kbd><kbd>S</kbd> power · <kbd>Hold Space</kbd> focus & throw${target ? ` · marked: <b>${target}</b>` : ' · <kbd>T</kbd> mark target'}`;
       el.foldText.textContent = 'Fold more';
       el.foldKbd.textContent = 'F';
       el.actionText.textContent = game.isCharging ? 'Release!' : 'Throw';
@@ -443,6 +464,11 @@ window.addEventListener('DOMContentLoaded', () => {
       el.actionText.textContent = 'Aim';
     }
     el.actionKbd.textContent = game.phase === 'aiming' ? (game.storm.isActive ? 'Auto' : 'Hold Space') : 'Space';
+    if (game.director.isActive) {
+      el.prompt.innerHTML = '<kbd>Space</kbd> skip';
+      el.actionText.textContent = 'Skip';
+      el.actionKbd.textContent = 'Space';
+    }
     document.body.dataset.phase = game.phase;
   };
 
@@ -520,6 +546,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const press = (btn: HTMLElement, down: () => void, up: () => void) => {
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      // Cinematic: input is locked, any button just skips.
+      if (game.director.isActive) { game.director.skip(); updateUI(); return; }
       try { btn.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
       down();
       updateUI();
@@ -539,6 +567,10 @@ window.addEventListener('DOMContentLoaded', () => {
   let drag: { id: number; x: number; y: number } | null = null;
   canvas.addEventListener('pointerdown', (e: PointerEvent) => {
     if (introActive || anyModalOpen()) return;
+    if (game.director.isActive) {
+      if (e.pointerType !== 'mouse') game.director.skip();
+      return;
+    }
     if (game.phase === 'flying') {
       if (e.pointerType !== 'mouse') game.fastResetFlight();
       return;
@@ -606,6 +638,17 @@ window.addEventListener('DOMContentLoaded', () => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
         startGame();
+      }
+      return;
+    }
+    // Cinematic: input is locked. Space / Enter / Esc skip, everything else waits.
+    if (game.director.isActive && !anyModalOpen()) {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) game.director.skip();
+        updateUI();
+      } else if (e.code === 'KeyM' || e.code === 'KeyK') {
+        toggle(e.code === 'KeyM' ? el.drawer : el.keymapModal);
       }
       return;
     }

@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { sound } from '../sound';
 import { createStylizedMaterial, GOOSE_PALETTE } from '../materials';
 
-export type OrigamiArchetype = 'sheet' | 'glider' | 'dart' | 'comet';
+/** Paper Rocket cruise speed in m/s at 100 % power. */
+export const ROCKET_SPEED = 62;
+
+export type OrigamiArchetype = 'sheet' | 'glider' | 'dart' | 'comet' | 'rocket';
 export type CreaseQuality = 'perfect' | 'good' | 'imperfect';
 
 export interface FoldStats {
@@ -56,6 +59,8 @@ export class PaperSheet {
   private paperMat: THREE.Material;
   private foldEdgeMat: THREE.Material;
   public materialType: 'paper' | 'foil' = 'paper';
+  /** Paper Rocket ignited on this sheet (3 Perfect releases in a row): straight, fast, piercing. */
+  public rocketArmed = false;
   private foilMat: THREE.MeshStandardMaterial;
   private foilEdgeMat: THREE.MeshStandardMaterial;
   private titaniumMat: THREE.MeshStandardMaterial;
@@ -179,6 +184,14 @@ export class PaperSheet {
   }
 
   // Calculate exponential statistics: 2^N layers, halving dimensions, exponential thickness
+  /** Archetype from folds and material alone, i.e. what the sheet is without the rocket. */
+  public foldArchetype(): Exclude<OrigamiArchetype, 'rocket'> {
+    if (this.materialType === 'foil' || this.folds >= 7) return 'comet';
+    if (this.folds >= 4) return 'dart';
+    if (this.folds >= 1) return 'glider';
+    return 'sheet';
+  }
+
   public getStats(): FoldStats {
     const folds = this.folds;
     const layers = Math.pow(2, folds);
@@ -273,7 +286,16 @@ export class PaperSheet {
     let speedRating = 1;
     let impactRating = 1;
 
-    if (this.materialType === 'foil' || folds >= 7) {
+    if (this.rocketArmed) {
+      // Sits above the Titan Comet. The folds still decide damage and shield breaking.
+      archetype = 'rocket';
+      archetypeIcon = '🚀';
+      archetypeName = 'Paper Rocket';
+      archetypeDesc = 'Ignited by 3 Perfect releases: dead-straight, pierces its targets';
+      liftRating = 1;
+      speedRating = 5;
+      impactRating = 5;
+    } else if (this.materialType === 'foil' || folds >= 7) {
       archetype = 'comet';
       archetypeIcon = '☄️';
       archetypeName = 'Titan Comet';
@@ -598,7 +620,7 @@ export class PaperSheet {
         }
 
         const newArchetype = this.getStats().archetype;
-        if (newArchetype !== previousArchetype) {
+        if (newArchetype !== previousArchetype && newArchetype !== 'rocket') {
           sound.playArchetypeShift(newArchetype === 'sheet' ? 'glider' : newArchetype);
         }
 
@@ -618,6 +640,8 @@ export class PaperSheet {
     if (stats.archetype === 'glider') baseSpeed = 20.0 + (stats.folds - 1) * 7.0;
     else if (stats.archetype === 'dart') baseSpeed = 48.0 + (stats.folds - 4) * 16.0;
     else if (stats.archetype === 'comet') baseSpeed = 96.0 + Math.max(0, stats.folds - 7) * 25.0;
+    // Rocket: a fixed thrust, power only trims it. Folds and perfect creases do not stack on top.
+    else if (stats.archetype === 'rocket') return ROCKET_SPEED * (0.7 + 0.3 * powerPercent / 100);
     return baseSpeed * perfectBonus * foilMult * (powerPercent / 100);
   }
 
@@ -652,6 +676,10 @@ export class PaperSheet {
       // Comet: Ballistic heavy drop, massive kinetic impact
       gravity = -9.81 * delta * 1.45;
       drag = 1.0 - 0.003 * (delta * 60);
+    } else if (archetype === 'rocket') {
+      // Rocket: thrust cancels gravity and drag, a dead-straight line.
+      gravity = 0;
+      drag = 1;
     } else {
       // Raw sheet: flutters wildly and drops
       gravity = -9.81 * delta * 0.85;
@@ -809,14 +837,14 @@ export class PaperSheet {
       this.velocity.copy(currentDir.multiplyScalar(speed));
     }
 
-    // Crosswind: light sheets drift a lot, dense folded blocks barely notice it.
-    if (wind) {
+    // Crosswind: light sheets drift a lot, dense folded blocks barely notice it. Rockets ignore it.
+    if (wind && !this.rocketArmed) {
       const windFactor = 1.6 / (1 + this.folds * 0.55) * (this.materialType === 'foil' ? 0.6 : 1.0);
       this.velocity.addScaledVector(wind, windFactor * delta);
     }
 
     // Imperfect fold wobble penalty
-    if (this.lastCreaseQuality === 'imperfect') {
+    if (this.lastCreaseQuality === 'imperfect' && !this.rocketArmed) {
       this.velocity.x += Math.sin(this.mesh.position.z * 1.8) * 0.8 * delta;
     }
 
@@ -830,8 +858,8 @@ export class PaperSheet {
       this.mesh.lookAt(lookAtPos);
 
       // Supersonic bullet spin for darts and comets, or perfect folds
-      if (stats.archetype === 'dart' || stats.archetype === 'comet' || this.perfectCreaseCount > 0) {
-        this.mesh.rotation.z += (stats.archetype === 'comet' ? 22.0 : 16.0) * delta;
+      if (stats.archetype === 'dart' || stats.archetype === 'comet' || stats.archetype === 'rocket' || this.perfectCreaseCount > 0) {
+        this.mesh.rotation.z += (stats.archetype === 'comet' || stats.archetype === 'rocket' ? 22.0 : 16.0) * delta;
       }
     }
 
@@ -856,6 +884,7 @@ export class PaperSheet {
 
   // Reset to fresh unfolded sheet of paper
   public resetNewSheet() {
+    this.rocketArmed = false;
     this.folds = 0;
     this.perfectCreaseCount = 0;
     this.lastCreaseQuality = 'good';

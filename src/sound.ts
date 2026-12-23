@@ -134,6 +134,21 @@ class SoundEngine {
     this.blip('triangle', 880, 220, 0.5, 0.15);
   }
 
+  /** Paper Rocket ignition: a match strike, a sub punch and a rising burner roar. */
+  public playRocketIgnite() {
+    this.noiseBurst(0.12, 0.5, 'highpass', 5200, 0.8);
+    this.blip('sine', 160, 38, 0.5, 0.6);
+    this.blip('square', 196, 392, 0.22, 0.09, 0.04);
+    this.noiseBurst(0.9, 0.42, 'bandpass', 380, 0.7, 0.05, 2600);
+  }
+
+  /** Paper Rocket launch: hard thrust roar that trails off. */
+  public playRocketLaunch() {
+    this.blip('sawtooth', 70, 220, 0.6, 0.2);
+    this.noiseBurst(1.2, 0.55, 'lowpass', 900, 0.6, 0, 3800);
+    this.noiseBurst(0.2, 0.35, 'highpass', 4800, 0.7);
+  }
+
   public initCtx() {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

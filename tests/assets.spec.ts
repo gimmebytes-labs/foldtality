@@ -17,6 +17,10 @@ function watch(page: Page) {
 }
 
 async function start(page: Page) {
+  // Level intro flyovers (GIMME-95) are covered in cinematic.spec.ts; mark them seen here.
+  await page.addInitScript(() => {
+    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
+  });
   await page.goto('/');
   await page.locator('#intro-start-btn').click();
   await expect.poll(() => page.evaluate(() => !!(window as any).__foldtality_game)).toBe(true);
