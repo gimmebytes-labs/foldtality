@@ -1,0 +1,58 @@
+{
+  "spentUSD": 0.636,
+  "ledger": [
+    {
+      "at": "2026-12-23T17:43:50.803Z",
+      "what": "ace-step draft parade-march",
+      "usd": 0.012,
+      "requestId": "01a2a400-6dcc-7311-94ef-d8827ff8630d"
+    },
+    {
+      "at": "2026-12-23T17:44:05.040Z",
+      "what": "ace-step draft chiptune-keynote",
+      "usd": 0.012,
+      "requestId": "01a2a400-a57d-76e2-a2ad-59ab2bb052e5"
+    },
+    {
+      "at": "2026-12-23T17:44:34.666Z",
+      "what": "ace-step draft orchestral-finale",
+      "usd": 0.012,
+      "requestId": "01a2a400-dc63-71e1-b8ec-200c62e0e148"
+    },
+    {
+      "at": "2026-12-23T17:45:04.789Z",
+      "what": "elevenlabs final credits-theme (mp3_44100_192)",
+      "usd": 0.6,
+      "requestId": "01a2a401-7683-7631-9f5b-f4cb178c1b79"
+    }
+  ],
+  "drafts": {
+    "parade-march": {
+      "requestId": "01a2a400-6dcc-7311-94ef-d8827ff8630d",
+      "seed": 1101,
+      "tags": "8-bit inspired, orchestral march, triumphant, playful, game soundtrack, retro, upbeat, staccato, brass ensemble, percussion-heavy, joyful, cinematic, adventure, pixel-art aesthetic",
+      "lyrics": "[inst]",
+      "seconds": 59.9075
+    },
+    "chiptune-keynote": {
+      "requestId": "01a2a400-a57d-76e2-a2ad-59ab2bb052e5",
+      "seed": 1102,
+      "tags": "Chiptune, 8-bit, Funk, Retro Gaming, Platformer, Upbeat, Keynote-pop, F Major, Energetic, Instrumental, Synth-wave, Video Game Soundtrack",
+      "lyrics": "[inst]",
+      "seconds": 59.9075
+    },
+    "orchestral-finale": {
+      "requestId": "01a2a400-dc63-71e1-b8ec-200c62e0e148",
+      "seed": 1103,
+      "tags": "cinematic, orchestral, synthwave, heroic, playful, upbeat, video game soundtrack, triumphant, 120 bpm, majestic, brass-heavy, soaring, grand finale",
+      "lyrics": "[inst]",
+      "seconds": 59.9075
+    }
+  },
+  "final": {
+    "requestId": "01a2a401-7683-7631-9f5b-f4cb178c1b79",
+    "outputFormat": "mp3_44100_192",
+    "seconds": 57.939583,
+    "generatedIn": 16
+  }
+}
