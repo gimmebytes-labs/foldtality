@@ -1,0 +1,110 @@
+{
+  "budgetUSD": 1.95,
+  "pricing": {
+    "fal-ai/ace-step/prompt-to-audio": { "usdPerSecond": 0.0002 },
+    "fal-ai/elevenlabs/music": { "usdPerStartedMinute": 0.6 }
+  },
+  "drafts": [
+    {
+      "name": "parade-march",
+      "seed": 1101,
+      "duration": 60,
+      "prompt": "instrumental video game ending credits theme, playful triumphant parade march, 132 bpm, C major, bouncy tuba and snare, bright brass fanfare, glockenspiel and pizzicato strings, joyful retro platformer celebration, orchestral"
+    },
+    {
+      "name": "chiptune-keynote",
+      "seed": 1102,
+      "duration": 60,
+      "prompt": "instrumental retro 16-bit platformer credits music, cheerful chiptune lead over live funk bass and drums, optimistic tech keynote synth pads, 128 bpm, F major, catchy whistled-style melody, upbeat and tongue-in-cheek"
+    },
+    {
+      "name": "orchestral-finale",
+      "seed": 1103,
+      "duration": 60,
+      "prompt": "instrumental cinematic yet playful orchestral finale, video game victory credits, marching band meets synthwave, 120 bpm, D major, swelling strings, heroic horns, timpani rolls, sparkling celesta, big triumphant ending"
+    }
+  ],
+  "final": {
+    "endpoint": "fal-ai/elevenlabs/music",
+    "outputFormats": ["mp3_44100_192", "mp3_44100_128"],
+    "respect_sections_durations": true,
+    "composition_plan": {
+      "positive_global_styles": [
+        "instrumental video game ending credits theme",
+        "playful triumphant parade march",
+        "retro platformer celebration",
+        "bouncy tuba bass and marching snare",
+        "bright brass fanfares",
+        "glockenspiel and pizzicato strings",
+        "cheeky optimistic tech-keynote synth sparkle",
+        "major key",
+        "128 bpm",
+        "one recurring catchy main melody"
+      ],
+      "negative_global_styles": [
+        "vocals",
+        "singing",
+        "choir",
+        "spoken words",
+        "lyrics",
+        "dark",
+        "sad",
+        "horror",
+        "lo-fi"
+      ],
+      "sections": [
+        {
+          "section_name": "Backyard Garden Overture",
+          "duration_ms": 10000,
+          "positive_local_styles": ["light and sunny", "pizzicato strings and glockenspiel introduce the main melody", "woodblock and soft snare", "toy-box charm"],
+          "negative_local_styles": ["heavy drums", "synth bass"],
+          "lines": []
+        },
+        {
+          "section_name": "Terminal 1 Takeoff",
+          "duration_ms": 10000,
+          "positive_local_styles": ["melody moves to trumpets", "full marching snare groove kicks in", "rising string runs like a plane taking off", "airy and adventurous"],
+          "negative_local_styles": ["ambient", "slow"],
+          "lines": []
+        },
+        {
+          "section_name": "Hype Lab Startup Hustle",
+          "duration_ms": 10000,
+          "positive_local_styles": ["funky slap bass", "playful chiptune arpeggios", "bubbly synth lead plays the main melody", "busy office energy", "a little tongue-in-cheek"],
+          "negative_local_styles": ["orchestral swell"],
+          "lines": []
+        },
+        {
+          "section_name": "The Cloud Neon Float",
+          "duration_ms": 10000,
+          "positive_local_styles": ["shimmering synthwave pads", "half-time floating groove", "dreamy neon night", "tension building drum roll at the end"],
+          "negative_local_styles": ["silence", "full stop"],
+          "lines": []
+        },
+        {
+          "section_name": "Apple Park Finale Keynote Triumph",
+          "duration_ms": 10000,
+          "positive_local_styles": ["full orchestra plus synths", "heroic horns play the main melody fortissimo", "timpani hits", "biggest and most triumphant part", "epic but fun"],
+          "negative_local_styles": ["quiet", "minimal"],
+          "lines": []
+        },
+        {
+          "section_name": "Grand Outro",
+          "duration_ms": 8000,
+          "positive_local_styles": ["victory fanfare cadence", "cymbal swell", "final big brass chord with a glockenspiel sparkle", "clean ending"],
+          "negative_local_styles": ["fade into silence too early", "new melody"],
+          "lines": []
+        }
+      ]
+    }
+  },
+  "encode": {
+    "loudnessLUFS": -16,
+    "truePeakDb": -1.5,
+    "fadeOutMs": 600,
+    "tailSeconds": 0.6,
+    "opusKbps": 128,
+    "mp3Kbps": 128,
+    "maxTotalBytes": 2621440
+  }
+}
