@@ -44,7 +44,44 @@ export const ASSETS = {
     blimp: `${BASE}assets/props/blimp.glb`,
     billboard: `${BASE}assets/props/billboard.glb`,
     suburb_townhouse: `${BASE}assets/props/suburb_townhouse.glb`,
-    church_spire: `${BASE}assets/props/church_spire.glb`
+    church_spire: `${BASE}assets/props/church_spire.glb`,
+    // Terminal 1 ground vehicles (fal.ai, GIMME-97)
+    baggage_tug: `${BASE}assets/props/baggage_tug.glb`,
+    baggage_cart: `${BASE}assets/props/baggage_cart.glb`,
+    follow_me_car: `${BASE}assets/props/follow_me_car.glb`,
+    catering_truck: `${BASE}assets/props/catering_truck.glb`,
+    // Hype Lab props (fal.ai, GIMME-97)
+    robot_vacuum: `${BASE}assets/props/robot_vacuum.glb`,
+    espresso_machine: `${BASE}assets/props/espresso_machine.glb`,
+    foosball_table: `${BASE}assets/props/foosball_table.glb`,
+    // The Cloud props (fal.ai, GIMME-97)
+    agi_core: `${BASE}assets/props/agi_core.glb`,
+    maintenance_bot: `${BASE}assets/props/maintenance_bot.glb`
+  },
+  /**
+   * Set pieces for the three new main worlds (bpy, scripts/assets/models/t1_*, hl_*, cl_*).
+   * Node names for animation (radar, fan, doors, LEDs, screens) are listed in scripts/assets/README.md.
+   */
+  worlds: {
+    terminal1: {
+      gateFacade: `${BASE}assets/t1_gate_facade.glb`,
+      controlTower: `${BASE}assets/t1_control_tower.glb`,
+      deckRailing: `${BASE}assets/t1_deck_railing.glb`,
+      runwayLights: `${BASE}assets/t1_runway_lights.glb`,
+      suitcaseKit: `${BASE}assets/t1_suitcase_kit.glb`,
+      pushbackTug: `${BASE}assets/t1_pushback_tug.glb`
+    },
+    hypeLab: {
+      officeShell: `${BASE}assets/hl_office_shell.glb`,
+      deskKit: `${BASE}assets/hl_desk_kit.glb`,
+      whiteboard: `${BASE}assets/hl_whiteboard.glb`,
+      holoProjector: `${BASE}assets/hl_holo_projector.glb`
+    },
+    cloud: {
+      serverRack: `${BASE}assets/cl_server_rack.glb`,
+      coolingPod: `${BASE}assets/cl_cooling_pod.glb`,
+      cloudIsland: `${BASE}assets/cl_cloud_island.glb`
+    }
   },
   /** Simplified far-LOD props (scripts/assets/far-lod.mjs) for distant set dressing only. */
   far: {
@@ -62,6 +99,8 @@ class ModelLoaderService {
   private loader: GLTFLoader;
   private cache = new Map<string, THREE.Group>();
   private promises = new Map<string, Promise<THREE.Group>>();
+  /** The URL registry, so tests and the console can reach assets no level loads yet. */
+  public readonly assets = ASSETS;
   /** Per-URL load state, read by the asset smoke test and handy in the console. */
   public readonly status = new Map<string, AssetStatus>();
 
