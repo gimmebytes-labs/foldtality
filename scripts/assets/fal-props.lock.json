@@ -1,5 +1,5 @@
 {
-  "spentUSD": 7.34,
+  "spentUSD": 10.31,
   "ledger": [
     {
       "at": "2026-12-22T10:33:35.450Z",
@@ -288,6 +288,138 @@
       "what": "3d hunyuan church_spire",
       "usd": 0.225,
       "requestId": "01a29e71-1e31-7191-bb81-06b93bdd0312"
+    },
+    {
+      "at": "2026-12-23T08:26:39.085Z",
+      "what": "concept baggage_tug",
+      "usd": 0.045,
+      "requestId": "01a2a202-60b7-7753-9dcf-ffc3c2d64cb7"
+    },
+    {
+      "at": "2026-12-23T08:27:58.292Z",
+      "what": "3d hunyuan baggage_tug",
+      "usd": 0.225,
+      "requestId": "01a2a202-75b1-70b1-a3ef-b0971976847d"
+    },
+    {
+      "at": "2026-12-23T08:28:06.780Z",
+      "what": "concept baggage_cart",
+      "usd": 0.045,
+      "requestId": "01a2a203-b750-7370-a142-c8e53806ac1c"
+    },
+    {
+      "at": "2026-12-23T08:29:30.520Z",
+      "what": "3d hunyuan baggage_cart",
+      "usd": 0.225,
+      "requestId": "01a2a203-cc98-7322-b4e9-ee1ff47b0f09"
+    },
+    {
+      "at": "2026-12-23T08:29:43.373Z",
+      "what": "concept pushback_tug",
+      "usd": 0.045,
+      "requestId": "01a2a205-1fb6-74b1-8b66-664c177399f7"
+    },
+    {
+      "at": "2026-12-23T08:30:58.437Z",
+      "what": "3d hunyuan pushback_tug",
+      "usd": 0.225,
+      "requestId": "01a2a205-453b-7c43-b6a6-c4ecf13c4d99"
+    },
+    {
+      "at": "2026-12-23T08:31:06.348Z",
+      "what": "concept follow_me_car",
+      "usd": 0.045,
+      "requestId": "01a2a206-74ca-7ed1-84e7-7d7fbcf788e3"
+    },
+    {
+      "at": "2026-12-23T08:32:16.793Z",
+      "what": "3d hunyuan follow_me_car",
+      "usd": 0.225,
+      "requestId": "01a2a206-8998-7653-839a-30a6fe59e36d"
+    },
+    {
+      "at": "2026-12-23T08:32:30.003Z",
+      "what": "concept catering_truck",
+      "usd": 0.045,
+      "requestId": "01a2a207-aa96-7632-94dc-dec9b4ad5feb"
+    },
+    {
+      "at": "2026-12-23T08:33:44.746Z",
+      "what": "3d hunyuan catering_truck",
+      "usd": 0.225,
+      "requestId": "01a2a207-d017-7ae0-a034-c062aba108a0"
+    },
+    {
+      "at": "2026-12-23T08:33:53.099Z",
+      "what": "concept robot_vacuum",
+      "usd": 0.045,
+      "requestId": "01a2a209-0027-7e80-b69d-a38415a85904"
+    },
+    {
+      "at": "2026-12-23T08:35:03.528Z",
+      "what": "3d hunyuan robot_vacuum",
+      "usd": 0.225,
+      "requestId": "01a2a209-14e3-7e23-8525-2dbcc14f4ea8"
+    },
+    {
+      "at": "2026-12-23T08:35:11.473Z",
+      "what": "concept espresso_machine",
+      "usd": 0.045,
+      "requestId": "01a2a20a-3245-7090-a610-5c42dcf22191"
+    },
+    {
+      "at": "2026-12-23T08:36:22.211Z",
+      "what": "3d hunyuan espresso_machine",
+      "usd": 0.225,
+      "requestId": "01a2a20a-4693-7970-874a-e5026ac2118a"
+    },
+    {
+      "at": "2026-12-23T08:36:30.180Z",
+      "what": "concept foosball_table",
+      "usd": 0.045,
+      "requestId": "01a2a20b-65bd-7c53-b4a4-73ec30e075b3"
+    },
+    {
+      "at": "2026-12-23T08:37:40.544Z",
+      "what": "3d hunyuan foosball_table",
+      "usd": 0.225,
+      "requestId": "01a2a20b-79f5-7bd1-bdd1-a38ba6ec3e8b"
+    },
+    {
+      "at": "2026-12-23T08:37:48.517Z",
+      "what": "concept agi_core",
+      "usd": 0.045,
+      "requestId": "01a2a20c-97b9-7ce2-9015-d5f75b0a0df2"
+    },
+    {
+      "at": "2026-12-23T08:38:58.962Z",
+      "what": "3d hunyuan agi_core",
+      "usd": 0.225,
+      "requestId": "01a2a20c-ac73-7f40-9feb-9fe7f0e1e2ff"
+    },
+    {
+      "at": "2026-12-23T08:39:10.591Z",
+      "what": "concept maintenance_bot",
+      "usd": 0.045,
+      "requestId": "01a2a20d-c75d-76a1-a7bb-31e3c68fea9f"
+    },
+    {
+      "at": "2026-12-23T08:40:25.281Z",
+      "what": "3d hunyuan maintenance_bot",
+      "usd": 0.225,
+      "requestId": "01a2a20d-ecaf-7040-9687-a22512416b6b"
+    },
+    {
+      "at": "2026-12-23T08:44:41.207Z",
+      "what": "concept pushback_tug",
+      "usd": 0.045,
+      "requestId": "01a2a212-e3b7-76b1-9f1c-767e40ee9cf4"
+    },
+    {
+      "at": "2026-12-23T08:45:55.928Z",
+      "what": "3d hunyuan pushback_tug",
+      "usd": 0.225,
+      "requestId": "01a2a212-f84e-7b81-983c-993065a3e01e"
     }
   ],
   "concepts": {
@@ -450,6 +582,86 @@
       "prompt": "a small village church with a tall slim pointed steeple spire, cream plaster walls, dusty slate-blue roof and spire, a round clock face on the tower, simple arched windows. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
       "url": "https://v3b.fal.media/files/b/0ab775fe/bCQCU4Ml7VvB3Z5uastYq_9bf57d31f3a446f1831587c9fe13a5a6.png",
       "requestId": "01a29e71-0948-7a00-92cd-0192f400b450"
+    },
+    "baggage_tug": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 6144550,
+      "promptHash": "d06d77a90acc",
+      "prompt": "a small chunky airport baggage tractor tug with an open cab, cream body with a coral stripe, soft dusty-teal seat, tiny orange beacon light on the roof bar, four fat rubber tyres, tow hitch at the back, no logos. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d5f/MbsWZjaGi0ueRuXFozehl_e202e7f8c26b4d4e8adc1a1e23f18464.png",
+      "requestId": "01a2a202-60b7-7753-9dcf-ffc3c2d64cb7"
+    },
+    "baggage_cart": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 3751093,
+      "promptHash": "fdabffa04043",
+      "prompt": "an empty airport baggage cart dolly with a flat loading bed, low cream side rails, a rounded dusty-teal canopy roof on four slim posts, four small tyres and a tow bar at the front, completely empty, no luggage. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d68/m4-9oetwNeNUaFOVzL8Eh_4f9adbda6d064f0784dd7847176c1c55.png",
+      "requestId": "01a2a203-b750-7370-a142-c8e53806ac1c"
+    },
+    "pushback_tug": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 15459132,
+      "promptHash": "ad7627d67594",
+      "prompt": "a towbarless airport aircraft pushback tractor, an extremely low and flat wide slab-shaped vehicle only knee high, much wider and longer than tall, warm mustard yellow body with cream rubber bumpers, a tiny sunken driver cab bubble on one front corner, four small chunky wheels hidden under the body, an amber beacon on the cab, no truck bed, not a pickup truck. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78dcb/SCoth_58WNzyq7tvxXr7D_b39492fe2ab44938b639158befe42f0b.png",
+      "requestId": "01a2a212-e3b7-76b1-9f1c-767e40ee9cf4"
+    },
+    "follow_me_car": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 3149213,
+      "promptHash": "7babd132c9d6",
+      "prompt": "a cute rounded airport follow-me car, small compact hatchback in mustard yellow with a coral and cream checkered band along the sides, a light bar sign on the roof with the text FOLLOW ME, round headlights, chunky tyres. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d7a/XCOAExMpeRl6ELIwssQV__59a5f9f87aa0421385bfff01b0261a34.png",
+      "requestId": "01a2a206-74ca-7ed1-84e7-7d7fbcf788e3"
+    },
+    "catering_truck": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 16214997,
+      "promptHash": "a191e495579c",
+      "prompt": "an airport catering high-loader truck, small rounded cab at the front in cream with a coral stripe, a boxy cream catering container on a raised scissor lift behind the cab, a little front platform with railings, chunky tyres, no logos. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d82/UQSYeLAeQ56suTaJtQgLZ_fa1da5b9e74c4f26b82df994f540e5b7.png",
+      "requestId": "01a2a207-aa96-7632-94dc-dec9b4ad5feb"
+    },
+    "robot_vacuum": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 5880915,
+      "promptHash": "946a788ad239",
+      "prompt": "a round robot vacuum cleaner, flat disc shape, cream white top with a soft coral bumper ring, a small glowing teal status light and a tiny raised sensor turret on top. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78d8b/iHofhMjF24aZn5RyhnHt7_5df803413fac4ab78c912ef51aeecdfc.png",
+      "requestId": "01a2a209-0027-7e80-b69d-a38415a85904"
+    },
+    "espresso_machine": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 12532178,
+      "promptHash": "aa2bd2fcc9c6",
+      "prompt": "a chunky retro portafilter espresso machine, rounded cream and coral enamel body, a matte dusty-teal portafilter handle at the front, a steam wand on the side, two small round pressure gauges, a cup tray on top. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78d92/XR6QbL7VVROCFWtcfmHv0_cd9860cbac844c1ebef1310506324ae2.png",
+      "requestId": "01a2a20a-3245-7090-a610-5c42dcf22191"
+    },
+    "foosball_table": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 14469500,
+      "promptHash": "394786de0d89",
+      "prompt": "a startup office foosball table, rounded cream wooden cabinet on four legs, sage green playing field, rows of chunky rods with tiny coral and teal player figures, dusty-teal handle grips sticking out of both sides. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78d9a/4Sj2izcdg2ELwoqRetuhT_4fdfe0e31499402d85314fe0a7e822a9.png",
+      "requestId": "01a2a20b-65bd-7c53-b4a4-73ec30e075b3"
+    },
+    "agi_core": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 13188515,
+      "promptHash": "c91f75e30be4",
+      "prompt": "a glowing AGI prototype core, a large faceted pale teal crystal floating inside a chunky cream ring frame with three rounded support arms on a round coral base pedestal, soft glowing cyan light inside the crystal. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78da2/oHIIhwXgEDrQRqX0sLlah_334f761988ef4df7808b3bb43cc107d9.png",
+      "requestId": "01a2a20c-97b9-7ce2-9015-d5f75b0a0df2"
+    },
+    "maintenance_bot": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 8532520,
+      "promptHash": "eede01870b76",
+      "prompt": "a friendly small data-centre maintenance robot, rounded cream body on three soft wheels, a dusty-teal head with two round glowing eyes, one short jointed arm holding a tiny screwdriver, a coral antenna. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78daa/s0N7Gh8lPHgTdf6V8vNPv_fedbbf5d45fc401cb4894cff01b67ffe.png",
+      "requestId": "01a2a20d-c75d-76a1-a7bb-31e3c68fea9f"
     }
   },
   "models": {
@@ -665,6 +877,96 @@
       "seed": null,
       "rawFile": "scripts/assets/.fal-build/models/hunyuan/church_spire/model.obj",
       "rawBytes": 3372396
+    },
+    "hunyuan:baggage_tug": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d5f/MbsWZjaGi0ueRuXFozehl_e202e7f8c26b4d4e8adc1a1e23f18464.png",
+      "requestId": "01a2a202-75b1-70b1-a3ef-b0971976847d",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/baggage_tug/model.obj",
+      "rawBytes": 3192266
+    },
+    "hunyuan:baggage_cart": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d68/m4-9oetwNeNUaFOVzL8Eh_4f9adbda6d064f0784dd7847176c1c55.png",
+      "requestId": "01a2a203-cc98-7322-b4e9-ee1ff47b0f09",
+      "seconds": 83,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/baggage_cart/model.obj",
+      "rawBytes": 3218931
+    },
+    "hunyuan:pushback_tug": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78dcb/SCoth_58WNzyq7tvxXr7D_b39492fe2ab44938b639158befe42f0b.png",
+      "requestId": "01a2a212-f84e-7b81-983c-993065a3e01e",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/pushback_tug/model.obj",
+      "rawBytes": 3281308
+    },
+    "hunyuan:follow_me_car": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d7a/XCOAExMpeRl6ELIwssQV__59a5f9f87aa0421385bfff01b0261a34.png",
+      "requestId": "01a2a206-8998-7653-839a-30a6fe59e36d",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/follow_me_car/model.obj",
+      "rawBytes": 3181033
+    },
+    "hunyuan:catering_truck": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d82/UQSYeLAeQ56suTaJtQgLZ_fa1da5b9e74c4f26b82df994f540e5b7.png",
+      "requestId": "01a2a207-d017-7ae0-a034-c062aba108a0",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/catering_truck/model.obj",
+      "rawBytes": 3360865
+    },
+    "hunyuan:robot_vacuum": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d8b/iHofhMjF24aZn5RyhnHt7_5df803413fac4ab78c912ef51aeecdfc.png",
+      "requestId": "01a2a209-14e3-7e23-8525-2dbcc14f4ea8",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/robot_vacuum/model.obj",
+      "rawBytes": 3158815
+    },
+    "hunyuan:espresso_machine": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d92/XR6QbL7VVROCFWtcfmHv0_cd9860cbac844c1ebef1310506324ae2.png",
+      "requestId": "01a2a20a-4693-7970-874a-e5026ac2118a",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/espresso_machine/model.obj",
+      "rawBytes": 3164993
+    },
+    "hunyuan:foosball_table": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d9a/4Sj2izcdg2ELwoqRetuhT_4fdfe0e31499402d85314fe0a7e822a9.png",
+      "requestId": "01a2a20b-79f5-7bd1-bdd1-a38ba6ec3e8b",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/foosball_table/model.obj",
+      "rawBytes": 3273156
+    },
+    "hunyuan:agi_core": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78da2/oHIIhwXgEDrQRqX0sLlah_334f761988ef4df7808b3bb43cc107d9.png",
+      "requestId": "01a2a20c-ac73-7f40-9feb-9fe7f0e1e2ff",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/agi_core/model.obj",
+      "rawBytes": 3138070
+    },
+    "hunyuan:maintenance_bot": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78daa/s0N7Gh8lPHgTdf6V8vNPv_fedbbf5d45fc401cb4894cff01b67ffe.png",
+      "requestId": "01a2a20d-ecaf-7040-9687-a22512416b6b",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/maintenance_bot/model.obj",
+      "rawBytes": 3178012
     }
   }
 }

@@ -1,5 +1,47 @@
 {
   "props": {
+    "agi_core": {
+      "file": "/assets/props/agi_core.glb",
+      "group": "the_cloud",
+      "nodes": [
+        "agi_core"
+      ],
+      "dimensionsM": {
+        "x": 2.04,
+        "y": 2.401,
+        "z": 1.781
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "baggage_cart": {
+      "file": "/assets/props/baggage_cart.glb",
+      "group": "terminal1",
+      "nodes": [
+        "baggage_cart"
+      ],
+      "dimensionsM": {
+        "x": 1.283,
+        "y": 2.794,
+        "z": 2.797
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "baggage_tug": {
+      "file": "/assets/props/baggage_tug.glb",
+      "group": "terminal1",
+      "nodes": [
+        "baggage_tug"
+      ],
+      "dimensionsM": {
+        "x": 1.66,
+        "y": 2.183,
+        "z": 2.599
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
     "billboard": {
       "file": "/assets/props/billboard.glb",
       "group": "blimp_billboard",
@@ -28,6 +70,20 @@
       "tris": 5880,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
     },
+    "catering_truck": {
+      "file": "/assets/props/catering_truck.glb",
+      "group": "terminal1",
+      "nodes": [
+        "catering_truck"
+      ],
+      "dimensionsM": {
+        "x": 3.808,
+        "y": 4.4,
+        "z": 7.209
+      },
+      "tris": 7839,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
     "church_spire": {
       "file": "/assets/props/church_spire.glb",
       "group": "suburb",
@@ -38,6 +94,20 @@
         "x": 22.102,
         "y": 22.107,
         "z": 20.119
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "espresso_machine": {
+      "file": "/assets/props/espresso_machine.glb",
+      "group": "hype_lab",
+      "nodes": [
+        "espresso_machine"
+      ],
+      "dimensionsM": {
+        "x": 0.322,
+        "y": 0.42,
+        "z": 0.42
       },
       "tris": 4900,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
@@ -54,6 +124,34 @@
         "z": 35.905
       },
       "tris": 9799,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "follow_me_car": {
+      "file": "/assets/props/follow_me_car.glb",
+      "group": "terminal1",
+      "nodes": [
+        "follow_me_car"
+      ],
+      "dimensionsM": {
+        "x": 1.957,
+        "y": 2.404,
+        "z": 4.2
+      },
+      "tris": 6860,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "foosball_table": {
+      "file": "/assets/props/foosball_table.glb",
+      "group": "hype_lab",
+      "nodes": [
+        "foosball_table"
+      ],
+      "dimensionsM": {
+        "x": 1.398,
+        "y": 0.655,
+        "z": 1.398
+      },
+      "tris": 5880,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
     },
     "ginger_cat": {
@@ -85,6 +183,20 @@
       "tris": 5856,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
     },
+    "maintenance_bot": {
+      "file": "/assets/props/maintenance_bot.glb",
+      "group": "the_cloud",
+      "nodes": [
+        "maintenance_bot"
+      ],
+      "dimensionsM": {
+        "x": 0.754,
+        "y": 1.101,
+        "z": 0.75
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
     "neighbor_car": {
       "file": "/assets/props/neighbor_car.glb",
       "group": "car",
@@ -111,6 +223,20 @@
         "z": 4.576
       },
       "tris": 14699,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "robot_vacuum": {
+      "file": "/assets/props/robot_vacuum.glb",
+      "group": "hype_lab",
+      "nodes": [
+        "robot_vacuum"
+      ],
+      "dimensionsM": {
+        "x": 0.34,
+        "y": 0.131,
+        "z": 0.34
+      },
+      "tris": 2940,
       "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
     },
     "rooftop_ac_unit": {
