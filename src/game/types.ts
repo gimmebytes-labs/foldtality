@@ -45,4 +45,6 @@ export type GameEvent =
   | { type: 'storm'; state: 'ready' | 'active' | 'ended' }
   | { type: 'foil-unlocked' }
   | { type: 'rocket'; state: 'armed' | 'launched' }
-  | { type: 'foldtality'; state: 'ready' | 'off' | 'takedown' | 'impact' };
+  | { type: 'foldtality'; state: 'ready' | 'off' | 'takedown' | 'impact' }
+  /** CinematicDirector: a shot started (chained shots too) or the whole chain ended. */
+  | { type: 'cinematic'; state: 'start' | 'end'; shotId: string };

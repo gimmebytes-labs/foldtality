@@ -1030,3 +1030,67 @@ body.cinematic-active #prompt-bar { opacity: 0.65; }
 .foldtality-ready kbd { font-size: 0.7rem; }
 body.rocket-armed .foldtality-ready { box-shadow: 0 4px 0 #b9801a, 0 0 34px rgba(255, 179, 64, 0.85); }
 @keyframes foldtalityPulse { to { transform: translateX(-50%) scale(1.06); } }
+
+/* ===== In-game credits (GIMME-111): act banner, cast / gag cards, finale card ===== */
+.credits-overlay { position: fixed; inset: 0; z-index: 45; pointer-events: none; display: none; }
+.credits-overlay.active { display: block; }
+/* The parade owns the screen: the gameplay HUD, banners and the prompt bar step aside completely. */
+body.credits-active #prompt-bar,
+body.credits-active #faltality-banner,
+body.credits-active #boss-callout,
+body.credits-active #iaim-gag,
+body.credits-active #cinematic-plate,
+body.credits-active .float-text { opacity: 0 !important; pointer-events: none !important; }
+.credits-act {
+  position: absolute; top: calc(11vh + 18px); left: 50%;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 22px 10px; border-radius: 14px;
+  background: var(--paper-glass); color: var(--ink); box-shadow: var(--shadow-lift);
+  opacity: 0; transform: translate(-50%, -8px); transition: opacity 0.35s, transform 0.45s;
+  white-space: nowrap;
+}
+.credits-act.show { opacity: 1; transform: translate(-50%, 0); }
+.credits-act span { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.18em; text-transform: uppercase; color: var(--tide-deep); }
+.credits-act b { font-family: var(--font-story); font-style: italic; font-size: clamp(1rem, 1.9vw, 1.35rem); }
+.credits-card {
+  position: absolute; left: 5vw; bottom: calc(11vh + 22px);
+  display: flex; flex-direction: column; gap: 6px; width: min(470px, 86vw);
+  padding: 14px 20px 16px; border-radius: 16px;
+  background: var(--paper-glass); color: var(--ink); box-shadow: var(--shadow-lift);
+  border: 2px solid var(--paper-edge);
+  opacity: 0; transform: translateY(14px) rotate(-1.2deg); transition: opacity 0.3s, transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.credits-card.show { opacity: 1; transform: translateY(0) rotate(-1.2deg); }
+.credits-kicker { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.18em; text-transform: uppercase; color: var(--berry-deep); }
+.credits-line { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px dashed var(--ink-line); padding-bottom: 4px; }
+.credits-line:last-child { border-bottom: 0; }
+.credits-line span { font-weight: 900; font-size: 1.02rem; }
+.credits-line b { font-family: var(--font-story); font-style: italic; font-weight: 700; color: var(--ink-soft); text-align: right; }
+.credits-gag { font-family: var(--font-story); font-style: italic; font-weight: 700; font-size: clamp(1.1rem, 2.1vw, 1.45rem); line-height: 1.3; }
+.credits-card.gag { background: #2b1820; color: var(--paper); border-color: var(--marigold-deep); }
+.credits-card.gag .credits-kicker { color: var(--marigold); }
+.credits-finale {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%) scale(0.92);
+  display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(760px, 92vw);
+  padding: 26px 34px 24px; border-radius: 26px; text-align: center;
+  background: var(--paper-glass); color: var(--ink); box-shadow: var(--shadow-lift), 0 0 0 6px rgba(245, 183, 59, 0.35);
+  opacity: 0; transition: opacity 0.5s, transform 0.7s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.credits-finale.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.credits-finale h1 {
+  margin: 0; font-size: clamp(2rem, 6vw, 4.2rem); font-weight: 900; line-height: 1.02; letter-spacing: 0.04em;
+  color: var(--marigold); -webkit-text-stroke: 2px var(--marigold-deep); text-shadow: 0 5px 0 var(--berry-deep);
+}
+.credits-omt { margin: 0; font-size: clamp(0.95rem, 1.8vw, 1.2rem); font-weight: 700; opacity: 0; transform: translateY(8px); transition: opacity 0.4s, transform 0.5s; }
+.credits-omt.show { opacity: 1; transform: translateY(0); }
+.credits-omt b { font-family: var(--font-story); font-style: italic; color: var(--berry-deep); }
+.credits-music-hint {
+  position: absolute; right: 4vw; top: calc(11vh + 18px); pointer-events: auto;
+  padding: 7px 14px; border-radius: 999px; border: 0; cursor: pointer;
+  background: rgba(32, 22, 15, 0.82); color: var(--paper); font: 800 0.8rem var(--font-sans);
+}
+.credits-music-hint.hidden { display: none; }
+@media (max-width: 720px) {
+  .credits-card { left: 4vw; }
+  .credits-act { top: calc(11vh + 8px); }
+}

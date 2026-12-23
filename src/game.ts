@@ -39,6 +39,9 @@ import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
 import { CinematicDirector } from './cinematicDirector';
 import { buildLevelIntro } from './game/levelIntro';
 import { FoldtalityTakedown } from './game/foldtalityTakedown';
+import { CreditsParade } from './creditsParade';
+import type { CreditsOptions } from './creditsParade';
+import { creditsMusic } from './audio/creditsMusic';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
 export { FoldBurst } from './game/foldBurst';
@@ -111,6 +114,8 @@ export class FoldtalityGame {
   public readonly director: CinematicDirector;
   /** FOLDTALITY finisher: at 1-2 boss HP a Paper Rocket flies a slow-mo shot into the hinge. */
   public readonly takedown: FoldtalityTakedown;
+  /** In-game credits (GIMME-111): the 5-world parade to the credits theme. */
+  public readonly credits: CreditsParade;
   /** The current flight is a Paper Rocket. */
   public rocketFlight = false;
   /** Solid hits left on the current rocket flight; above 1 the rocket punches through. */
@@ -241,6 +246,9 @@ export class FoldtalityGame {
     this.encounter = new BossEncounter(this);
     this.director = new CinematicDirector(this.rig);
     this.takedown = new FoldtalityTakedown(this);
+    // Every listener (HUD, credits, tests) hears shot changes through the event bus.
+    this.director.onChange = (active, shot) => this.emit({ type: 'cinematic', state: active ? 'start' : 'end', shotId: shot.id });
+    this.credits = new CreditsParade(this);
     this.paper.onHeavyFold = (folds) => {
       this.addTrauma(folds >= 9 ? 0.5 : 0.3);
       this.environment.shakeMug(folds >= 9 ? 1.6 : 1.1);
@@ -1072,6 +1080,30 @@ export class FoldtalityGame {
     return true;
   }
 
+  /**
+   * Roll the credits (GIMME-111). `finale`: right after the boss, the world stays on the beaten
+   * finale. `replay`: from the menus; afterwards the current level restarts cleanly.
+   */
+  public playCredits(opts: CreditsOptions = { trigger: 'replay' }): boolean {
+    // From the menus only between throws; the finale trigger always rolls.
+    if (opts.trigger === 'replay' && (this.paper.isFlying || this.storm.isActive)) return false;
+    const levelId = this.currentLevel?.id ?? firstLevel().id;
+    this.cancelFocus();
+    this.cancelAutoAim();
+    if (this.isFoldHolding) this.releaseFoldHold();
+    if (this.phase === 'aiming') this.enterFoldingMode();
+    this.credits.start({
+      ...opts,
+      onEnd: (skipped) => {
+        if (opts.trigger === 'replay') this.startCampaignLevel(levelId);
+        opts.onEnd?.(skipped);
+        this.stats();
+      }
+    });
+    this.stats();
+    return true;
+  }
+
   public summonBoss(): BirdData {
     const finale = finaleLevel();
     if (finale) this.startCampaignLevel(finale.id);
@@ -1219,6 +1251,7 @@ export class FoldtalityGame {
     this.clock.cancelAll();
     this.flightResetTimer = null;
     this.hitEndFlightTimer = null;
+    this.credits.cancel();
     this.director.stop();
     this.takedown.reset();
     this.rocketFlight = false;
@@ -1259,6 +1292,8 @@ export class FoldtalityGame {
     this.flock.setLevel(lvl.swarm);
     this.encounter.setup();
     if (lvl.biome === 'applePark') this.environment.applePark.setAlertLevel(0);
+    // The credits follow the finale: have their theme ready by then.
+    if (lvl.isFinale) void creditsMusic.preload();
 
     if (this.paper.isFlying) this.paper.isFlying = false;
     this.paper.resetNewSheet();
@@ -1639,6 +1674,7 @@ export class FoldtalityGame {
 
     this.updateFlight(delta);
     this.fx.update(delta);
+    this.credits.update(delta);
     this.director.update(realDelta);
     this.updateCamera(realDelta);
     this.atmosphere.sky.update(this.camera);
