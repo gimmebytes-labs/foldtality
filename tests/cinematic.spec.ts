@@ -5,7 +5,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test';
 async function boot(page: Page, introsSeen: boolean) {
   if (introsSeen) {
     await page.addInitScript(() => {
-      try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['1', '2', '3'])); } catch { /* storage blocked */ }
+      try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
     });
   }
   await page.goto('/');
@@ -54,7 +54,7 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
 
     const d = await director(page);
     expect(d.active).toBe(true);
-    expect(d.shot).toBe('intro-1');
+    expect(d.shot).toBe('intro-backyard-blitz');
     // Name plates: level title, objective birds and the garden bonus targets.
     expect(d.labels[0]).toBe('Backyard Blitz');
     const specials = await page.evaluate(() => (window as any).__foldtality_game.environment.getSpecialTargets().map((s: any) => s.name));
@@ -77,7 +77,7 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
     expect((await director(page)).active).toBe(false);
     expect(await page.evaluate(() => (window as any).__foldtality_game.phase)).toBe('folding');
     await expect(page.locator('#cinematic-overlay')).not.toHaveClass(/active/);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('1');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('backyard-blitz');
 
     // A held F at level start doesn't eat the intro: it is only marked once it really plays.
     const held = await page.evaluate(() => {
@@ -95,10 +95,10 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
       return !g.isBurstFolding && !g.isFoldHolding;
     }), { timeout: 60_000 }).toBe(true);
     expect(await page.evaluate(() => (window as any).__foldtality_game.playLevelIntro())).toBe(true);
-    expect((await director(page)).shot).toBe('intro-1');
+    expect((await director(page)).shot).toBe('intro-backyard-blitz');
     await page.keyboard.press('Space');
     expect((await director(page)).active).toBe(false);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('1');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('foldtality_intro_seen_v1') || '[]'))).toContain('backyard-blitz');
 
     // Revisit (reload, retry): no unasked replay.
     await page.reload();
@@ -111,7 +111,7 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
     // ...but it can be replayed on request from the menu.
     await page.keyboard.press('KeyM');
     await page.locator('#menu-replay-flyover-btn').click();
-    expect((await director(page)).shot).toBe('intro-1');
+    expect((await director(page)).shot).toBe('intro-backyard-blitz');
     await page.keyboard.press('Escape');
     expect((await director(page)).active).toBe(false);
     expect(errors).toEqual([]);
@@ -192,7 +192,7 @@ test.describe('Foldtality - cinematics, Paper Rocket & FOLDTALITY takedown', () 
       const prev = g.onEvent;
       g.onEvent = (e: any) => { w.__events.push(e.type === 'foldtality' || e.type === 'rocket' ? `${e.type}:${e.state}` : e.type); prev?.(e); };
       w.__foldtality_progress.unlockAll();
-      g.startCampaignLevel(3);
+      g.startCampaignLevel('one-more-thing');
     });
     expect((await director(page)).active).toBe(false);
 

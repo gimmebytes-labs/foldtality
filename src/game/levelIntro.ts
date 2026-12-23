@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CinematicKeyframe, CinematicShot } from '../cinematicDirector';
 import type { BirdData } from '../models/birds';
 import type { SpecialTarget } from '../models/biomes/types';
-import type { CampaignLevel } from '../levels';
+import { levelSubtitle, type CampaignLevel } from '../levels';
 
 /** Where the player stands: camera stops look at a target from this side. */
 const EYE = new THREE.Vector3(0, 2.05, 3.8);
@@ -45,7 +45,7 @@ export function buildLevelIntro(
       duration: 1.3,
       hold: 0.9,
       fov: 52,
-      label: { title: level.title, sub: level.subtitle }
+      label: { title: level.title, sub: levelSubtitle(level) }
     }
   ];
 
