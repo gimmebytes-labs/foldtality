@@ -218,17 +218,18 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
     expect(r.autoAim).toBe(true); // the gag: iAim is always "on"
   });
 
-  test('level select shows exactly the 3 campaign levels', async ({ page }) => {
+  test('level select shows exactly the 4 campaign levels', async ({ page }) => {
     // Opening the modal renders a level card per biome; software WebGL needs ~35 s here.
     test.setTimeout(90_000);
     await start(page);
     await page.locator('#mode-indicator-btn').click();
     await expect(page.locator('#level-select-modal')).not.toHaveClass(/hidden/);
     const cards = page.locator('#level-cards-grid .level-card');
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(4);
     await expect(cards.nth(0)).toContainText('Backyard Blitz');
     await expect(cards.nth(1)).toContainText('Skyline Express');
-    await expect(cards.nth(2)).toContainText('One More Thing');
+    await expect(cards.nth(2)).toContainText('Hype Lab');
+    await expect(cards.nth(3)).toContainText('One More Thing');
   });
 
   test('Fold Burst rules: beats stack folds, release timing grades the burst', async ({ page }) => {
