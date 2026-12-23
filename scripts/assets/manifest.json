@@ -43,6 +43,36 @@
       "script": "models/folding_table.py",
       "budget": 8000,
       "preview": { "yaw": -32, "pitch": 24, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_crane",
+      "script": "models/bird_crane.py",
+      "budget": 150,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_pigeon",
+      "script": "models/bird_pigeon.py",
+      "budget": 150,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_seagull",
+      "script": "models/bird_seagull.py",
+      "budget": 150,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_swarm",
+      "script": "models/bird_swarm.py",
+      "budget": 60,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "courier_drone",
+      "script": "models/courier_drone.py",
+      "budget": 8000,
+      "preview": { "yaw": -30, "pitch": 20, "zoom": 1.0 }
     }
   ]
 }

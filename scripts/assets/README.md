@@ -56,6 +56,11 @@ Einschränkung: Viele Image→3D-Meshes haben getrennte Vertices pro Fläche. Da
 | `keynote_stage.glb` | Bühne 26 × 9 m, Screen 22 × 11 m | 5 806 / 15 000 | 26 KB |
 | `skyline_kit.glb` | 4 stapelbare Module auf 6 × 6 m Grundfläche | 15 648 / 30 000 | 61 KB |
 | `folding_table.glb` | Klapptisch, Tischplatte exakt auf 1,20 m, Holz-Textur (WebP) | 5 036 / 8 000 | 20 KB |
+| `bird_crane.glb` | Origami-Kranich (Level-1-Ziel `goose`), Papier + Crease-AO | 91 / 150 | 8 KB |
+| `bird_pigeon.glb` | Origami-Taube (Level-1-Ziel), Papier + Crease-AO | 70 / 150 | 12 KB |
+| `bird_seagull.glb` | Origami-Möwe (Level 2), Papier + Crease-AO | 84 / 150 | 11 KB |
+| `bird_swarm.glb` | Schwarm-LOD für die instanzierten Tauben (`src/game/flock.ts`) | 24 / 60 | 3 KB |
+| `courier_drone.glb` | Spielzeug-Kurierdrohne (Level-2-Ziel) mit Rotoren und Paket | 7 256 / 8 000 | 36 KB |
 
 **iPhone Duo, Node-Baum** (`gltf.scene.getObjectByName(...)`):
 
@@ -73,6 +78,19 @@ iphone_duo
 
 Die Screens teilen sich eine Canvas: `screen_left` nutzt u 0–0,5, `screen_right` u 0,5–1. Material `ft_screen` gegen die `CanvasTexture` tauschen. Das Keynote-`stage_screen` hat UV 0–1. Damit die UVs den Optimize-Schritt überleben (`ft_screen` hat keine Textur), läuft er für eigene Modelle mit `--prune-attributes false`. Die UVs liegen in glTF-Konvention (v = 0 oben); `prepareScreenUv()` in `src/assetLoader.ts` dreht V für die `CanvasTexture` (flipY) einmal um.
 
+**Origami-Vögel** (`models/bird_*.py`, Helfer in `lib/origami.py`): Formen werden in three.js-Achsen notiert (`P(x, oben, vorne)`), jede Facette ist eine echte, flach schattierte Falte. Papier ist einseitig und doppelseitig gerendert, mit gebackener Faser-Textur pro Palettenfarbe. Die Crease-AO wird per Raycast (BVH, deterministisch) in eine Corner-Color geschrieben und als `COLOR_0` exportiert (`finish(..., vertex_colors=True)`). Der Pivot bleibt in der Körpermitte (`pivot="origin"`).
+
+```
+bird_crane | bird_pigeon | bird_seagull
+  body                        Körper (+ Schwanz)
+  head                        Pivot am Hals, Nicken = rotation.x
+  wing_l, wing_r              Pivot an der Flügelwurzel, Flügelschlag = rotation.z
+```
+
+`bird_swarm` ist ein einziges Mesh. Das Flügelgewicht für den Flap-Shader berechnet `flock.ts` aus dem Abstand zur Körperachse (|x| > 0,1 m), ein eigenes Attribut muss den Export also nicht überleben.
+
+**Courier-Drohne:** `drone_body`, `drone_frame`, `rotor_0` … `rotor_3` (Pivot auf der Motorachse, Drehen = rotation.y) und `parcel` (Pivot an den Gurten). Bei einem Treffer löst `birds.ts` das Paket ab und lässt es separat fallen.
+
 **Skyline-Kit:** `facade_base` (4,2 m), `facade_floor` (3,2 m, stapelbar), `facade_roof` und `facade_crown`. Jedes Modul hat seinen Pivot unten-mittig. In der Datei stehen die Module nebeneinander, im Spiel also klonen und `position` neu setzen. Die Fenster nutzen `ft_window_lit` und `ft_window_dark`.
 
 ## Einbindung im Spiel (Hinweis für `src/`)
@@ -86,5 +104,7 @@ Alle Farben, Roughness- und Emissive-Werte stehen in `palette.json`. Seit GIMME-
 ## GPU-Verify (`scripts/gpu-verify.mjs`)
 
 Startet `vite preview` auf `dist/`, Playwright-Chromium mit ANGLE Metal und ohne rAF-Drosselung (`--disable-gpu-vsync --disable-frame-rate-limit`, Backgrounding aus). Es misst pro Level FPS, p50 und p95 über 5 s und macht Screenshots vom Tisch und vom Zielen. Mit `--assets` rendert es zusätzlich jedes GLB aus `public/assets/` in einem minimalen three.js-Viewer (Draco + IBL). Ergebnis: `screenshots/gpu-verify/report.json` plus PNGs. Bei einem Software-Renderer (SwiftShader) bricht der Lauf ab.
+
+Für Luft-Objekte gibt es `node scripts/air-closeups.mjs [--out screenshots/air]`: friert Drohne, Möwe, Schwarm, FL-404, Tauben, Kranich und Wolken ein und rendert sie aus einer festen Nahkamera (ohne Post-FX, ohne HUD). Gleiche Framing-Werte bei jedem Lauf, also gut für Vorher/Nachher.
 
 Optionen: `--build` (vorher `npm run build`), `--headed`, `--levels 1,3`, `--seconds 10`, `--out <dir>`. Die FPS laufen ohne Vsync, Werte über 60 sind also normal. Sie taugen für Vorher/Nachher-Vergleiche auf derselben Maschine, nicht als absolute Zahl.

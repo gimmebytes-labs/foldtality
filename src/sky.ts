@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createStylizedMaterial } from './materials';
 import { glowTexture } from './textures';
 import type { PostFXGrade } from './postfx';
@@ -88,7 +89,7 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     ambientIntensity: 0.18,
     exposure: 1.0,
     cloudTint: 0xffc6a0,
-    cloudShadow: 0x8a6ea8,
+    cloudShadow: 0xd9a6a0,
     stars: 0,
     tiltShift: { amount: 4 },
     envIntensity: 0.75,
@@ -122,7 +123,7 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
     ambientIntensity: 0.2,
     exposure: 1.05,
     cloudTint: 0xd59ad8,
-    cloudShadow: 0x40306e,
+    cloudShadow: 0x5a4c82,
     stars: 1,
     tiltShift: { amount: 3.5 },
     // The magenta horizon dominates the baked IBL; at 0.9 it dyed the wooden table red.
@@ -228,41 +229,91 @@ export class SkyDome {
 }
 
 /**
- * Procedural cumulus clouds built from flattened icosahedron puffs with a toon
- * gradient. Replaces the old GLB cloud (which failed to load its texture).
+ * Procedural cumulus clouds: every cloud is one merged, smooth mesh of icosphere puffs with
+ * a flattened base. A per-vertex height value (`aShade`) blends the shadow tint at the base
+ * into the lit top in the shader, so clouds read soft and round instead of as separate,
+ * differently coloured balls. One draw call per cloud.
  */
 export class CloudField {
   public group = new THREE.Group();
-  private clouds: { obj: THREE.Group; speed: number }[] = [];
-  private topMat: THREE.MeshStandardMaterial;
-  private baseMat: THREE.MeshStandardMaterial;
+  private clouds: { obj: THREE.Object3D; speed: number }[] = [];
+  private material: THREE.MeshStandardMaterial;
+  private uniforms = { cloudTop: { value: new THREE.Color(0xffffff) }, cloudBase: { value: new THREE.Color(0xdfe8f5) } };
   /** Low, soft mist banks at flight altitude: parallax for the aim view, the sheet flies through them. */
   private mist: { sprite: THREE.Sprite; speed: number; radius: number }[] = [];
   private mistMat: THREE.SpriteMaterial;
 
   constructor(scene: THREE.Scene, count = 16) {
-    // Clouds get a strong self-illumination so their shaded side stays soft and bright
-    // instead of reading as grey rocks.
-    this.topMat = createStylizedMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.45 });
-    this.baseMat = createStylizedMaterial({ color: 0xdfe8f5, emissive: 0xdfe8f5, emissiveIntensity: 0.35 });
+    // Strong self-illumination keeps the shaded side soft and bright instead of grey rock.
+    this.material = createStylizedMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.42, roughness: 0.95 });
+    const rimCompile = this.material.onBeforeCompile;
+    const uniforms = this.uniforms;
+    this.material.onBeforeCompile = (shader, renderer) => {
+      rimCompile.call(this.material, shader, renderer);
+      shader.uniforms.cloudTop = uniforms.cloudTop;
+      shader.uniforms.cloudBase = uniforms.cloudBase;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aShade;\nvarying float vShade;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = aShade;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 cloudTop;\nuniform vec3 cloudBase;\nvarying float vShade;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 cloudCol = mix(cloudBase, cloudTop, smoothstep(0.0, 0.85, vShade));
+          diffuseColor.rgb *= cloudCol;`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= cloudCol;');
+    };
+    this.material.customProgramCacheKey = () => 'cloud-shade-rim';
+
     let seed = 7;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
+    const m = new THREE.Matrix4();
     for (let i = 0; i < count; i++) {
-      const cloud = new THREE.Group();
       const puffs = 4 + Math.floor(rnd() * 4);
+      const parts: THREE.BufferGeometry[] = [];
       for (let j = 0; j < puffs; j++) {
         const r = 2.2 + rnd() * 2.4;
-        const geo = new THREE.IcosahedronGeometry(r, 1);
-        const mesh = new THREE.Mesh(geo, j === 0 ? this.baseMat : this.topMat);
-        mesh.position.set((j - puffs / 2) * r * 0.95 + rnd() * 2, rnd() * r * 0.6, rnd() * 3 - 1.5);
-        mesh.scale.set(1, 0.72, 0.9);
-        cloud.add(mesh);
+        // Middle puffs sit higher and larger: a cumulus crown over a wide base.
+        const mid = 1 - Math.abs(j - (puffs - 1) / 2) / Math.max(1, puffs / 2);
+        const geo = new THREE.IcosahedronGeometry(r * (0.85 + mid * 0.3), 3);
+        m.compose(
+          new THREE.Vector3((j - puffs / 2) * r * 0.95 + rnd() * 2, rnd() * r * 0.4 + mid * r * 0.45, rnd() * 3 - 1.5),
+          new THREE.Quaternion(),
+          new THREE.Vector3(1, 0.78, 0.9)
+        );
+        geo.applyMatrix4(m);
+        geo.deleteAttribute('uv');
+        parts.push(geo);
       }
-      const s = 0.8 + rnd() * 0.9;
-      cloud.scale.setScalar(s);
+      const geo = mergeGeometries(parts)!;
+      for (const p of parts) p.dispose();
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox!;
+      const pos = geo.attributes.position;
+      const nrm = geo.attributes.normal;
+      // Flat-ish base: squash everything below the base line, normals there face down.
+      const baseY = bb.min.y + (bb.max.y - bb.min.y) * 0.22;
+      const shade = new Float32Array(pos.count);
+      for (let k = 0; k < pos.count; k++) {
+        let y = pos.getY(k);
+        if (y < baseY) {
+          y = baseY - (baseY - y) * 0.25;
+          pos.setY(k, y);
+          const n = new THREE.Vector3(nrm.getX(k), nrm.getY(k), nrm.getZ(k));
+          n.y = Math.min(n.y, -0.6);
+          n.normalize();
+          nrm.setXYZ(k, n.x, n.y, n.z);
+        }
+        shade[k] = THREE.MathUtils.clamp((y - baseY) / (bb.max.y - baseY), 0, 1);
+      }
+      geo.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
+      const cloud = new THREE.Mesh(geo, this.material);
+      cloud.castShadow = false;
+      cloud.receiveShadow = false;
+      const sc = 0.8 + rnd() * 0.9;
+      cloud.scale.setScalar(sc);
       cloud.position.set((rnd() - 0.5) * 380, 42 + rnd() * 40, -70 - rnd() * 230);
       cloud.rotation.y = rnd() * Math.PI;
       this.group.add(cloud);
@@ -300,10 +351,9 @@ export class CloudField {
   }
 
   public setTint(top: number, base: number) {
-    this.topMat.color.setHex(top);
-    this.topMat.emissive.setHex(top);
-    this.baseMat.color.setHex(base);
-    this.baseMat.emissive.setHex(base);
+    this.uniforms.cloudTop.value.setHex(top);
+    // Keep the base a soft shade of the top colour so it never reads as a separate puff.
+    this.uniforms.cloudBase.value.setHex(base).lerp(new THREE.Color(top), 0.3);
     this.mistMat.color.setHex(top);
   }
 
