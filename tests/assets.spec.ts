@@ -25,7 +25,7 @@ const WORLD_NODES: Record<string, string[]> = {
   cl_cooling_pod: ['cooling_fan', 'cooling_glow'],
   cl_cloud_island: ['island_deck', 'island_cloud', 'island_deck_lights']
 };
-const LEVEL_IDS = ['backyard-blitz', 'skyline-express', 'one-more-thing'];
+const LEVEL_IDS = ['backyard-blitz', 'terminal-one', 'skyline-express', 'one-more-thing'];
 
 /** Collects page errors, console errors and failed requests (404s etc.). */
 function watch(page: Page) {
@@ -40,7 +40,7 @@ function watch(page: Page) {
 async function start(page: Page) {
   // Level intro flyovers (GIMME-95) are covered in cinematic.spec.ts; mark them seen here.
   await page.addInitScript(() => {
-    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
+    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'terminal-one', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
   });
   await page.goto('/');
   await page.locator('#intro-start-btn').click();

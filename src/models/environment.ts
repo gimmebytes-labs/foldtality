@@ -5,12 +5,14 @@ import { ASSETS, boundsOf, modelLoader } from '../assetLoader';
 import { SkylineBiome } from './biomes/skyline';
 import { AppleParkBiome } from './biomes/applePark';
 import { GardenBiome } from './biomes/garden';
+import { Terminal1Biome } from './biomes/terminal1';
 import type { Biome, SpecialTarget } from './biomes/types';
 import type { BiomeKey } from '../levels';
 
 /** Biome classes per key. Instances are built on first entry, not at app start. */
 const BIOME_FACTORIES = {
   garden: () => new GardenBiome(),
+  terminal1: () => new Terminal1Biome(),
   skyline: () => new SkylineBiome(),
   applePark: () => new AppleParkBiome()
 } satisfies Record<BiomeKey, () => Biome>;
@@ -239,6 +241,7 @@ export class Environment {
 
   /** Named accessors (tests, biome-specific gags). Building on access keeps them always valid. */
   get garden(): GardenBiome { return this.biome('garden'); }
+  get terminal1(): Terminal1Biome { return this.biome('terminal1'); }
   get skyline(): SkylineBiome { return this.biome('skyline'); }
   get applePark(): AppleParkBiome { return this.biome('applePark'); }
 
