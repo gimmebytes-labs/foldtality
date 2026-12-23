@@ -72,6 +72,40 @@ export const SKY_PRESETS: Record<SkyKey, SkyPreset> = {
       bloomStrength: 0.22, bloomThreshold: 0.98, bloomRadius: 0.45, inkStrength: 0
     }
   },
+  // Blue hour over Terminal 1: cobalt zenith, a last peach afterglow behind the runway, warm gate
+  // glass and runway lights. The key light comes from the deck floodlights in front, so the apron
+  // vehicles stay readable instead of turning into silhouettes against the afterglow.
+  terminal1: {
+    zenith: 0x18265e,
+    horizon: 0xe6a08e,
+    ground: 0x262c4a,
+    sunColor: 0xffb08a,
+    sunDir: new THREE.Vector3(0.52, 0.035, -0.85).normalize(),
+    lightDir: new THREE.Vector3(-0.32, 0.78, 0.54).normalize(),
+    sunSize: 0.045,
+    fogColor: 0x6e7cb4,
+    fogNear: 85,
+    fogFar: 390,
+    sunLight: 0xffe6cf,
+    sunIntensity: 1.7,
+    hemiSky: 0x93a8ff,
+    hemiGround: 0x4a4260,
+    hemiIntensity: 0.95,
+    ambient: 0xc9d2ff,
+    ambientIntensity: 0.22,
+    exposure: 1.08,
+    cloudTint: 0xf0c0c6,
+    cloudShadow: 0x6b72a8,
+    stars: 0.45,
+    tiltShift: { amount: 4 },
+    envIntensity: 0.6,
+    rim: { color: 0xc4d4ff, strength: 0.36 },
+    grade: {
+      vignette: 0.36, saturation: 1.15, contrast: 1.1,
+      shadowTint: 0x1a2252, highlightTint: 0xffe0c4, tintAmount: 0.14,
+      bloomStrength: 0.55, bloomThreshold: 0.8, bloomRadius: 0.6, inkStrength: 0
+    }
+  },
   // Golden-hour downtown rooftop: long orange light, glowing windows.
   skyline: {
     zenith: 0x2b3f86,

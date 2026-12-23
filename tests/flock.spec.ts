@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 async function start(page: Page) {
   // Level intro flyovers (GIMME-95) are covered in cinematic.spec.ts; mark them seen here.
   await page.addInitScript(() => {
-    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
+    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'terminal-one', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
   });
   await page.goto('/');
   await page.locator('#intro-start-btn').click();

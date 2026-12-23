@@ -5,7 +5,7 @@ const game = (page: Page) => page.evaluate(() => !!(window as any).__foldtality_
 async function start(page: Page) {
   // Level intro flyovers (GIMME-95) are covered in cinematic.spec.ts; mark them seen here.
   await page.addInitScript(() => {
-    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
+    try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'terminal-one', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
   });
   await page.goto('/');
   await page.locator('#intro-start-btn').click();
@@ -218,18 +218,19 @@ test.describe('Foldtality - core gameplay & browser compatibility', () => {
     expect(r.autoAim).toBe(true); // the gag: iAim is always "on"
   });
 
-  test('level select shows exactly the 4 campaign levels', async ({ page }) => {
+  test('level select shows exactly the 5 campaign levels', async ({ page }) => {
     // Opening the modal renders a level card per biome; software WebGL needs ~35 s here.
     test.setTimeout(90_000);
     await start(page);
     await page.locator('#mode-indicator-btn').click();
     await expect(page.locator('#level-select-modal')).not.toHaveClass(/hidden/);
     const cards = page.locator('#level-cards-grid .level-card');
-    await expect(cards).toHaveCount(4);
+    await expect(cards).toHaveCount(5);
     await expect(cards.nth(0)).toContainText('Backyard Blitz');
-    await expect(cards.nth(1)).toContainText('Skyline Express');
-    await expect(cards.nth(2)).toContainText('Hype Lab');
-    await expect(cards.nth(3)).toContainText('One More Thing');
+    await expect(cards.nth(1)).toContainText('Final Boarding Call');
+    await expect(cards.nth(2)).toContainText('Skyline Express');
+    await expect(cards.nth(3)).toContainText('Hype Lab');
+    await expect(cards.nth(4)).toContainText('One More Thing');
   });
 
   test('Fold Burst rules: beats stack folds, release timing grades the burst', async ({ page }) => {

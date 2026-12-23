@@ -5,7 +5,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test';
 async function boot(page: Page, introsSeen: boolean) {
   if (introsSeen) {
     await page.addInitScript(() => {
-      try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
+      try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'terminal-one', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
     });
   }
   await page.goto('/');

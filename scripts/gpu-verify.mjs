@@ -2,7 +2,7 @@
 // Mac mini GPU verification: real hardware WebGL (ANGLE Metal) screenshots + FPS
 // of the production build, optionally plus a three.js render of every GLB in public/assets.
 //
-//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,hype-lab]
+//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,2,3 | --levels terminal-one,hype-lab]
 //                               [--seconds 5] [--out screenshots/gpu-verify] [--allow-software]
 //
 // Expects `make build` (dist/) unless --build is passed. Serves dist/ with `vite preview`
@@ -108,7 +108,10 @@ async function verifyGame(page, report) {
   for (const id of ids) {
     await page.evaluate((lvl) => {
       window.__foldtality_progress.unlockAll();
-      window.__foldtality_game.startCampaignLevel(lvl);
+      const levels = window.__foldtality_levels;
+      window.__foldtality_game.startCampaignLevel(typeof lvl === 'number' ? levels[lvl - 1].id : lvl);
+      // Measure the level itself, not its first-visit intro flyover.
+      window.__foldtality_game.director.stop();
     }, id);
     await page.waitForTimeout(2600);
     const stats = await measure(page, SECONDS);
