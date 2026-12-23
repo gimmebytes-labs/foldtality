@@ -4,8 +4,8 @@ import { FoldtalityGame, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE, STORM } from './g
 import type { GameEvent } from './game';
 import { sound } from './sound';
 import * as registry from './levels';
-import { CAMPAIGN_LEVELS, CampaignProgressManager, levelLabel, levelSubtitle, nextMainLevel } from './levels';
-import type { CampaignLevel } from './levels';
+import { CAMPAIGN_LEVELS, CampaignProgressManager, levelLabel, levelSubtitle, nextMainLevel, unlockedByLevel } from './levels';
+import type { CampaignLevel, LevelProgress } from './levels';
 import { BOSS_MAX_HP, PHASE_INFO } from './boss';
 import { modelLoader } from './assetLoader';
 
@@ -105,6 +105,8 @@ window.addEventListener('DOMContentLoaded', () => {
     soundBtn: $('menu-sound-btn'),
     levelModal: $('level-select-modal'),
     levelGrid: $('level-cards-grid'),
+    bonusSection: $('bonus-level-section'),
+    bonusGrid: $('bonus-cards-grid'),
     resultModal: $('level-result-modal'),
     keymapModal: $('keymap-modal'),
     foldtalityReady: $('foldtality-ready'),
@@ -162,35 +164,46 @@ window.addEventListener('DOMContentLoaded', () => {
     el.soundBtn.textContent = sound.enabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
   });
 
+  const levelCard = (lvl: CampaignLevel, p: LevelProgress): HTMLElement => {
+    const card = document.createElement('div');
+    card.className = `level-card level-${lvl.biome} ${lvl.isBonus ? 'bonus' : ''} ${p.unlocked ? '' : 'locked'} ${game.currentLevel?.id === lvl.id ? 'active' : ''}`;
+    card.dataset.levelId = lvl.id;
+    const gate = unlockedByLevel(lvl);
+    const lockedText = lvl.isBonus && gate ? `Clear ${gate.title} to unlock this bonus.` : 'Clear the previous level to unlock.';
+    card.innerHTML = `
+      <div class="level-card-art">${lvl.isBonus ? '<span class="bonus-badge">★ Bonus</span>' : ''}<span>${p.unlocked ? lvl.icon : '🔒'}</span></div>
+      <div class="level-card-body">
+        <div class="level-card-sub">${levelSubtitle(lvl)}</div>
+        <div class="level-card-title">${lvl.title}</div>
+        <div class="level-card-desc">${p.unlocked ? lvl.description : lockedText}</div>
+        <div class="level-card-foot">
+          <span class="level-stars">${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}</span>
+          <span class="level-best">${p.highscore > 0 ? `Best ${fmt(p.highscore)}` : ''}</span>
+          <button class="btn btn-primary small level-play-btn" ${p.unlocked ? '' : 'disabled'}>${p.unlocked ? 'Play ▶' : 'Locked'}</button>
+        </div>
+      </div>`;
+    if (p.unlocked) {
+      card.addEventListener('click', () => {
+        game.startCampaignLevel(lvl.id);
+        toggle(el.levelModal, false);
+        updateUI();
+      });
+    }
+    return card;
+  };
   const renderLevelCards = () => {
     const progress = CampaignProgressManager.loadProgress();
+    const locked: LevelProgress = { stars: 0, highscore: 0, unlocked: false };
     el.levelGrid.innerHTML = '';
+    el.bonusGrid.innerHTML = '';
+    let bonusCount = 0;
     for (const lvl of CAMPAIGN_LEVELS) {
-      const p = progress[lvl.id];
-      const card = document.createElement('div');
-      card.className = `level-card level-${lvl.biome} ${lvl.isBonus ? 'bonus' : ''} ${p.unlocked ? '' : 'locked'} ${game.currentLevel?.id === lvl.id ? 'active' : ''}`;
-      card.dataset.levelId = lvl.id;
-      card.innerHTML = `
-        <div class="level-card-art"><span>${p.unlocked ? lvl.icon : '🔒'}</span></div>
-        <div class="level-card-body">
-          <div class="level-card-sub">${levelSubtitle(lvl)}</div>
-          <div class="level-card-title">${lvl.title}</div>
-          <div class="level-card-desc">${p.unlocked ? lvl.description : 'Clear the previous level to unlock.'}</div>
-          <div class="level-card-foot">
-            <span class="level-stars">${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}</span>
-            <span class="level-best">${p.highscore > 0 ? `Best ${fmt(p.highscore)}` : ''}</span>
-            <button class="btn btn-primary small level-play-btn" ${p.unlocked ? '' : 'disabled'}>${p.unlocked ? 'Play ▶' : 'Locked'}</button>
-          </div>
-        </div>`;
-      if (p.unlocked) {
-        card.addEventListener('click', () => {
-          game.startCampaignLevel(lvl.id);
-          toggle(el.levelModal, false);
-          updateUI();
-        });
-      }
-      el.levelGrid.appendChild(card);
+      const card = levelCard(lvl, progress[lvl.id] ?? locked);
+      if (lvl.isBonus) bonusCount++;
+      (lvl.isBonus ? el.bonusGrid : el.levelGrid).appendChild(card);
     }
+    // The bonus shelf only shows up once the registry has bonus levels.
+    el.bonusSection.classList.toggle('hidden', bonusCount === 0);
   };
   const openLevelSelect = () => {
     renderLevelCards();

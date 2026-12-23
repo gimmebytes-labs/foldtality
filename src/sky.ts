@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createStylizedMaterial } from './materials';
 import { glowTexture } from './textures';
 import type { PostFXGrade } from './postfx';
+import { isFastRenderMode } from './renderQuality';
 
 /** Per-level atmosphere: sky gradient, sun, fog, light rig and color grade. */
 export interface SkyPreset {
@@ -375,7 +376,7 @@ export class CloudField {
  * Image-based lighting baked from the level's own sky gradient: renders a private SkyDome
  * into a PMREM cube once per level. No HDR download. Lights every stylized PBR material
  * (see materials.ts), so the whole diorama picks up the sky color.
- * `?ibl=0` turns it off, `?ibl=1` forces it on (also on software renderers, slow).
+ * `?ibl=0` turns it off, `?ibl=1` forces it on (also on software renderers, slow). `?fast=1` turns it off.
  */
 export class SkyEnvironment {
   private pmrem: THREE.PMREMGenerator;
@@ -394,7 +395,7 @@ export class SkyEnvironment {
     this.dome = new SkyDome(this.envScene);
     const params = new URLSearchParams(window.location.search);
     const ibl = params.get('ibl');
-    this.enabled = ibl === '1' || (ibl !== '0' && !SkyEnvironment.isSoftwareRenderer(renderer));
+    this.enabled = !isFastRenderMode() && (ibl === '1' || (ibl !== '0' && !SkyEnvironment.isSoftwareRenderer(renderer)));
   }
 
   private static isSoftwareRenderer(renderer: THREE.WebGLRenderer): boolean {

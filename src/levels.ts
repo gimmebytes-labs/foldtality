@@ -83,6 +83,11 @@ export const LEGACY_V2_LEVEL_IDS: Readonly<Record<string, string>> = Object.free
   2: 'skyline-express',
   3: 'one-more-thing'
 });
+/**
+ * Standalone "intro seen" key from GIMME-95 (array of level ids). Merged into the v3 save on load,
+ * then removed: the campaign save is the only place progress lives.
+ */
+export const LEGACY_INTRO_SEEN_KEY = 'foldtality_intro_seen_v1';
 
 /** Persistent campaign state (save format v3). */
 export interface CampaignSave {
@@ -90,6 +95,8 @@ export interface CampaignSave {
   levels: Record<string, LevelProgress>;
   /** Aluminium foil reached once (1,500 pts): stays unlocked across reloads. */
   foilUnlocked: boolean;
+  /** Level ids whose intro flyover already played (GIMME-95). Optional in older v3 saves. */
+  introSeen: string[];
 }
 
 export const CAMPAIGN_LEVELS: CampaignLevel[] = [
@@ -271,11 +278,32 @@ export function levelsUnlockedBy(level: CampaignLevel): CampaignLevel[] {
   return out;
 }
 
+/** Main level whose clear unlocks `level` (the closest main level before it); undefined for the first one. */
+export function unlockedByLevel(level: CampaignLevel): CampaignLevel | undefined {
+  const idx = CAMPAIGN_LEVELS.indexOf(level);
+  return idx > 0 ? CAMPAIGN_LEVELS.slice(0, idx).reverse().find((l) => !l.isBonus) : undefined;
+}
+
 const freshProgress = (level: CampaignLevel): LevelProgress => ({
   stars: 0,
   highscore: 0,
   unlocked: level === firstLevel()
 });
+
+/** Level ids from a stored list; anything that is not an array of strings/numbers is dropped. */
+const readIdList = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.filter((v) => typeof v === 'string' || typeof v === 'number').map(String) : [];
+
+/** Read the GIMME-95 intro helper key; a corrupt value counts as empty. */
+function readLegacyIntroSeen(): string[] {
+  const raw = safeLocalStorage.getItem(LEGACY_INTRO_SEEN_KEY);
+  if (!raw) return [];
+  try {
+    return readIdList(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
 
 const readProgress = (raw: unknown): Partial<LevelProgress> | null =>
   raw && typeof raw === 'object' ? (raw as Partial<LevelProgress>) : null;
@@ -286,7 +314,7 @@ const readProgress = (raw: unknown): Partial<LevelProgress> | null =>
  * @internal exported for tests
  */
 export function migrateV2Save(v2: unknown, foilScore: number): CampaignSave {
-  const save: CampaignSave = { version: 3, levels: {}, foilUnlocked: false };
+  const save: CampaignSave = { version: 3, levels: {}, foilUnlocked: false, introSeen: [] };
   if (!v2 || typeof v2 !== 'object') return save;
   for (const [num, id] of Object.entries(LEGACY_V2_LEVEL_IDS)) {
     const p = readProgress((v2 as Record<string, unknown>)[num]);
@@ -313,7 +341,12 @@ export class CampaignProgressManager {
       try {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.version === 3 && parsed.levels && typeof parsed.levels === 'object') {
-          stored = { version: 3, levels: parsed.levels, foilUnlocked: Boolean(parsed.foilUnlocked) };
+          stored = {
+            version: 3,
+            levels: parsed.levels,
+            foilUnlocked: Boolean(parsed.foilUnlocked),
+            introSeen: readIdList(parsed.introSeen)
+          };
         }
       } catch {
         // Corrupt v3 save: fall through to the v2 migration / a fresh start.
@@ -333,7 +366,16 @@ export class CampaignProgressManager {
       }
     }
 
-    const save: CampaignSave = { version: 3, levels: {}, foilUnlocked: stored?.foilUnlocked ?? false };
+    const save: CampaignSave = {
+      version: 3,
+      levels: {},
+      foilUnlocked: stored?.foilUnlocked ?? false,
+      introSeen: stored?.introSeen ?? []
+    };
+    // Take over intros recorded by the GIMME-95 helper key (union, no duplicates).
+    const hadLegacyIntros = safeLocalStorage.getItem(LEGACY_INTRO_SEEN_KEY) !== null;
+    const legacyIntros = readLegacyIntroSeen();
+    if (legacyIntros.length) save.introSeen = [...new Set([...save.introSeen, ...legacyIntros])];
     // Keep entries of levels this build does not know (yet): a rollback must not wipe them.
     if (stored) {
       for (const [id, p] of Object.entries(stored.levels)) {
@@ -349,7 +391,9 @@ export class CampaignProgressManager {
 
     this.cache = save;
     // The v2 key stays untouched as a backup; v3 is written once so the migration runs only once.
-    if (migrated) this.persist();
+    // The intro helper key goes away once its ids are safely in v3.
+    if (migrated || hadLegacyIntros) this.persist();
+    if (hadLegacyIntros) safeLocalStorage.removeItem(LEGACY_INTRO_SEEN_KEY);
     return save;
   }
 
@@ -405,6 +449,25 @@ export class CampaignProgressManager {
     return true;
   }
 
+  /** True once the intro flyover of `levelId` has played. */
+  public static hasSeenIntro(levelId: string): boolean {
+    return this.load().introSeen.includes(levelId);
+  }
+
+  public static markIntroSeen(levelId: string): void {
+    const save = this.load();
+    if (save.introSeen.includes(levelId)) return;
+    save.introSeen.push(levelId);
+    this.persist();
+  }
+
+  /** Forget all seen intros: every level plays its flyover again on the next visit. @internal tests */
+  public static resetIntros(): void {
+    const save = this.load();
+    save.introSeen = [];
+    this.persist();
+  }
+
   public static unlockAll(): void {
     const progress = this.loadProgress();
     for (const lvl of CAMPAIGN_LEVELS) {
@@ -413,12 +476,18 @@ export class CampaignProgressManager {
     this.persist();
   }
 
-  /** Wipe the campaign (v3 and the v2 backup, otherwise the next load would migrate it back). */
+  /**
+   * Wipe the campaign (v3 and the v2 backup, otherwise the next load would migrate it back).
+   * Seen intros survive: replaying flyovers is a separate menu action (`resetIntros`).
+   */
   public static resetProgress(): void {
+    const introSeen = [...this.load().introSeen];
     this.cache = null;
     safeLocalStorage.removeItem(CAMPAIGN_STORAGE_KEY);
     safeLocalStorage.removeItem(LEGACY_CAMPAIGN_STORAGE_KEY_V2);
-    this.load();
+    const save = this.load();
+    save.introSeen = introSeen;
+    if (introSeen.length) this.persist();
   }
 
   /** Drop the in-memory copy so the next read comes from storage. @internal tests */

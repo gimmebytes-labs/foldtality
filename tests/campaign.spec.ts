@@ -1,11 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
+import { APP_URL } from './appUrl';
 
 async function start(page: Page) {
   // Level intro flyovers (GIMME-95) are covered in cinematic.spec.ts; mark them seen here.
   await page.addInitScript(() => {
     try { localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 'one-more-thing'])); } catch { /* storage blocked */ }
   });
-  await page.goto('/');
+  await page.goto(APP_URL);
   await page.locator('#intro-start-btn').click();
   await expect.poll(() => page.evaluate(() => !!(window as any).__foldtality_game)).toBe(true);
 }
@@ -248,5 +249,123 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
     expect(await built()).toEqual(['applePark', 'garden', 'skyline']);
     await expect(page.locator('#boss-hud')).not.toHaveClass(/hidden/);
     await expect(page.locator('#campaign-mission-name')).toHaveText('Level 3: One More Thing');
+  });
+
+  test('introSeen lives in save v3: GIMME-95 helper key is merged once and removed', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded-intro')) return;
+      sessionStorage.setItem('seeded-intro', '1');
+      localStorage.setItem('foldtality_campaign_v3', JSON.stringify({
+        version: 3,
+        levels: { 'backyard-blitz': { stars: 2, highscore: 700, unlocked: true } },
+        foilUnlocked: false,
+        introSeen: ['skyline-express']
+      }));
+      localStorage.setItem('foldtality_intro_seen_v1', JSON.stringify(['backyard-blitz', 'skyline-express', 7, { bad: true }]));
+    });
+    // Own boot instead of start(): start() would overwrite the helper key with all three levels.
+    await page.goto(APP_URL);
+    await expect.poll(() => page.evaluate(() => !!(window as any).__foldtality_game)).toBe(true);
+    const read = () => page.evaluate(() => {
+      const pm = (window as any).__foldtality_progress;
+      return {
+        v3: JSON.parse(localStorage.getItem('foldtality_campaign_v3') || 'null'),
+        legacy: localStorage.getItem('foldtality_intro_seen_v1'),
+        garden: pm.hasSeenIntro('backyard-blitz'),
+        finale: pm.hasSeenIntro('one-more-thing')
+      };
+    });
+    let r = await read();
+    // Union of both, no duplicates; junk entries that are not ids are dropped.
+    expect(r.v3.introSeen).toEqual(['skyline-express', 'backyard-blitz', '7']);
+    expect(r.v3.levels['backyard-blitz']).toEqual({ stars: 2, highscore: 700, unlocked: true });
+    expect(r.legacy).toBeNull();
+    expect(r.garden).toBe(true);
+
+    // Marking writes into v3 only; a reload reads it back without the helper key.
+    await page.evaluate(() => (window as any).__foldtality_progress.markIntroSeen('one-more-thing'));
+    await page.evaluate(() => (window as any).__foldtality_progress.reloadFromStorage());
+    r = await read();
+    expect(r.finale).toBe(true);
+    expect(r.legacy).toBeNull();
+
+    // Reset progress keeps the seen intros (no surprise flyovers), the levels are wiped.
+    const after = await page.evaluate(() => {
+      const pm = (window as any).__foldtality_progress;
+      pm.resetProgress();
+      pm.reloadFromStorage();
+      return { garden: pm.hasSeenIntro('backyard-blitz'), stars: pm.loadProgress()['backyard-blitz'].stars };
+    });
+    expect(after).toEqual({ garden: true, stars: 0 });
+
+    // A corrupt helper key is ignored and cleaned up.
+    const corrupt = await page.evaluate(() => {
+      const pm = (window as any).__foldtality_progress;
+      localStorage.setItem('foldtality_intro_seen_v1', '{oops');
+      pm.reloadFromStorage();
+      return { seen: pm.hasSeenIntro('backyard-blitz'), legacy: localStorage.getItem('foldtality_intro_seen_v1') };
+    });
+    expect(corrupt).toEqual({ seen: true, legacy: null });
+  });
+
+  test('level select: bonus shelf for isBonus levels, locked until the finale is cleared', async ({ page }, info) => {
+    await start(page);
+    const modal = page.locator('#level-select-modal');
+    const main = page.locator('#level-cards-grid .level-card');
+    const bonusSection = page.locator('#bonus-level-section');
+    const bonus = page.locator('#bonus-cards-grid .level-card');
+
+    // Today's registry has no bonus level: no shelf, the 3 campaign cards as before.
+    await page.locator('#mode-indicator-btn').click();
+    await expect(modal).not.toHaveClass(/hidden/);
+    await expect(main).toHaveCount(3);
+    await expect(bonusSection).toHaveClass(/hidden/);
+    await page.locator('#level-select-close-btn').click();
+
+    // Planned layout: the rooftop as a bonus level after the finale.
+    await page.evaluate(() => {
+      const w = window as any;
+      const levels = w.__foldtality_levels as any[];
+      levels.push({ ...levels[1], id: 'rooftop-bonus', title: 'Rooftop Rumble', isBonus: true, isFinale: false });
+      w.__foldtality_progress.resetProgress();
+    });
+    await page.locator('#mode-indicator-btn').click();
+    await expect(main).toHaveCount(3);
+    await expect(main.nth(2)).toContainText('One More Thing');
+    await expect(bonusSection).not.toHaveClass(/hidden/);
+    await expect(bonusSection).toContainText('Bonus Levels');
+    await expect(bonus).toHaveCount(1);
+    await expect(bonus.first()).toHaveClass(/bonus/);
+    await expect(bonus.first()).toHaveClass(/locked/);
+    await expect(bonus.first().locator('.bonus-badge')).toHaveText('★ Bonus');
+    await expect(bonus.first().locator('.level-card-sub')).toHaveText('Bonus · Downtown Rooftop');
+    await expect(bonus.first()).toContainText('Clear One More Thing to unlock this bonus.');
+    await expect(bonus.first().locator('.level-play-btn')).toBeDisabled();
+    await expect(main.locator('.bonus-badge')).toHaveCount(0);
+
+    // Clearing the finale unlocks the bonus; it stays out of "Next level".
+    const res = await page.evaluate(() => {
+      const w = window as any;
+      w.__foldtality_progress.unlockAll();
+      const p = w.__foldtality_progress.loadProgress();
+      p['rooftop-bonus'].unlocked = false;
+      const out = w.__foldtality_progress.saveLevelCompletion('one-more-thing', 2, 4200);
+      return { ...out, next: w.__foldtality_registry.nextMainLevel(w.__foldtality_levels[2]) ?? null };
+    });
+    expect(res.newlyUnlockedLevel).toBe('rooftop-bonus');
+    expect(res.next).toBeNull();
+    await page.locator('#level-select-close-btn').click();
+    await page.locator('#mode-indicator-btn').click();
+    await expect(bonus.first()).not.toHaveClass(/locked/);
+    await expect(bonus.first().locator('.level-play-btn')).toBeEnabled();
+    await expect(bonus.first()).toContainText('Golden hour');
+    const path = info.outputPath('level-select-bonus.png');
+    await page.locator('#level-select-modal .modal').screenshot({ path });
+    await info.attach('level-select-bonus', { path, contentType: 'image/png' });
+
+    // Playing it starts the bonus level with the "Bonus" label in the HUD.
+    await bonus.first().click();
+    await expect(modal).toHaveClass(/hidden/);
+    await expect(page.locator('#campaign-mission-name')).toHaveText('Bonus: Rooftop Rumble');
   });
 });

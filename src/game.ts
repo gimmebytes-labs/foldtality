@@ -10,6 +10,7 @@ import { sound } from './sound';
 import { CampaignProgressManager, finaleLevel, firstLevel, getLevel, nextMainLevel } from './levels';
 import type { CampaignLevel } from './levels';
 import { PostFX } from './postfx';
+import { isFastRenderMode } from './renderQuality';
 import { SKY_PRESETS } from './sky';
 import type { SkyPreset } from './sky';
 import { FXSystem } from './fx';
@@ -36,7 +37,6 @@ import { birdWeight, specialWeight, foldPunch, SWARM_WEIGHT } from './game/juice
 import type { GamePhase, TargetItem, GameState, GameEvent } from './game/types';
 import { CinematicDirector } from './cinematicDirector';
 import { buildLevelIntro } from './game/levelIntro';
-import { introSeen } from './game/introSeen';
 import { FoldtalityTakedown } from './game/foldtalityTakedown';
 
 export { foldStress, STRESS_QUALITY_MULT, MAX_FOLDS } from './game/creaseChain';
@@ -86,6 +86,8 @@ export class FoldtalityGame {
   public rig: CameraRig;
   public clock = new GameClock();
   public renderer: THREE.WebGLRenderer;
+  /** `?fast=1` test mode: no shadows, IBL or post passes (see renderQuality.ts). */
+  public readonly fastRender = isFastRenderMode();
   public postfx: PostFX;
   public fx: FXSystem;
   public atmosphere: Atmosphere;
@@ -213,10 +215,10 @@ export class FoldtalityGame {
     this.rig = new CameraRig(window.innerWidth / window.innerHeight);
     this.camera = this.rig.camera;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.fastRender, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(this.fastRender ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = !this.fastRender;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -1052,10 +1054,10 @@ export class FoldtalityGame {
   public playLevelIntro(force = false): boolean {
     const lvl = this.currentLevel;
     if (!lvl || this.levelEnded || this.director.isActive || this.phase === 'flying') return false;
-    if (!force && introSeen.has(lvl.id)) return false;
+    if (!force && CampaignProgressManager.hasSeenIntro(lvl.id)) return false;
     if (this.isFoldHolding || this.isBurstFolding) return false;
     // Mark only once the intro really plays, so a held F at level start doesn't eat it.
-    introSeen.mark(lvl.id);
+    CampaignProgressManager.markIntroSeen(lvl.id);
     this.cancelFocus();
     this.cancelAutoAim();
     if (this.phase === 'aiming') this.enterFoldingMode();
