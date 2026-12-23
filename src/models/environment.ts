@@ -5,6 +5,7 @@ import { ASSETS, boundsOf, modelLoader } from '../assetLoader';
 import { SkylineBiome } from './biomes/skyline';
 import { AppleParkBiome } from './biomes/applePark';
 import { GardenBiome } from './biomes/garden';
+import { HypeLabBiome } from './biomes/hypeLab';
 import { Terminal1Biome } from './biomes/terminal1';
 import type { Biome, SpecialTarget } from './biomes/types';
 import type { BiomeKey } from '../levels';
@@ -14,7 +15,8 @@ const BIOME_FACTORIES = {
   garden: () => new GardenBiome(),
   terminal1: () => new Terminal1Biome(),
   skyline: () => new SkylineBiome(),
-  applePark: () => new AppleParkBiome()
+  applePark: () => new AppleParkBiome(),
+  hypeLab: () => new HypeLabBiome()
 } satisfies Record<BiomeKey, () => Biome>;
 
 type BiomeOf<K extends BiomeKey> = ReturnType<(typeof BIOME_FACTORIES)[K]>;
@@ -244,6 +246,7 @@ export class Environment {
   get terminal1(): Terminal1Biome { return this.biome('terminal1'); }
   get skyline(): SkylineBiome { return this.biome('skyline'); }
   get applePark(): AppleParkBiome { return this.biome('applePark'); }
+  get hypeLab(): HypeLabBiome { return this.biome('hypeLab'); }
 
   // Universal Table Base shared across biomes
   private buildTableBase() {
