@@ -2,7 +2,7 @@
 // Mac mini GPU verification: real hardware WebGL (ANGLE Metal) screenshots + FPS
 // of the production build, optionally plus a three.js render of every GLB in public/assets.
 //
-//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,2,3]
+//   node scripts/gpu-verify.mjs [--build] [--headed] [--assets] [--levels 1,2,3,4 | --levels terminal-one]
 //                               [--seconds 5] [--out screenshots/gpu-verify] [--allow-software]
 //
 // Expects `make build` (dist/) unless --build is passed. Serves dist/ with `vite preview`
@@ -21,7 +21,8 @@ const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i
 
 const OUT = resolve(ROOT, opt('out', 'screenshots/gpu-verify'));
 const SECONDS = Number(opt('seconds', '5'));
-const LEVELS = opt('levels', '1,2,3').split(',').map(Number);
+// Registry positions (1-based) or level ids. Since GIMME-94 levels are keyed by string ids.
+const LEVELS = opt('levels', '1,2,3,4').split(',').map((v) => (/^\d+$/.test(v) ? Number(v) : v));
 const PORT = Number(opt('port', '4199'));
 const BASE = `http://127.0.0.1:${PORT}`;
 
@@ -99,7 +100,10 @@ async function verifyGame(page, report) {
   for (const id of LEVELS) {
     await page.evaluate((lvl) => {
       window.__foldtality_progress.unlockAll();
-      window.__foldtality_game.startCampaignLevel(lvl);
+      const levels = window.__foldtality_levels;
+      window.__foldtality_game.startCampaignLevel(typeof lvl === 'number' ? levels[lvl - 1].id : lvl);
+      // Measure the level itself, not its first-visit intro flyover.
+      window.__foldtality_game.director.stop();
     }, id);
     await page.waitForTimeout(2600);
     const stats = await measure(page, SECONDS);

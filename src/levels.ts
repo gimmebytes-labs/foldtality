@@ -13,9 +13,9 @@ export interface LevelSpawnConfig {
 }
 
 export type TargetActionType = 'hit_birds' | 'defeat_boss';
-export type SkyKey = 'garden' | 'skyline' | 'applePark';
+export type SkyKey = 'garden' | 'terminal1' | 'skyline' | 'applePark';
 /** Diorama a level is played in. Built lazily by `Environment` on first entry. */
-export type BiomeKey = 'garden' | 'skyline' | 'applePark';
+export type BiomeKey = 'garden' | 'terminal1' | 'skyline' | 'applePark';
 
 export interface WindConfig {
   /** Mean wind in m/s along world X (positive = blows to the right). */
@@ -143,6 +143,51 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
       let stars = 1;
       if (sheetsUsed <= 4) stars++;
       if (bestChain >= 3) stars++;
+      return stars;
+    }
+  },
+  {
+    id: 'terminal-one',
+    title: 'Final Boarding Call',
+    location: 'Terminal 1 Observation Deck',
+    description: 'Blue hour on the airport deck. Baggage trains, a jumpy Follow-Me car and flight FL-404 on final approach.',
+    icon: '🛫',
+    objective: 'Down the FL-404 airliner and 2 seagulls',
+    maxSheets: 6,
+    targetAction: 'hit_birds',
+    requiredTargetCount: 3,
+    targetBirdTypes: ['seagull', 'airplane'],
+    // Between the garden and the rooftop: patrolling gulls inside the aim view, a slower FL-404 than
+    // the Skyline lane and a mild headwind.
+    spawns: [
+      { type: 'seagull', altitude: 5.8, x: -10, z: -15, speed: 3.4, patrol: 14 },
+      { type: 'seagull', altitude: 8.4, x: 12, z: -18, speed: 3.8, patrol: 15 },
+      { type: 'airplane', altitude: 19, x: -30, z: -34, speed: 7.5 }
+    ],
+    ambient: [],
+    // 16 apron pigeons in 4 clusters over the baggage lanes.
+    swarm: {
+      scoreValue: 70,
+      palette: [0xfff8e8, 0xd6dcf5, 0xf2c2c8, 0xf5b73b, 0xa8c4e8],
+      clusters: [
+        { x: -8, z: -18, altitude: 7.6, patrol: 15, speed: 2.4, size: 4 },
+        { x: 9, z: -22, altitude: 11.2, patrol: 17, speed: -2.8, size: 5 },
+        { x: 0, z: -27, altitude: 14.4, patrol: 19, speed: 2.1, size: 4 },
+        { x: -13, z: -14, altitude: 5.2, patrol: 12, speed: -1.9, size: 3, spread: 1.3 }
+      ]
+    },
+    wind: { base: 1.4, gust: 1.2, frequency: 0.15 },
+    assist: { hitTolerance: 0.6 },
+    biome: 'terminal1',
+    sky: 'terminal1',
+    isFinale: false,
+    isBonus: false,
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 3 Perfect creases'],
+    checkStars: ({ objectiveMet, sheetsUsed, perfectCreases }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (perfectCreases >= 3) stars++;
       return stars;
     }
   },
@@ -387,6 +432,14 @@ export class CampaignProgressManager {
       const p = save.levels[lvl.id] ?? freshProgress(lvl);
       if (lvl === firstLevel()) p.unlocked = true;
       save.levels[lvl.id] = p;
+    }
+    // A main level added in a later build (e.g. Terminal 1 between garden and rooftop) must not
+    // lock a player out of a path they already walked: open it if a later main level is open.
+    if (stored) {
+      CAMPAIGN_LEVELS.forEach((lvl, i) => {
+        if (lvl.isBonus || stored!.levels[lvl.id]) return;
+        if (CAMPAIGN_LEVELS.slice(i + 1).some((l) => !l.isBonus && save.levels[l.id]?.unlocked)) save.levels[lvl.id].unlocked = true;
+      });
     }
 
     this.cache = save;
