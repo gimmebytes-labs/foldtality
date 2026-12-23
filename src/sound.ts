@@ -952,6 +952,42 @@ class SoundEngine {
     }
   }
 
+  // --- Hype Lab office gags (GIMME-104) ---
+
+  /** Robot vacuum spins out: frantic two-tone error beeps. */
+  public playRobotBeep() {
+    for (let i = 0; i < 4; i++) {
+      this.blip('square', 1568, 1568, 0.07, 0.09, i * 0.14);
+      this.blip('square', 1046, 1046, 0.07, 0.08, i * 0.14 + 0.07);
+    }
+    this.blip('sine', 220, 90, 0.4, 0.12, 0.6);
+  }
+
+  /** Espresso machine: a pressurised steam hiss with a gurgling milk-froth tail. */
+  public playEspressoHiss() {
+    this.noiseBurst(0.9, 0.38, 'highpass', 3200, 0.7, 0, 5200);
+    this.noiseBurst(0.6, 0.2, 'bandpass', 900, 1.2, 0.15, 500);
+    for (let i = 0; i < 5; i++) this.blip('sine', 180 + Math.random() * 120, 120, 0.06, 0.08, 0.35 + i * 0.08);
+  }
+
+  /** "AGI" hologram glitch: a detuned digital stutter. */
+  public playHoloGlitch() {
+    for (let i = 0; i < 6; i++) {
+      const f = 400 + Math.random() * 1600;
+      this.blip(i % 2 ? 'sawtooth' : 'square', f, f * 0.5, 0.05, 0.07, i * 0.06);
+    }
+    this.blip('sine', 880, 110, 0.5, 0.1, 0.36);
+  }
+
+  /** Foosball goal: a wooden clack, the ball rattling in and a tiny office cheer. */
+  public playFoosballGoal() {
+    this.blip('triangle', 520, 260, 0.06, 0.3);
+    this.noiseBurst(0.05, 0.3, 'bandpass', 2200, 3);
+    for (let i = 0; i < 3; i++) this.noiseBurst(0.03, 0.18, 'bandpass', 1600, 4, 0.12 + i * 0.07);
+    this.blip('triangle', 784, 784, 0.12, 0.12, 0.4);
+    this.blip('triangle', 1046, 1046, 0.2, 0.12, 0.52);
+  }
+
   // 5. Boss Defeat Fanfare with celebratory chord & cash register
   public playBossVictoryFanfare() {
     if (!this.enabled) return;
