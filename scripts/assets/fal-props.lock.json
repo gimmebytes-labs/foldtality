@@ -1,0 +1,972 @@
+{
+  "spentUSD": 10.31,
+  "ledger": [
+    {
+      "at": "2026-12-22T10:33:35.450Z",
+      "what": "concept ginger_cat",
+      "usd": 0.045,
+      "requestId": "01a29d50-3c26-7701-9fd1-de241b41f5e1"
+    },
+    {
+      "at": "2026-12-22T10:34:41.593Z",
+      "what": "3d tripo ginger_cat",
+      "usd": 0.3,
+      "requestId": "01a29d50-5112-7df1-8028-9d29387f9795"
+    },
+    {
+      "at": "2026-12-22T10:35:39.569Z",
+      "what": "3d rodin ginger_cat",
+      "usd": 0.4,
+      "requestId": "01a29d51-556f-7540-8c49-f2a2f7eeffe1"
+    },
+    {
+      "at": "2026-12-22T10:36:46.060Z",
+      "what": "3d hunyuan ginger_cat",
+      "usd": 0.225,
+      "requestId": "01a29d52-36f6-7e90-94d0-49897b750f56"
+    },
+    {
+      "at": "2026-12-22T10:36:51.957Z",
+      "what": "concept neighbor_cottage",
+      "usd": 0.045,
+      "requestId": "01a29d53-3bcd-7a60-b7a2-ec15cfe3156c"
+    },
+    {
+      "at": "2026-12-22T10:38:06.834Z",
+      "what": "3d tripo neighbor_cottage",
+      "usd": 0.3,
+      "requestId": "01a29d53-50f7-7142-b674-eae49d2e3faf"
+    },
+    {
+      "at": "2026-12-22T10:39:34.749Z",
+      "what": "3d rodin neighbor_cottage",
+      "usd": 0.4,
+      "requestId": "01a29d54-7590-7f21-b76a-7a8b423b2231"
+    },
+    {
+      "at": "2026-12-22T10:41:08.272Z",
+      "what": "3d hunyuan neighbor_cottage",
+      "usd": 0.225,
+      "requestId": "01a29d55-df14-77a2-b19e-466ec7647289"
+    },
+    {
+      "at": "2026-12-22T10:44:24.187Z",
+      "what": "concept table_mug",
+      "usd": 0.045,
+      "requestId": "01a29d5a-224b-7bf1-8677-2e226c46119a"
+    },
+    {
+      "at": "2026-12-22T10:45:43.229Z",
+      "what": "3d hunyuan table_mug",
+      "usd": 0.225,
+      "requestId": "01a29d5a-36c7-7230-98bc-2eb0a4afa799"
+    },
+    {
+      "at": "2026-12-22T10:45:50.511Z",
+      "what": "concept table_book",
+      "usd": 0.045,
+      "requestId": "01a29d5b-7388-7313-b37b-50dd59e73bf1"
+    },
+    {
+      "at": "2026-12-22T10:47:09.827Z",
+      "what": "3d hunyuan table_book",
+      "usd": 0.225,
+      "requestId": "01a29d5b-8912-7751-9e53-743f087ccc72"
+    },
+    {
+      "at": "2026-12-22T10:47:17.498Z",
+      "what": "concept table_apple",
+      "usd": 0.045,
+      "requestId": "01a29d5c-c753-7e30-9047-a9ab21c7e2d1"
+    },
+    {
+      "at": "2026-12-22T10:48:37.784Z",
+      "what": "3d hunyuan table_apple",
+      "usd": 0.225,
+      "requestId": "01a29d5c-e0ab-7262-b85e-d357bb677836"
+    },
+    {
+      "at": "2026-12-22T10:48:45.994Z",
+      "what": "concept table_postit",
+      "usd": 0.045,
+      "requestId": "01a29d5e-2104-7e62-ac5a-37e1e6f77e29"
+    },
+    {
+      "at": "2026-12-22T10:50:09.328Z",
+      "what": "3d hunyuan table_postit",
+      "usd": 0.225,
+      "requestId": "01a29d5e-3540-7313-ab48-33a641d231de"
+    },
+    {
+      "at": "2026-12-22T10:50:16.988Z",
+      "what": "concept tree_round",
+      "usd": 0.045,
+      "requestId": "01a29d5f-8472-7d91-a820-115fe1d62c1b"
+    },
+    {
+      "at": "2026-12-22T10:51:53.388Z",
+      "what": "3d hunyuan tree_round",
+      "usd": 0.225,
+      "requestId": "01a29d5f-98ea-7df2-842e-5d1a9f5067f3"
+    },
+    {
+      "at": "2026-12-22T10:52:01.039Z",
+      "what": "concept tree_poplar",
+      "usd": 0.045,
+      "requestId": "01a29d61-1ae5-7af0-89e5-c4507bab096e"
+    },
+    {
+      "at": "2026-12-22T10:53:02.829Z",
+      "what": "3d hunyuan tree_poplar",
+      "usd": 0.225,
+      "requestId": "01a29d61-2fd5-7da2-9e4b-5cfeb7c0894d"
+    },
+    {
+      "at": "2026-12-22T10:53:10.240Z",
+      "what": "concept tree_apple",
+      "usd": 0.045,
+      "requestId": "01a29d62-293b-70b0-9361-b1b065ccc8a7"
+    },
+    {
+      "at": "2026-12-22T10:54:25.161Z",
+      "what": "3d hunyuan tree_apple",
+      "usd": 0.225,
+      "requestId": "01a29d62-3e86-7832-a604-081386967016"
+    },
+    {
+      "at": "2026-12-22T10:54:32.889Z",
+      "what": "concept sheep",
+      "usd": 0.045,
+      "requestId": "01a29d63-6c1c-7b21-a52b-0a137d3384df"
+    },
+    {
+      "at": "2026-12-22T10:55:47.647Z",
+      "what": "3d hunyuan sheep",
+      "usd": 0.225,
+      "requestId": "01a29d63-80d2-7ed1-8a2b-be1ab207b3e5"
+    },
+    {
+      "at": "2026-12-22T10:55:54.783Z",
+      "what": "concept kettle_grill",
+      "usd": 0.045,
+      "requestId": "01a29d64-abfb-7db1-84ed-c6bb3aaacf31"
+    },
+    {
+      "at": "2026-12-22T10:56:56.557Z",
+      "what": "3d hunyuan kettle_grill",
+      "usd": 0.225,
+      "requestId": "01a29d64-c0dc-7dc1-9cc9-742d0628a823"
+    },
+    {
+      "at": "2026-12-22T10:57:04.155Z",
+      "what": "concept neighbor_car",
+      "usd": 0.045,
+      "requestId": "01a29d65-baf0-7971-928d-300b2f274f98"
+    },
+    {
+      "at": "2026-12-22T10:58:18.923Z",
+      "what": "3d hunyuan neighbor_car",
+      "usd": 0.225,
+      "requestId": "01a29d65-cfb3-7520-ae16-e7f9446be1ac"
+    },
+    {
+      "at": "2026-12-22T10:58:26.517Z",
+      "what": "concept rooftop_water_tank",
+      "usd": 0.045,
+      "requestId": "01a29d66-fcaa-7602-be65-bc22789f0e73"
+    },
+    {
+      "at": "2026-12-22T10:59:54.555Z",
+      "what": "3d hunyuan rooftop_water_tank",
+      "usd": 0.225,
+      "requestId": "01a29d67-1268-7b33-84ff-c42c722fbbb6"
+    },
+    {
+      "at": "2026-12-22T11:00:03.786Z",
+      "what": "concept rooftop_ac_unit",
+      "usd": 0.045,
+      "requestId": "01a29d68-78a0-7340-8d9c-c8badb4a3244"
+    },
+    {
+      "at": "2026-12-22T11:01:18.585Z",
+      "what": "3d hunyuan rooftop_ac_unit",
+      "usd": 0.225,
+      "requestId": "01a29d68-8d79-7b60-a0b5-9ca61c53a745"
+    },
+    {
+      "at": "2026-12-22T11:01:26.668Z",
+      "what": "concept rooftop_parapet",
+      "usd": 0.045,
+      "requestId": "01a29d69-bc67-7ab2-a1e2-ab4049b0bb36"
+    },
+    {
+      "at": "2026-12-22T11:02:55.619Z",
+      "what": "3d hunyuan rooftop_parapet",
+      "usd": 0.225,
+      "requestId": "01a29d69-d0e5-79f2-ab8b-1672f44ec539"
+    },
+    {
+      "at": "2026-12-22T11:03:03.196Z",
+      "what": "concept fl404_airliner",
+      "usd": 0.045,
+      "requestId": "01a29d6b-3571-7b72-9567-846bd839923a"
+    },
+    {
+      "at": "2026-12-22T11:04:13.705Z",
+      "what": "3d hunyuan fl404_airliner",
+      "usd": 0.225,
+      "requestId": "01a29d6b-4a17-7cf0-9d3d-1f54e54b7f02"
+    },
+    {
+      "at": "2026-12-22T11:04:20.697Z",
+      "what": "concept blimp",
+      "usd": 0.045,
+      "requestId": "01a29d6c-6432-7a72-a8f0-525cfa112c6f"
+    },
+    {
+      "at": "2026-12-22T11:05:26.633Z",
+      "what": "3d hunyuan blimp",
+      "usd": 0.225,
+      "requestId": "01a29d6c-7868-7d71-b043-37472f0a5350"
+    },
+    {
+      "at": "2026-12-22T11:05:34.109Z",
+      "what": "concept billboard",
+      "usd": 0.045,
+      "requestId": "01a29d6d-82f5-7560-9fc0-dd218ef34974"
+    },
+    {
+      "at": "2026-12-22T11:06:48.923Z",
+      "what": "3d hunyuan billboard",
+      "usd": 0.225,
+      "requestId": "01a29d6d-97f5-7062-bc6a-ec23187e50b3"
+    },
+    {
+      "at": "2026-12-22T11:14:02.931Z",
+      "what": "concept neighbor_car",
+      "usd": 0.045,
+      "requestId": "01a29d75-358b-7503-a1a3-b5121e7f3d53"
+    },
+    {
+      "at": "2026-12-22T11:15:39.466Z",
+      "what": "3d hunyuan neighbor_car",
+      "usd": 0.225,
+      "requestId": "01a29d75-5b7d-7dd3-93c2-74c0ba93b689"
+    },
+    {
+      "at": "2026-12-22T11:15:50.694Z",
+      "what": "concept blimp",
+      "usd": 0.045,
+      "requestId": "01a29d76-da89-7b02-b434-3ffeb0ceea54"
+    },
+    {
+      "at": "2026-12-22T11:16:56.794Z",
+      "what": "3d hunyuan blimp",
+      "usd": 0.225,
+      "requestId": "01a29d77-0050-7eb3-9717-efce10584988"
+    },
+    {
+      "at": "2026-12-22T15:47:03.022Z",
+      "what": "concept suburb_townhouse",
+      "usd": 0.045,
+      "requestId": "01a29e6f-3733-79c0-bb12-d230823cc6fe"
+    },
+    {
+      "at": "2026-12-22T15:48:35.217Z",
+      "what": "3d hunyuan suburb_townhouse",
+      "usd": 0.225,
+      "requestId": "01a29e6f-4c18-7fb3-97c2-410f8d470243"
+    },
+    {
+      "at": "2026-12-22T15:49:02.319Z",
+      "what": "concept church_spire",
+      "usd": 0.045,
+      "requestId": "01a29e71-0948-7a00-92cd-0192f400b450"
+    },
+    {
+      "at": "2026-12-22T15:50:21.484Z",
+      "what": "3d hunyuan church_spire",
+      "usd": 0.225,
+      "requestId": "01a29e71-1e31-7191-bb81-06b93bdd0312"
+    },
+    {
+      "at": "2026-12-23T08:26:39.085Z",
+      "what": "concept baggage_tug",
+      "usd": 0.045,
+      "requestId": "01a2a202-60b7-7753-9dcf-ffc3c2d64cb7"
+    },
+    {
+      "at": "2026-12-23T08:27:58.292Z",
+      "what": "3d hunyuan baggage_tug",
+      "usd": 0.225,
+      "requestId": "01a2a202-75b1-70b1-a3ef-b0971976847d"
+    },
+    {
+      "at": "2026-12-23T08:28:06.780Z",
+      "what": "concept baggage_cart",
+      "usd": 0.045,
+      "requestId": "01a2a203-b750-7370-a142-c8e53806ac1c"
+    },
+    {
+      "at": "2026-12-23T08:29:30.520Z",
+      "what": "3d hunyuan baggage_cart",
+      "usd": 0.225,
+      "requestId": "01a2a203-cc98-7322-b4e9-ee1ff47b0f09"
+    },
+    {
+      "at": "2026-12-23T08:29:43.373Z",
+      "what": "concept pushback_tug",
+      "usd": 0.045,
+      "requestId": "01a2a205-1fb6-74b1-8b66-664c177399f7"
+    },
+    {
+      "at": "2026-12-23T08:30:58.437Z",
+      "what": "3d hunyuan pushback_tug",
+      "usd": 0.225,
+      "requestId": "01a2a205-453b-7c43-b6a6-c4ecf13c4d99"
+    },
+    {
+      "at": "2026-12-23T08:31:06.348Z",
+      "what": "concept follow_me_car",
+      "usd": 0.045,
+      "requestId": "01a2a206-74ca-7ed1-84e7-7d7fbcf788e3"
+    },
+    {
+      "at": "2026-12-23T08:32:16.793Z",
+      "what": "3d hunyuan follow_me_car",
+      "usd": 0.225,
+      "requestId": "01a2a206-8998-7653-839a-30a6fe59e36d"
+    },
+    {
+      "at": "2026-12-23T08:32:30.003Z",
+      "what": "concept catering_truck",
+      "usd": 0.045,
+      "requestId": "01a2a207-aa96-7632-94dc-dec9b4ad5feb"
+    },
+    {
+      "at": "2026-12-23T08:33:44.746Z",
+      "what": "3d hunyuan catering_truck",
+      "usd": 0.225,
+      "requestId": "01a2a207-d017-7ae0-a034-c062aba108a0"
+    },
+    {
+      "at": "2026-12-23T08:33:53.099Z",
+      "what": "concept robot_vacuum",
+      "usd": 0.045,
+      "requestId": "01a2a209-0027-7e80-b69d-a38415a85904"
+    },
+    {
+      "at": "2026-12-23T08:35:03.528Z",
+      "what": "3d hunyuan robot_vacuum",
+      "usd": 0.225,
+      "requestId": "01a2a209-14e3-7e23-8525-2dbcc14f4ea8"
+    },
+    {
+      "at": "2026-12-23T08:35:11.473Z",
+      "what": "concept espresso_machine",
+      "usd": 0.045,
+      "requestId": "01a2a20a-3245-7090-a610-5c42dcf22191"
+    },
+    {
+      "at": "2026-12-23T08:36:22.211Z",
+      "what": "3d hunyuan espresso_machine",
+      "usd": 0.225,
+      "requestId": "01a2a20a-4693-7970-874a-e5026ac2118a"
+    },
+    {
+      "at": "2026-12-23T08:36:30.180Z",
+      "what": "concept foosball_table",
+      "usd": 0.045,
+      "requestId": "01a2a20b-65bd-7c53-b4a4-73ec30e075b3"
+    },
+    {
+      "at": "2026-12-23T08:37:40.544Z",
+      "what": "3d hunyuan foosball_table",
+      "usd": 0.225,
+      "requestId": "01a2a20b-79f5-7bd1-bdd1-a38ba6ec3e8b"
+    },
+    {
+      "at": "2026-12-23T08:37:48.517Z",
+      "what": "concept agi_core",
+      "usd": 0.045,
+      "requestId": "01a2a20c-97b9-7ce2-9015-d5f75b0a0df2"
+    },
+    {
+      "at": "2026-12-23T08:38:58.962Z",
+      "what": "3d hunyuan agi_core",
+      "usd": 0.225,
+      "requestId": "01a2a20c-ac73-7f40-9feb-9fe7f0e1e2ff"
+    },
+    {
+      "at": "2026-12-23T08:39:10.591Z",
+      "what": "concept maintenance_bot",
+      "usd": 0.045,
+      "requestId": "01a2a20d-c75d-76a1-a7bb-31e3c68fea9f"
+    },
+    {
+      "at": "2026-12-23T08:40:25.281Z",
+      "what": "3d hunyuan maintenance_bot",
+      "usd": 0.225,
+      "requestId": "01a2a20d-ecaf-7040-9687-a22512416b6b"
+    },
+    {
+      "at": "2026-12-23T08:44:41.207Z",
+      "what": "concept pushback_tug",
+      "usd": 0.045,
+      "requestId": "01a2a212-e3b7-76b1-9f1c-767e40ee9cf4"
+    },
+    {
+      "at": "2026-12-23T08:45:55.928Z",
+      "what": "3d hunyuan pushback_tug",
+      "usd": 0.225,
+      "requestId": "01a2a212-f84e-7b81-983c-993065a3e01e"
+    }
+  ],
+  "concepts": {
+    "ginger_cat": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 12479753,
+      "promptHash": "0230e5b185c4",
+      "prompt": "a sneaky ginger tabby cat sitting upright with its tail curled around its paws, orange and cream stripes, mischievous half-closed eyes. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76e99/ln84Khx9GZPccQ0WX_mQn_d9698d6de16647c8a3445e2006dcf293.png",
+      "requestId": "01a29d50-3c26-7701-9fd1-de241b41f5e1"
+    },
+    "neighbor_cottage": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 7754055,
+      "promptHash": "6f2193b1edd4",
+      "prompt": "a small charming English neighbour cottage, cream plaster walls, terracotta tiled pitched roof, brick chimney, sage green front door, white window frames with flower boxes. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76ead/4pZjyXTfhBlZG_5l2csVQ_df169e31da5e4ea089a08b1f1774a73d.png",
+      "requestId": "01a29d53-3bcd-7a60-b7a2-ec15cfe3156c"
+    },
+    "table_mug": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 15078797,
+      "promptHash": "0d96674ce505",
+      "prompt": "a chunky enamel camping mug, cream white enamel with a dusty blue rim and handle, tiny chip on the rim. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76eda/2F19woiL4hgChGRqLDnPK_42de496b258542afa75f78042bfe0f24.png",
+      "requestId": "01a29d5a-224b-7bf1-8677-2e226c46119a"
+    },
+    "table_book": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 12590287,
+      "promptHash": "a6ee610307d5",
+      "prompt": "a thick closed technical programming book lying flat on its back cover, white cover with a terracotta colour band at the top and a simple engraved-style animal illustration, chunky soft page block. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76ee2/R3Z7T6oYQxlF2Ru1oFVl5_49bf78bb0c3d4552b6409dcb13242991.png",
+      "requestId": "01a29d5b-7388-7313-b37b-50dd59e73bf1"
+    },
+    "table_apple": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 232748,
+      "promptHash": "55cc74a808c0",
+      "prompt": "a single shiny-free red apple with a short stem and one green leaf. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76eeb/C4cxQ9jgrs8HYbQx7h4P0_2c81e8dd77f5420b8ee6be9dcffea25a.png",
+      "requestId": "01a29d5c-c753-7e30-9047-a9ab21c7e2d1"
+    },
+    "table_postit": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 7320763,
+      "promptHash": "2ee7085915e2",
+      "prompt": "a small square stack of pastel yellow sticky notes, the top note slightly curled up at one corner. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76ef4/yNs-gDuryxyqQFBaAZnbw_a614bc92500f43339f7e5bb239f095d8.png",
+      "requestId": "01a29d5e-2104-7e62-ac5a-37e1e6f77e29"
+    },
+    "tree_round": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 460172,
+      "promptHash": "cf5057ae1893",
+      "prompt": "a stylized deciduous tree with a big round puffy sage-green canopy made of a few soft clay blobs and a short chunky brown trunk. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76efd/TcpiHj909MqtQqvAw9_fz_31def26da44345d98af9b8868ab92248.png",
+      "requestId": "01a29d5f-8472-7d91-a820-115fe1d62c1b"
+    },
+    "tree_poplar": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 12871914,
+      "promptHash": "e2341ef188e8",
+      "prompt": "a stylized tall slim poplar tree with a narrow rounded teardrop-shaped moss-green canopy of soft clay blobs and a short chunky brown trunk. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f07/qAuRzGzbad8wiRVyUxut1_1867d1ac176f4771a77f736b95c90af4.png",
+      "requestId": "01a29d61-1ae5-7af0-89e5-c4507bab096e"
+    },
+    "tree_apple": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 1219197,
+      "promptHash": "253a6c7595f8",
+      "prompt": "a stylized small apple tree with a wide soft green canopy of clay blobs dotted with a few tiny red apples and a short curved chunky brown trunk. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f0e/UNH-7zO0IWNInY5hCRyTC_7377402cdc3b492398a2c11cf6cecb14.png",
+      "requestId": "01a29d62-293b-70b0-9361-b1b065ccc8a7"
+    },
+    "sheep": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 6052246,
+      "promptHash": "25aecf69d78e",
+      "prompt": "a fluffy cute sheep standing on four short dark legs, cream white puffy wool made of soft clay blobs, dark grey face and ears, head facing forward, side-on three-quarter view. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f17/ljc78qBUZGBz4qe_6tx8J_9de917d005c84d859d0aa82f47a3ae05.png",
+      "requestId": "01a29d63-6c1c-7b21-a52b-0a137d3384df"
+    },
+    "kettle_grill": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 971218,
+      "promptHash": "dac3d9eed988",
+      "prompt": "a classic round charcoal kettle barbecue grill with a closed domed lid, coral red enamel bowl and lid, three slim legs with two small wheels, a handle on top of the lid. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f1f/xvJrXKcnm4puTjALLn_oT_1c59ea7bbdc04bc2aa1becfa86c9818e.png",
+      "requestId": "01a29d64-abfb-7db1-84ed-c6bb3aaacf31"
+    },
+    "neighbor_car": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 5619593,
+      "promptHash": "0bd14dba6e90",
+      "prompt": "a small cute rounded British hatchback car with a long low body, about two and a half times as long as it is tall, pastel mint green paint, cream roof, round headlights, chunky tyres, no logos, no licence plate text. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the car, plain light warm-grey seamless background, soft even lighting, no text",
+      "url": "https://v3b.fal.media/files/b/0ab76f8c/OxSc3Nxm8ajghPl2FFSns_4c7843c17a7143bc98e6ddac6cc9227d.png",
+      "requestId": "01a29d75-358b-7503-a1a3-b5121e7f3d53"
+    },
+    "rooftop_water_tank": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 4515374,
+      "promptHash": "58fbf422ec28",
+      "prompt": "a New York style wooden rooftop water tower, a round barrel of warm cedar planks with dark metal bands and a conical roof, standing on a short sturdy steel leg frame. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f2e/fwlBdMovztsDQRewLpG9b_086c5bd904bf43eba54cf3da829caeac.png",
+      "requestId": "01a29d66-fcaa-7602-be65-bc22789f0e73"
+    },
+    "rooftop_ac_unit": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 14225209,
+      "promptHash": "be4fd3893c09",
+      "prompt": "a boxy rooftop air conditioning unit, pale warm grey metal housing with a round fan grille on top and side vents. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f38/ISM9uh9c0vr-Hkc3H54Ew_33d43dd8f6684660b3ff2e6f7981d751.png",
+      "requestId": "01a29d68-78a0-7340-8d9c-c8badb4a3244"
+    },
+    "rooftop_parapet": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 13572983,
+      "promptHash": "2029069f86cc",
+      "prompt": "a straight rooftop parapet wall segment with a rounded cream stone coping on top and warm terracotta brick, a short simple metal railing on top. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f40/RlZ3NNGUJKxQ1Z4xguPw8_6f68a98b4b9243a9a658480cb5c0ba32.png",
+      "requestId": "01a29d69-bc67-7ab2-a1e2-ab4049b0bb36"
+    },
+    "fl404_airliner": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 5940218,
+      "promptHash": "b87d883faa01",
+      "prompt": "a chunky toy-like passenger jet airliner with a short round fuselage, white body with a coral red belly stripe and coral tail fin, the text FL-404 on the tail, two engines under the wings. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f4a/i85zfWHZEkv3f5pv_6q2C_8e42f8df0b164f85b942d4837c25d336.png",
+      "requestId": "01a29d6b-3571-7b72-9567-846bd839923a"
+    },
+    "blimp": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 13888697,
+      "promptHash": "d4b4029b8711",
+      "prompt": "a friendly advertising blimp airship flying perfectly level and horizontal, long elongated cigar-shaped soft cream envelope with a coral and teal stripe, four tail fins at the back, a small gondola underneath. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, perfectly level side view slightly from the front, plain light warm-grey seamless background, soft even lighting, no text",
+      "url": "https://v3b.fal.media/files/b/0ab76f96/Vus8Tz8mhwGmNdRk4fO9V_ea33c1b108be4407a921665a689f2b72.png",
+      "requestId": "01a29d76-da89-7b02-b434-3ffeb0ceea54"
+    },
+    "billboard": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 12421123,
+      "promptHash": "56c36b9a6c3d",
+      "prompt": "a rooftop advertising billboard, a wide blank cream panel with a rounded frame standing on a simple metal scaffold with two lamps on top, front view slightly from the side. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab76f59/wU06vhMjPb-fGPyxjCVh7_f3eceba910c749949e366fe519e489ae.png",
+      "requestId": "01a29d6d-82f5-7560-9fc0-dd218ef34974"
+    },
+    "suburb_townhouse": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 16154792,
+      "promptHash": "111f84ee402d",
+      "prompt": "a charming two-storey suburban townhouse with an attached single garage on one side, soft pastel blue-grey clapboard walls, dark terracotta pitched roof, white window frames, a cream garage door, a small porch with a sage green front door. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab775f2/dGZU1i1nQsMtftYqeZspn_f033f1ba5bb14ec09d1360b57df5caab.png",
+      "requestId": "01a29e6f-3733-79c0-bb12-d230823cc6fe"
+    },
+    "church_spire": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 4297755,
+      "promptHash": "fd44d46f0f98",
+      "prompt": "a small village church with a tall slim pointed steeple spire, cream plaster walls, dusty slate-blue roof and spire, a round clock face on the tower, simple arched windows. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab775fe/bCQCU4Ml7VvB3Z5uastYq_9bf57d31f3a446f1831587c9fe13a5a6.png",
+      "requestId": "01a29e71-0948-7a00-92cd-0192f400b450"
+    },
+    "baggage_tug": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 6144550,
+      "promptHash": "d06d77a90acc",
+      "prompt": "a small chunky airport baggage tractor tug with an open cab, cream body with a coral stripe, soft dusty-teal seat, tiny orange beacon light on the roof bar, four fat rubber tyres, tow hitch at the back, no logos. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d5f/MbsWZjaGi0ueRuXFozehl_e202e7f8c26b4d4e8adc1a1e23f18464.png",
+      "requestId": "01a2a202-60b7-7753-9dcf-ffc3c2d64cb7"
+    },
+    "baggage_cart": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 3751093,
+      "promptHash": "fdabffa04043",
+      "prompt": "an empty airport baggage cart dolly with a flat loading bed, low cream side rails, a rounded dusty-teal canopy roof on four slim posts, four small tyres and a tow bar at the front, completely empty, no luggage. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d68/m4-9oetwNeNUaFOVzL8Eh_4f9adbda6d064f0784dd7847176c1c55.png",
+      "requestId": "01a2a203-b750-7370-a142-c8e53806ac1c"
+    },
+    "pushback_tug": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 15459132,
+      "promptHash": "ad7627d67594",
+      "prompt": "a towbarless airport aircraft pushback tractor, an extremely low and flat wide slab-shaped vehicle only knee high, much wider and longer than tall, warm mustard yellow body with cream rubber bumpers, a tiny sunken driver cab bubble on one front corner, four small chunky wheels hidden under the body, an amber beacon on the cab, no truck bed, not a pickup truck. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78dcb/SCoth_58WNzyq7tvxXr7D_b39492fe2ab44938b639158befe42f0b.png",
+      "requestId": "01a2a212-e3b7-76b1-9f1c-767e40ee9cf4"
+    },
+    "follow_me_car": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 3149213,
+      "promptHash": "7babd132c9d6",
+      "prompt": "a cute rounded airport follow-me car, small compact hatchback in mustard yellow with a coral and cream checkered band along the sides, a light bar sign on the roof with the text FOLLOW ME, round headlights, chunky tyres. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d7a/XCOAExMpeRl6ELIwssQV__59a5f9f87aa0421385bfff01b0261a34.png",
+      "requestId": "01a2a206-74ca-7ed1-84e7-7d7fbcf788e3"
+    },
+    "catering_truck": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 16214997,
+      "promptHash": "a191e495579c",
+      "prompt": "an airport catering high-loader truck, small rounded cab at the front in cream with a coral stripe, a boxy cream catering container on a raised scissor lift behind the cab, a little front platform with railings, chunky tyres, no logos. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, side three-quarter view showing the full length of the vehicle, plain light warm-grey seamless background, soft even lighting, no text unless specified",
+      "url": "https://v3b.fal.media/files/b/0ab78d82/UQSYeLAeQ56suTaJtQgLZ_fa1da5b9e74c4f26b82df994f540e5b7.png",
+      "requestId": "01a2a207-aa96-7632-94dc-dec9b4ad5feb"
+    },
+    "robot_vacuum": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 5880915,
+      "promptHash": "946a788ad239",
+      "prompt": "a round robot vacuum cleaner, flat disc shape, cream white top with a soft coral bumper ring, a small glowing teal status light and a tiny raised sensor turret on top. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78d8b/iHofhMjF24aZn5RyhnHt7_5df803413fac4ab78c912ef51aeecdfc.png",
+      "requestId": "01a2a209-0027-7e80-b69d-a38415a85904"
+    },
+    "espresso_machine": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 12532178,
+      "promptHash": "aa2bd2fcc9c6",
+      "prompt": "a chunky retro portafilter espresso machine, rounded cream and coral enamel body, a matte dusty-teal portafilter handle at the front, a steam wand on the side, two small round pressure gauges, a cup tray on top. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78d92/XR6QbL7VVROCFWtcfmHv0_cd9860cbac844c1ebef1310506324ae2.png",
+      "requestId": "01a2a20a-3245-7090-a610-5c42dcf22191"
+    },
+    "foosball_table": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 14469500,
+      "promptHash": "394786de0d89",
+      "prompt": "a startup office foosball table, rounded cream wooden cabinet on four legs, sage green playing field, rows of chunky rods with tiny coral and teal player figures, dusty-teal handle grips sticking out of both sides. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78d9a/4Sj2izcdg2ELwoqRetuhT_4fdfe0e31499402d85314fe0a7e822a9.png",
+      "requestId": "01a2a20b-65bd-7c53-b4a4-73ec30e075b3"
+    },
+    "agi_core": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 13188515,
+      "promptHash": "c91f75e30be4",
+      "prompt": "a glowing AGI prototype core, a large faceted pale teal crystal floating inside a chunky cream ring frame with three rounded support arms on a round coral base pedestal, soft glowing cyan light inside the crystal. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78da2/oHIIhwXgEDrQRqX0sLlah_334f761988ef4df7808b3bb43cc107d9.png",
+      "requestId": "01a2a20c-97b9-7ce2-9015-d5f75b0a0df2"
+    },
+    "maintenance_bot": {
+      "endpoint": "fal-ai/flux-pro/v1.1",
+      "seed": 8532520,
+      "promptHash": "eede01870b76",
+      "prompt": "a friendly small data-centre maintenance robot, rounded cream body on three soft wheels, a dusty-teal head with two round glowing eyes, one short jointed arm holding a tiny screwdriver, a coral antenna. cozy stylized miniature diorama asset, soft matte clay-and-vinyl toy aesthetic, chunky rounded bevels, warm sunlit pastel palette, subtle ambient occlusion, isolated on clean studio background, no harsh outlines, no photorealism, single object, entire object fully visible and centered, three-quarter front view from slightly above, plain light warm-grey seamless background, soft even lighting, no text unless specified, no ground clutter",
+      "url": "https://v3b.fal.media/files/b/0ab78daa/s0N7Gh8lPHgTdf6V8vNPv_fedbbf5d45fc401cb4894cff01b67ffe.png",
+      "requestId": "01a2a20d-c75d-76a1-a7bb-31e3c68fea9f"
+    }
+  },
+  "models": {
+    "tripo:ginger_cat": {
+      "endpoint": "tripo3d/tripo/v2.5/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76e99/ln84Khx9GZPccQ0WX_mQn_d9698d6de16647c8a3445e2006dcf293.png",
+      "requestId": "01a29d50-5112-7df1-8028-9d29387f9795",
+      "seconds": 65,
+      "seed": null,
+      "rawBytes": 1752620,
+      "rawFile": "scripts/assets/.fal-build/models/tripo/ginger_cat.glb"
+    },
+    "rodin:ginger_cat": {
+      "endpoint": "fal-ai/hyper3d/rodin/v2.5",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76e99/ln84Khx9GZPccQ0WX_mQn_d9698d6de16647c8a3445e2006dcf293.png",
+      "requestId": "01a29d51-556f-7540-8c49-f2a2f7eeffe1",
+      "seconds": 57,
+      "seed": 54769,
+      "rawBytes": 9956184,
+      "rawFile": "scripts/assets/.fal-build/models/rodin/ginger_cat.glb"
+    },
+    "hunyuan:ginger_cat": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76e99/ln84Khx9GZPccQ0WX_mQn_d9698d6de16647c8a3445e2006dcf293.png",
+      "requestId": "01a29d52-36f6-7e90-94d0-49897b750f56",
+      "seconds": 65,
+      "seed": null,
+      "rawBytes": 2705687,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/ginger_cat/model.obj"
+    },
+    "tripo:neighbor_cottage": {
+      "endpoint": "tripo3d/tripo/v2.5/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76ead/4pZjyXTfhBlZG_5l2csVQ_df169e31da5e4ea089a08b1f1774a73d.png",
+      "requestId": "01a29d53-50f7-7142-b674-eae49d2e3faf",
+      "seconds": 74,
+      "seed": null,
+      "rawBytes": 2028140,
+      "rawFile": "scripts/assets/.fal-build/models/tripo/neighbor_cottage.glb"
+    },
+    "rodin:neighbor_cottage": {
+      "endpoint": "fal-ai/hyper3d/rodin/v2.5",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76ead/4pZjyXTfhBlZG_5l2csVQ_df169e31da5e4ea089a08b1f1774a73d.png",
+      "requestId": "01a29d54-7590-7f21-b76a-7a8b423b2231",
+      "seconds": 87,
+      "seed": 14954,
+      "rawBytes": 9916452,
+      "rawFile": "scripts/assets/.fal-build/models/rodin/neighbor_cottage.glb"
+    },
+    "hunyuan:neighbor_cottage": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76ead/4pZjyXTfhBlZG_5l2csVQ_df169e31da5e4ea089a08b1f1774a73d.png",
+      "requestId": "01a29d55-df14-77a2-b19e-466ec7647289",
+      "seconds": 88,
+      "seed": null,
+      "rawBytes": 3356112,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/neighbor_cottage/model.obj"
+    },
+    "hunyuan:table_mug": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76eda/2F19woiL4hgChGRqLDnPK_42de496b258542afa75f78042bfe0f24.png",
+      "requestId": "01a29d5a-36c7-7230-98bc-2eb0a4afa799",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/table_mug/model.obj",
+      "rawBytes": 3110441
+    },
+    "hunyuan:table_book": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76ee2/R3Z7T6oYQxlF2Ru1oFVl5_49bf78bb0c3d4552b6409dcb13242991.png",
+      "requestId": "01a29d5b-8912-7751-9e53-743f087ccc72",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/table_book/model.obj",
+      "rawBytes": 3093682
+    },
+    "hunyuan:table_apple": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76eeb/C4cxQ9jgrs8HYbQx7h4P0_2c81e8dd77f5420b8ee6be9dcffea25a.png",
+      "requestId": "01a29d5c-e0ab-7262-b85e-d357bb677836",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/table_apple/model.obj",
+      "rawBytes": 3100609
+    },
+    "hunyuan:table_postit": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76ef4/yNs-gDuryxyqQFBaAZnbw_a614bc92500f43339f7e5bb239f095d8.png",
+      "requestId": "01a29d5e-3540-7313-ab48-33a641d231de",
+      "seconds": 83,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/table_postit/model.obj",
+      "rawBytes": 3165029
+    },
+    "hunyuan:tree_round": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76efd/TcpiHj909MqtQqvAw9_fz_31def26da44345d98af9b8868ab92248.png",
+      "requestId": "01a29d5f-98ea-7df2-842e-5d1a9f5067f3",
+      "seconds": 96,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/tree_round/model.obj",
+      "rawBytes": 3271456
+    },
+    "hunyuan:tree_poplar": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f07/qAuRzGzbad8wiRVyUxut1_1867d1ac176f4771a77f736b95c90af4.png",
+      "requestId": "01a29d61-2fd5-7da2-9e4b-5cfeb7c0894d",
+      "seconds": 61,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/tree_poplar/model.obj",
+      "rawBytes": 3107901
+    },
+    "hunyuan:tree_apple": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f0e/UNH-7zO0IWNInY5hCRyTC_7377402cdc3b492398a2c11cf6cecb14.png",
+      "requestId": "01a29d62-3e86-7832-a604-081386967016",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/tree_apple/model.obj",
+      "rawBytes": 3130263
+    },
+    "hunyuan:sheep": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f17/ljc78qBUZGBz4qe_6tx8J_9de917d005c84d859d0aa82f47a3ae05.png",
+      "requestId": "01a29d63-80d2-7ed1-8a2b-be1ab207b3e5",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/sheep/model.obj",
+      "rawBytes": 3207709
+    },
+    "hunyuan:kettle_grill": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f1f/xvJrXKcnm4puTjALLn_oT_1c59ea7bbdc04bc2aa1becfa86c9818e.png",
+      "requestId": "01a29d64-c0dc-7dc1-9cc9-742d0628a823",
+      "seconds": 61,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/kettle_grill/model.obj",
+      "rawBytes": 3214501
+    },
+    "hunyuan:neighbor_car": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f8c/OxSc3Nxm8ajghPl2FFSns_4c7843c17a7143bc98e6ddac6cc9227d.png",
+      "requestId": "01a29d75-5b7d-7dd3-93c2-74c0ba93b689",
+      "seconds": 96,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/neighbor_car/model.obj",
+      "rawBytes": 3196436
+    },
+    "hunyuan:rooftop_water_tank": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f2e/fwlBdMovztsDQRewLpG9b_086c5bd904bf43eba54cf3da829caeac.png",
+      "requestId": "01a29d67-1268-7b33-84ff-c42c722fbbb6",
+      "seconds": 87,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/rooftop_water_tank/model.obj",
+      "rawBytes": 3246795
+    },
+    "hunyuan:rooftop_ac_unit": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f38/ISM9uh9c0vr-Hkc3H54Ew_33d43dd8f6684660b3ff2e6f7981d751.png",
+      "requestId": "01a29d68-8d79-7b60-a0b5-9ca61c53a745",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/rooftop_ac_unit/model.obj",
+      "rawBytes": 3071551
+    },
+    "hunyuan:rooftop_parapet": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f40/RlZ3NNGUJKxQ1Z4xguPw8_6f68a98b4b9243a9a658480cb5c0ba32.png",
+      "requestId": "01a29d69-d0e5-79f2-ab8b-1672f44ec539",
+      "seconds": 88,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/rooftop_parapet/model.obj",
+      "rawBytes": 3310754
+    },
+    "hunyuan:fl404_airliner": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f4a/i85zfWHZEkv3f5pv_6q2C_8e42f8df0b164f85b942d4837c25d336.png",
+      "requestId": "01a29d6b-4a17-7cf0-9d3d-1f54e54b7f02",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/fl404_airliner/model.obj",
+      "rawBytes": 3191036
+    },
+    "hunyuan:blimp": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f96/Vus8Tz8mhwGmNdRk4fO9V_ea33c1b108be4407a921665a689f2b72.png",
+      "requestId": "01a29d77-0050-7eb3-9717-efce10584988",
+      "seconds": 65,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/blimp/model.obj",
+      "rawBytes": 3146474
+    },
+    "hunyuan:billboard": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab76f59/wU06vhMjPb-fGPyxjCVh7_f3eceba910c749949e366fe519e489ae.png",
+      "requestId": "01a29d6d-97f5-7062-bc6a-ec23187e50b3",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/billboard/model.obj",
+      "rawBytes": 3265353
+    },
+    "hunyuan:suburb_townhouse": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab775f2/dGZU1i1nQsMtftYqeZspn_f033f1ba5bb14ec09d1360b57df5caab.png",
+      "requestId": "01a29e6f-4c18-7fb3-97c2-410f8d470243",
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/suburb_townhouse/model.obj"
+    },
+    "hunyuan:church_spire": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab775fe/bCQCU4Ml7VvB3Z5uastYq_9bf57d31f3a446f1831587c9fe13a5a6.png",
+      "requestId": "01a29e71-1e31-7191-bb81-06b93bdd0312",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/church_spire/model.obj",
+      "rawBytes": 3372396
+    },
+    "hunyuan:baggage_tug": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d5f/MbsWZjaGi0ueRuXFozehl_e202e7f8c26b4d4e8adc1a1e23f18464.png",
+      "requestId": "01a2a202-75b1-70b1-a3ef-b0971976847d",
+      "seconds": 78,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/baggage_tug/model.obj",
+      "rawBytes": 3192266
+    },
+    "hunyuan:baggage_cart": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d68/m4-9oetwNeNUaFOVzL8Eh_4f9adbda6d064f0784dd7847176c1c55.png",
+      "requestId": "01a2a203-cc98-7322-b4e9-ee1ff47b0f09",
+      "seconds": 83,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/baggage_cart/model.obj",
+      "rawBytes": 3218931
+    },
+    "hunyuan:pushback_tug": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78dcb/SCoth_58WNzyq7tvxXr7D_b39492fe2ab44938b639158befe42f0b.png",
+      "requestId": "01a2a212-f84e-7b81-983c-993065a3e01e",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/pushback_tug/model.obj",
+      "rawBytes": 3281308
+    },
+    "hunyuan:follow_me_car": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d7a/XCOAExMpeRl6ELIwssQV__59a5f9f87aa0421385bfff01b0261a34.png",
+      "requestId": "01a2a206-8998-7653-839a-30a6fe59e36d",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/follow_me_car/model.obj",
+      "rawBytes": 3181033
+    },
+    "hunyuan:catering_truck": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d82/UQSYeLAeQ56suTaJtQgLZ_fa1da5b9e74c4f26b82df994f540e5b7.png",
+      "requestId": "01a2a207-d017-7ae0-a034-c062aba108a0",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/catering_truck/model.obj",
+      "rawBytes": 3360865
+    },
+    "hunyuan:robot_vacuum": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d8b/iHofhMjF24aZn5RyhnHt7_5df803413fac4ab78c912ef51aeecdfc.png",
+      "requestId": "01a2a209-14e3-7e23-8525-2dbcc14f4ea8",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/robot_vacuum/model.obj",
+      "rawBytes": 3158815
+    },
+    "hunyuan:espresso_machine": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d92/XR6QbL7VVROCFWtcfmHv0_cd9860cbac844c1ebef1310506324ae2.png",
+      "requestId": "01a2a20a-4693-7970-874a-e5026ac2118a",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/espresso_machine/model.obj",
+      "rawBytes": 3164993
+    },
+    "hunyuan:foosball_table": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78d9a/4Sj2izcdg2ELwoqRetuhT_4fdfe0e31499402d85314fe0a7e822a9.png",
+      "requestId": "01a2a20b-79f5-7bd1-bdd1-a38ba6ec3e8b",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/foosball_table/model.obj",
+      "rawBytes": 3273156
+    },
+    "hunyuan:agi_core": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78da2/oHIIhwXgEDrQRqX0sLlah_334f761988ef4df7808b3bb43cc107d9.png",
+      "requestId": "01a2a20c-ac73-7f40-9feb-9fe7f0e1e2ff",
+      "seconds": 70,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/agi_core/model.obj",
+      "rawBytes": 3138070
+    },
+    "hunyuan:maintenance_bot": {
+      "endpoint": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d",
+      "conceptUrl": "https://v3b.fal.media/files/b/0ab78daa/s0N7Gh8lPHgTdf6V8vNPv_fedbbf5d45fc401cb4894cff01b67ffe.png",
+      "requestId": "01a2a20d-ecaf-7040-9687-a22512416b6b",
+      "seconds": 74,
+      "seed": null,
+      "rawFile": "scripts/assets/.fal-build/models/hunyuan/maintenance_bot/model.obj",
+      "rawBytes": 3178012
+    }
+  }
+}

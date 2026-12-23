@@ -1,16 +1,6 @@
 import type { BirdType } from './models/birds';
-import type { OrigamiArchetype } from './models/paper';
-import { safeLocalStorage } from './i18n';
-
-export const isLocalEnvironment = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  // Test seam: E2E tests force WIP gating on by setting this to false, since the
-  // Playwright dev server would otherwise always count as local (DEV + 127.0.0.1).
-  const override = (window as unknown as { __faltality_forceLocal?: boolean }).__faltality_forceLocal;
-  if (typeof override === 'boolean') return override;
-  const host = window.location.hostname;
-  return host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local') || Boolean((import.meta as any).env?.DEV);
-};
+import type { SwarmConfig } from './game/flock';
+import { safeLocalStorage } from './storage';
 
 export interface LevelSpawnConfig {
   type: BirdType;
@@ -18,231 +8,409 @@ export interface LevelSpawnConfig {
   x: number;
   z: number;
   speed?: number;
+  /** Turn around at ±patrol m instead of crossing the whole sky (omit = wrap at ±65 m). */
+  patrol?: number;
 }
 
-export type TargetActionType = 'hit_birds' | 'trigger_crater' | 'defeat_boss';
+export type TargetActionType = 'hit_birds' | 'defeat_boss';
+export type SkyKey = 'garden' | 'skyline' | 'applePark';
+/** Diorama a level is played in. Built lazily by `Environment` on first entry. */
+export type BiomeKey = 'garden' | 'skyline' | 'applePark';
 
-export interface LevelStarCriteria {
-  star1DescKey: string;
-  star2DescKey: string;
-  star3DescKey: string;
-  checkStars: (stats: {
-    objectiveMet: boolean;
-    sheetsUsed: number;
-    maxSheets: number;
-    perfectCreases: number;
-    score: number;
-    maxFoldsUsed: number;
-  }) => number; // returns 1, 2, or 3
+export interface WindConfig {
+  /** Mean wind in m/s along world X (positive = blows to the right). */
+  base: number;
+  /** Gust amplitude in m/s. */
+  gust: number;
+  /** Gust frequency in Hz. */
+  frequency: number;
+}
+
+export interface StarStats {
+  objectiveMet: boolean;
+  sheetsUsed: number;
+  maxSheets: number;
+  perfectCreases: number;
+  bestChain: number;
+  focusPerfects: number;
+  rayInterrupts: number;
+  score: number;
 }
 
 export interface CampaignLevel {
-  id: number;
-  titleKey: string;
-  subtitleKey: string;
-  descKey: string;
-  objectiveKey: string;
+  /** Stable save key. Never renumber or rename: progress is stored under it. */
+  id: string;
+  title: string;
+  /** Place name; the "Level N ·" prefix is derived from the registry order (see `levelSubtitle`). */
+  location: string;
+  description: string;
+  icon: string;
+  objective: string;
   maxSheets: number;
-  recommendedArchetype: OrigamiArchetype;
   targetAction: TargetActionType;
   requiredTargetCount: number;
   targetBirdTypes: BirdType[];
   spawns: LevelSpawnConfig[];
-  stars: LevelStarCriteria;
-  isWip?: boolean;
+  /** Birds that keep the sky busy but do not count for the objective. */
+  ambient: LevelSpawnConfig[];
+  /** Instanced ambient flock (GIMME-91): free points, chain reactions and Paper Storm charge. */
+  swarm?: SwarmConfig;
+  wind: WindConfig;
+  /** Optional fairness help for manual aiming (extra contact radius in metres). */
+  assist?: { hitTolerance: number };
+  biome: BiomeKey;
+  sky: SkyKey;
+  /** Last main level: boss fight, crown result screen, boss banner. */
+  isFinale: boolean;
+  /** Optional side level: no level number, skipped by "Next level", unlocked with the main level before it. */
+  isBonus: boolean;
+  starHints: [string, string, string];
+  checkStars: (stats: StarStats) => number;
 }
 
 export interface LevelProgress {
-  stars: number; // 0 to 3
+  stars: number;
   highscore: number;
   unlocked: boolean;
 }
 
-export const CAMPAIGN_STORAGE_KEY = 'faltality_campaign_progress_v1';
+export const CAMPAIGN_STORAGE_KEY = 'foldtality_campaign_v3';
+/** v2 saves keyed progress by level number (1..3). Read once for the migration, never written. */
+export const LEGACY_CAMPAIGN_STORAGE_KEY_V2 = 'foldtality_campaign_v2';
+/** v2 level number -> stable v3 level id. Frozen: only the three original levels ever existed in v2. */
+export const LEGACY_V2_LEVEL_IDS: Readonly<Record<string, string>> = Object.freeze({
+  1: 'backyard-blitz',
+  2: 'skyline-express',
+  3: 'one-more-thing'
+});
+/**
+ * Standalone "intro seen" key from GIMME-95 (array of level ids). Merged into the v3 save on load,
+ * then removed: the campaign save is the only place progress lives.
+ */
+export const LEGACY_INTRO_SEEN_KEY = 'foldtality_intro_seen_v1';
+
+/** Persistent campaign state (save format v3). */
+export interface CampaignSave {
+  version: 3;
+  levels: Record<string, LevelProgress>;
+  /** Aluminium foil reached once (1,500 pts): stays unlocked across reloads. */
+  foilUnlocked: boolean;
+  /** Level ids whose intro flyover already played (GIMME-95). Optional in older v3 saves. */
+  introSeen: string[];
+}
 
 export const CAMPAIGN_LEVELS: CampaignLevel[] = [
   {
-    id: 1,
-    titleKey: 'lvl1Title',
-    subtitleKey: 'lvl1Subtitle',
-    descKey: 'lvl1Desc',
-    objectiveKey: 'lvl1Objective',
-    maxSheets: 4,
-    recommendedArchetype: 'glider',
-    targetAction: 'hit_birds',
-    requiredTargetCount: 2,
-    targetBirdTypes: ['pigeon'],
-    spawns: [
-      { type: 'pigeon', altitude: 4.2, x: -8, z: -10, speed: 3.2 },
-      { type: 'pigeon', altitude: 5.8, x: 10, z: -13, speed: 3.6 }
-    ],
-    stars: {
-      star1DescKey: 'lvl1Star1',
-      star2DescKey: 'lvl1Star2',
-      star3DescKey: 'lvl1Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= 3) stars++; // 3 or fewer sheets
-        if (perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
-    }
-  },
-  {
-    id: 2,
-    isWip: true,
-    titleKey: 'lvl2Title',
-    subtitleKey: 'lvl2Subtitle',
-    descKey: 'lvl2Desc',
-    objectiveKey: 'lvl2Objective',
-    maxSheets: 3,
-    recommendedArchetype: 'dart',
-    targetAction: 'hit_birds',
-    requiredTargetCount: 2,
-    targetBirdTypes: ['goose'],
-    spawns: [
-      { type: 'goose', altitude: 10.5, x: -14, z: -16, speed: 4.8 },
-      { type: 'goose', altitude: 12.8, x: 14, z: -18, speed: 5.2 }
-    ],
-    stars: {
-      star1DescKey: 'lvl2Star1',
-      star2DescKey: 'lvl2Star2',
-      star3DescKey: 'lvl2Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, maxSheets, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= maxSheets - 1) stars++;
-        if (perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
-    }
-  },
-  {
-    id: 3,
-    titleKey: 'lvl3Title',
-    subtitleKey: 'lvl3Subtitle',
-    descKey: 'lvl3Desc',
-    objectiveKey: 'lvl3Objective',
-    maxSheets: 2,
-    recommendedArchetype: 'comet',
-    targetAction: 'trigger_crater',
-    requiredTargetCount: 1,
-    targetBirdTypes: [],
-    spawns: [
-      { type: 'pigeon', altitude: 6.0, x: 0, z: -12, speed: 3.5 }
-    ],
-    stars: {
-      star1DescKey: 'lvl3Star1',
-      star2DescKey: 'lvl3Star2',
-      star3DescKey: 'lvl3Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, perfectCreases, maxFoldsUsed }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed === 1) stars++; // 1-shot wonder!
-        if (maxFoldsUsed >= 6 || perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
-    }
-  },
-  {
-    id: 4,
-    titleKey: 'lvl4Title',
-    subtitleKey: 'lvl4Subtitle',
-    descKey: 'lvl4Desc',
-    objectiveKey: 'lvl4Objective',
-    maxSheets: 4,
-    recommendedArchetype: 'dart',
-    targetAction: 'hit_birds',
-    requiredTargetCount: 1,
-    targetBirdTypes: ['airplane'],
-    spawns: [
-      { type: 'airplane', altitude: 19.5, x: -16, z: -20, speed: 7.2 }
-    ],
-    stars: {
-      star1DescKey: 'lvl4Star1',
-      star2DescKey: 'lvl4Star2',
-      star3DescKey: 'lvl4Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, maxSheets, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= maxSheets - 2) stars++; // 2 or fewer sheets
-        if (perfectCreases >= 1) stars++;
-        return Math.min(3, stars);
-      }
-    }
-  },
-  {
-    id: 5,
-    titleKey: 'lvl5Title',
-    subtitleKey: 'lvl5Subtitle',
-    descKey: 'lvl5Desc',
-    objectiveKey: 'lvl5Objective',
+    id: 'backyard-blitz',
+    title: 'Backyard Blitz',
+    location: 'Suburban Garden',
+    description: 'A sunny garden, a nosy cat and a sky full of origami pigeons. Learn to fold, focus and fire.',
+    icon: '🏡',
+    objective: 'Hit 3 origami birds',
     maxSheets: 6,
-    recommendedArchetype: 'comet',
+    targetAction: 'hit_birds',
+    requiredTargetCount: 3,
+    targetBirdTypes: ['pigeon', 'goose'],
+    // Tuned for manual aiming (no auto-lock since GIMME-82): slower, slightly lower birds,
+    // calmer wind and a forgiving contact radius, so the first level teaches instead of punishing.
+    spawns: [
+      // patrol keeps them inside the default aim view (GIMME-88), instead of 75 % of the time off-screen.
+      { type: 'pigeon', altitude: 4.2, x: -9, z: -11, speed: 2.5, patrol: 12 },
+      { type: 'pigeon', altitude: 5.6, x: 11, z: -13, speed: 2.8, patrol: 13 },
+      { type: 'goose', altitude: 8.6, x: -2, z: -15, speed: 3.6, patrol: 15 }
+    ],
+    ambient: [],
+    // 16 swarm birds in 4 loose clusters, behind and around the 3 objective birds.
+    swarm: {
+      scoreValue: 60,
+      palette: [0xfff8e8, 0xf6c9a8, 0xd3ece6, 0xf5b73b, 0xf2a7b5],
+      clusters: [
+        { x: -6, z: -16, altitude: 7.2, patrol: 14, speed: 2.2, size: 4 },
+        { x: 8, z: -19, altitude: 10.4, patrol: 16, speed: -2.6, size: 5 },
+        { x: 0, z: -23, altitude: 13.6, patrol: 18, speed: 2.0, size: 4 },
+        { x: -12, z: -13, altitude: 5.4, patrol: 12, speed: -1.8, size: 3, spread: 1.3 }
+      ]
+    },
+    wind: { base: 0.4, gust: 0.4, frequency: 0.1 },
+    assist: { hitTolerance: 0.9 },
+    biome: 'garden',
+    sky: 'garden',
+    isFinale: false,
+    isBonus: false,
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land a crease chain of 3'],
+    checkStars: ({ objectiveMet, sheetsUsed, bestChain }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (bestChain >= 3) stars++;
+      return stars;
+    }
+  },
+  {
+    id: 'skyline-express',
+    title: 'Skyline Express',
+    location: 'Downtown Rooftop',
+    description: 'Golden hour, 300 m up. Gusty crosswinds, courier drones and flight FL-404 on final approach.',
+    icon: '🌆',
+    objective: 'Down the FL-404 airliner and 2 drones',
+    maxSheets: 6,
+    targetAction: 'hit_birds',
+    requiredTargetCount: 3,
+    targetBirdTypes: ['drone', 'airplane'],
+    spawns: [
+      { type: 'drone', altitude: 9, x: -16, z: -18, speed: 6.5 },
+      { type: 'drone', altitude: 13, x: 18, z: -20, speed: 7.2 },
+      { type: 'airplane', altitude: 22, x: -30, z: -30, speed: 9.0 }
+    ],
+    ambient: [
+      { type: 'seagull', altitude: 7, x: 6, z: -14, speed: 5.0 }
+    ],
+    // 18 rooftop pigeons in 4 clusters between the drones and the airliner lane.
+    swarm: {
+      scoreValue: 80,
+      palette: [0xfff8e8, 0xe9c9a0, 0xc9d7e6, 0xf5b73b, 0xe98f7a],
+      clusters: [
+        { x: -10, z: -20, altitude: 11, patrol: 18, speed: 3.0, size: 5 },
+        { x: 10, z: -24, altitude: 15, patrol: 20, speed: -3.4, size: 5 },
+        { x: 0, z: -17, altitude: 7.5, patrol: 14, speed: 2.6, size: 4 },
+        { x: -4, z: -29, altitude: 19, patrol: 22, speed: -2.4, size: 4 }
+      ]
+    },
+    wind: { base: -3.2, gust: 2.6, frequency: 0.22 },
+    biome: 'skyline',
+    sky: 'skyline',
+    isFinale: false,
+    isBonus: false,
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land 2 Perfect Focus shots'],
+    checkStars: ({ objectiveMet, sheetsUsed, focusPerfects }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (focusPerfects >= 2) stars++;
+      return stars;
+    }
+  },
+  {
+    id: 'one-more-thing',
+    title: 'One More Thing',
+    location: 'Apple Park HQ',
+    description: 'The Spaceship. The keynote. The iPhone Duo. Break its Ceramic Shield, dodge the Unfold Ray, fold it for good.',
+    icon: '📱',
+    objective: 'Defeat the iPhone Duo',
+    maxSheets: 14,
     targetAction: 'defeat_boss',
     requiredTargetCount: 1,
     targetBirdTypes: ['iphone_duo'],
     spawns: [
-      { type: 'iphone_duo', altitude: 18.0, x: 0, z: -16.0, speed: 4.5 }
+      { type: 'iphone_duo', altitude: 17, x: 0, z: -26, speed: 3.2 }
     ],
-    stars: {
-      star1DescKey: 'lvl5Star1',
-      star2DescKey: 'lvl5Star2',
-      star3DescKey: 'lvl5Star3',
-      checkStars: ({ objectiveMet, sheetsUsed, maxSheets, perfectCreases }) => {
-        if (!objectiveMet) return 0;
-        let stars = 1;
-        if (sheetsUsed <= maxSheets - 2) stars++; // 4 or fewer sheets
-        if (perfectCreases >= 2) stars++;
-        return Math.min(3, stars);
-      }
+    ambient: [],
+    wind: { base: 1.2, gust: 1.4, frequency: 0.16 },
+    biome: 'applePark',
+    sky: 'applePark',
+    isFinale: true,
+    isBonus: false,
+    starHints: ['Defeat the iPhone Duo', 'Use 10 sheets or fewer', 'Interrupt 1 Unfold Ray'],
+    checkStars: ({ objectiveMet, sheetsUsed, rayInterrupts }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 10) stars++;
+      if (rayInterrupts >= 1) stars++;
+      return stars;
     }
   }
 ];
 
+// ---------------------------------------------------------------------------
+// Registry lookups: everything that used to compare level numbers goes through these.
+// ---------------------------------------------------------------------------
+
+export function getLevel(id: string): CampaignLevel | undefined {
+  return CAMPAIGN_LEVELS.find((l) => l.id === id);
+}
+
+/** First level of the campaign (fresh saves start here). */
+export function firstLevel(): CampaignLevel {
+  return CAMPAIGN_LEVELS.find((l) => !l.isBonus) ?? CAMPAIGN_LEVELS[0];
+}
+
+/** The boss finale (also what the B debug key jumps to). */
+export function finaleLevel(): CampaignLevel | undefined {
+  return CAMPAIGN_LEVELS.find((l) => l.isFinale);
+}
+
+/** 1-based position among the main levels; null for bonus levels. */
+export function levelNumber(level: CampaignLevel): number | null {
+  if (level.isBonus) return null;
+  return CAMPAIGN_LEVELS.filter((l) => !l.isBonus).indexOf(level) + 1;
+}
+
+/** "Level 2" or "Bonus". */
+export function levelLabel(level: CampaignLevel): string {
+  const n = levelNumber(level);
+  return n === null ? 'Bonus' : `Level ${n}`;
+}
+
+/** "Level 2 · Downtown Rooftop". */
+export function levelSubtitle(level: CampaignLevel): string {
+  return `${levelLabel(level)} · ${level.location}`;
+}
+
+/** Main level after `level` (bonus levels have none: they return to the campaign via the level select). */
+export function nextMainLevel(level: CampaignLevel): CampaignLevel | undefined {
+  if (level.isBonus) return undefined;
+  const idx = CAMPAIGN_LEVELS.indexOf(level);
+  return CAMPAIGN_LEVELS.slice(idx + 1).find((l) => !l.isBonus);
+}
+
+/**
+ * Levels a clear of `level` unlocks: the next main level plus the bonus levels that sit between
+ * the two in the registry.
+ */
+export function levelsUnlockedBy(level: CampaignLevel): CampaignLevel[] {
+  const idx = CAMPAIGN_LEVELS.indexOf(level);
+  if (idx < 0) return [];
+  const out: CampaignLevel[] = [];
+  for (const l of CAMPAIGN_LEVELS.slice(idx + 1)) {
+    out.push(l);
+    if (!l.isBonus) break;
+  }
+  return out;
+}
+
+/** Main level whose clear unlocks `level` (the closest main level before it); undefined for the first one. */
+export function unlockedByLevel(level: CampaignLevel): CampaignLevel | undefined {
+  const idx = CAMPAIGN_LEVELS.indexOf(level);
+  return idx > 0 ? CAMPAIGN_LEVELS.slice(0, idx).reverse().find((l) => !l.isBonus) : undefined;
+}
+
+const freshProgress = (level: CampaignLevel): LevelProgress => ({
+  stars: 0,
+  highscore: 0,
+  unlocked: level === firstLevel()
+});
+
+/** Level ids from a stored list; anything that is not an array of strings/numbers is dropped. */
+const readIdList = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.filter((v) => typeof v === 'string' || typeof v === 'number').map(String) : [];
+
+/** Read the GIMME-95 intro helper key; a corrupt value counts as empty. */
+function readLegacyIntroSeen(): string[] {
+  const raw = safeLocalStorage.getItem(LEGACY_INTRO_SEEN_KEY);
+  if (!raw) return [];
+  try {
+    return readIdList(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+const readProgress = (raw: unknown): Partial<LevelProgress> | null =>
+  raw && typeof raw === 'object' ? (raw as Partial<LevelProgress>) : null;
+
+/**
+ * Turn a v2 save (`{ "1": {...}, "2": {...} }`) into v3 level entries. Foil was never saved in v2:
+ * a level highscore of 1,500+ proves the player crossed the threshold, so that counts as unlocked.
+ * @internal exported for tests
+ */
+export function migrateV2Save(v2: unknown, foilScore: number): CampaignSave {
+  const save: CampaignSave = { version: 3, levels: {}, foilUnlocked: false, introSeen: [] };
+  if (!v2 || typeof v2 !== 'object') return save;
+  for (const [num, id] of Object.entries(LEGACY_V2_LEVEL_IDS)) {
+    const p = readProgress((v2 as Record<string, unknown>)[num]);
+    if (!p) continue;
+    save.levels[id] = { stars: Number(p.stars) || 0, highscore: Number(p.highscore) || 0, unlocked: Boolean(p.unlocked) };
+    if (save.levels[id].highscore >= foilScore) save.foilUnlocked = true;
+  }
+  return save;
+}
+
 export class CampaignProgressManager {
-  private static progressCache: Record<number, LevelProgress> | null = null;
+  /** Score that unlocks the aluminium foil for good. */
+  public static readonly FOIL_UNLOCK_SCORE = 1500;
 
-  public static loadProgress(): Record<number, LevelProgress> {
-    if (this.progressCache) return this.progressCache;
+  private static cache: CampaignSave | null = null;
 
-    const initial: Record<number, LevelProgress> = {};
-    for (const lvl of CAMPAIGN_LEVELS) {
-      initial[lvl.id] = {
-        stars: 0,
-        highscore: 0,
-        unlocked: lvl.id === 1 // First level unlocked by default
-      };
-    }
+  /** Load (and if needed migrate) the save. Every registry level gets an entry. */
+  private static load(): CampaignSave {
+    if (this.cache) return this.cache;
 
-    const isLocal = isLocalEnvironment();
-    const stored = safeLocalStorage.getItem(CAMPAIGN_STORAGE_KEY);
-    if (stored) {
+    let stored: CampaignSave | null = null;
+    const raw = safeLocalStorage.getItem(CAMPAIGN_STORAGE_KEY);
+    if (raw) {
       try {
-        const parsed = JSON.parse(stored);
-        for (const lvl of CAMPAIGN_LEVELS) {
-          if (parsed[lvl.id]) {
-            const shouldUnlock = lvl.id === 1 || Boolean(parsed[lvl.id].unlocked);
-            initial[lvl.id] = {
-              stars: parsed[lvl.id].stars || 0,
-              highscore: parsed[lvl.id].highscore || 0,
-              unlocked: lvl.isWip && !isLocal ? false : shouldUnlock
-            };
-          }
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 3 && parsed.levels && typeof parsed.levels === 'object') {
+          stored = {
+            version: 3,
+            levels: parsed.levels,
+            foilUnlocked: Boolean(parsed.foilUnlocked),
+            introSeen: readIdList(parsed.introSeen)
+          };
         }
-      } catch {}
+      } catch {
+        // Corrupt v3 save: fall through to the v2 migration / a fresh start.
+      }
     }
 
-    this.progressCache = initial;
-    return this.progressCache;
+    let migrated = false;
+    if (!stored) {
+      const legacy = safeLocalStorage.getItem(LEGACY_CAMPAIGN_STORAGE_KEY_V2);
+      if (legacy) {
+        try {
+          stored = migrateV2Save(JSON.parse(legacy), this.FOIL_UNLOCK_SCORE);
+          migrated = true;
+        } catch {
+          // Corrupt v2 save: start fresh.
+        }
+      }
+    }
+
+    const save: CampaignSave = {
+      version: 3,
+      levels: {},
+      foilUnlocked: stored?.foilUnlocked ?? false,
+      introSeen: stored?.introSeen ?? []
+    };
+    // Take over intros recorded by the GIMME-95 helper key (union, no duplicates).
+    const hadLegacyIntros = safeLocalStorage.getItem(LEGACY_INTRO_SEEN_KEY) !== null;
+    const legacyIntros = readLegacyIntroSeen();
+    if (legacyIntros.length) save.introSeen = [...new Set([...save.introSeen, ...legacyIntros])];
+    // Keep entries of levels this build does not know (yet): a rollback must not wipe them.
+    if (stored) {
+      for (const [id, p] of Object.entries(stored.levels)) {
+        const r = readProgress(p);
+        if (r) save.levels[id] = { stars: Number(r.stars) || 0, highscore: Number(r.highscore) || 0, unlocked: Boolean(r.unlocked) };
+      }
+    }
+    for (const lvl of CAMPAIGN_LEVELS) {
+      const p = save.levels[lvl.id] ?? freshProgress(lvl);
+      if (lvl === firstLevel()) p.unlocked = true;
+      save.levels[lvl.id] = p;
+    }
+
+    this.cache = save;
+    // The v2 key stays untouched as a backup; v3 is written once so the migration runs only once.
+    // The intro helper key goes away once its ids are safely in v3.
+    if (migrated || hadLegacyIntros) this.persist();
+    if (hadLegacyIntros) safeLocalStorage.removeItem(LEGACY_INTRO_SEEN_KEY);
+    return save;
+  }
+
+  private static persist() {
+    if (this.cache) safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(this.cache));
+  }
+
+  /** Progress per level id. */
+  public static loadProgress(): Record<string, LevelProgress> {
+    return this.load().levels;
   }
 
   public static saveLevelCompletion(
-    levelId: number,
+    levelId: string,
     earnedStars: number,
     score: number
-  ): { isNewRecord: boolean; newlyUnlockedLevel?: number } {
+  ): { isNewRecord: boolean; newlyUnlockedLevel?: string } {
     const progress = this.loadProgress();
     const current = progress[levelId] || { stars: 0, highscore: 0, unlocked: true };
 
@@ -251,46 +419,79 @@ export class CampaignProgressManager {
     current.highscore = Math.max(current.highscore, score);
     progress[levelId] = current;
 
-    // Unlock the next *reachable* level if stars >= 1. Once WIP gating is active
-    // (!isLocal), skip WIP levels so the campaign stays completable: e.g. Level 1
-    // unlocks Level 3 because Level 2 (Coast) is isWip. On isLocal nothing is
-    // filtered, so the next level is simply levelId + 1 as before.
-    let newlyUnlockedLevel: number | undefined;
-    const isLocal = isLocalEnvironment();
-    const nextLvl = CAMPAIGN_LEVELS
-      .filter(l => l.id > levelId && (isLocal || !l.isWip))
-      .sort((a, b) => a.id - b.id)[0];
-    if (
-      earnedStars >= 1 &&
-      nextLvl &&
-      progress[nextLvl.id] &&
-      !progress[nextLvl.id].unlocked
-    ) {
-      progress[nextLvl.id].unlocked = true;
-      newlyUnlockedLevel = nextLvl.id;
+    let newlyUnlockedLevel: string | undefined;
+    const level = getLevel(levelId);
+    if (earnedStars >= 1 && level) {
+      for (const next of levelsUnlockedBy(level)) {
+        const p = progress[next.id];
+        if (p && !p.unlocked) {
+          p.unlocked = true;
+          // Report the main level: that is where "Next level" goes.
+          if (!next.isBonus || !newlyUnlockedLevel) newlyUnlockedLevel = next.id;
+        }
+      }
     }
 
-    safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
-
+    this.persist();
     return { isNewRecord, newlyUnlockedLevel };
+  }
+
+  public static isFoilUnlocked(): boolean {
+    return this.load().foilUnlocked;
+  }
+
+  /** Persist the foil unlock. Returns true only the first time. */
+  public static unlockFoil(): boolean {
+    const save = this.load();
+    if (save.foilUnlocked) return false;
+    save.foilUnlocked = true;
+    this.persist();
+    return true;
+  }
+
+  /** True once the intro flyover of `levelId` has played. */
+  public static hasSeenIntro(levelId: string): boolean {
+    return this.load().introSeen.includes(levelId);
+  }
+
+  public static markIntroSeen(levelId: string): void {
+    const save = this.load();
+    if (save.introSeen.includes(levelId)) return;
+    save.introSeen.push(levelId);
+    this.persist();
+  }
+
+  /** Forget all seen intros: every level plays its flyover again on the next visit. @internal tests */
+  public static resetIntros(): void {
+    const save = this.load();
+    save.introSeen = [];
+    this.persist();
   }
 
   public static unlockAll(): void {
     const progress = this.loadProgress();
-    const isLocal = isLocalEnvironment();
     for (const lvl of CAMPAIGN_LEVELS) {
-      if (progress[lvl.id]) {
-        if (!lvl.isWip || isLocal) {
-          progress[lvl.id].unlocked = true;
-        }
-      }
+      if (progress[lvl.id]) progress[lvl.id].unlocked = true;
     }
-    safeLocalStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(progress));
+    this.persist();
   }
 
+  /**
+   * Wipe the campaign (v3 and the v2 backup, otherwise the next load would migrate it back).
+   * Seen intros survive: replaying flyovers is a separate menu action (`resetIntros`).
+   */
   public static resetProgress(): void {
-    this.progressCache = null;
+    const introSeen = [...this.load().introSeen];
+    this.cache = null;
     safeLocalStorage.removeItem(CAMPAIGN_STORAGE_KEY);
-    this.loadProgress();
+    safeLocalStorage.removeItem(LEGACY_CAMPAIGN_STORAGE_KEY_V2);
+    const save = this.load();
+    save.introSeen = introSeen;
+    if (introSeen.length) this.persist();
+  }
+
+  /** Drop the in-memory copy so the next read comes from storage. @internal tests */
+  public static reloadFromStorage(): void {
+    this.cache = null;
   }
 }

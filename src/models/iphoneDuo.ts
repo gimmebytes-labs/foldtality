@@ -1,11 +1,23 @@
 import * as THREE from 'three';
-import { createToonMaterial } from '../materials';
+import { boostRim, createStylizedMaterial } from '../materials';
+import { ASSETS, prepareScreenUv, modelLoader } from '../assetLoader';
+
+export type DuoPhase = 1 | 2 | 3;
 
 export class IPhoneDuoModel {
   public rootGroup: THREE.Group;
+  /** Sibling of rootGroup that does not turn with the hinge (holds the orbiting shield). */
+  public overlay = new THREE.Group();
   public leftHalf: THREE.Group;
   public rightHalf: THREE.Group;
   public hingeMesh: THREE.Mesh;
+  /** Named parts of iphone_duo.glb, null until (or unless) the GLB has loaded. */
+  public shield: THREE.Object3D | null = null;
+  public weakRing: THREE.Mesh | null = null;
+  public heatFins: THREE.Mesh | null = null;
+  public glbLoaded = false;
+  public phase: DuoPhase = 1;
+  private partTime = 0;
   public screenMat: THREE.MeshBasicMaterial;
   public screenCanvas: HTMLCanvasElement;
   public screenCtx: CanvasRenderingContext2D;
@@ -39,12 +51,13 @@ export class IPhoneDuoModel {
 
     // 2. Titanium Frame Materials
     const titaniumColor = 0x3d3f44; // Space Black Titanium
-    this.leftChassisMat = createToonMaterial({ color: titaniumColor });
-    this.rightChassisMat = createToonMaterial({ color: titaniumColor });
-    const darkGlassMat = createToonMaterial({ color: 0x1c1d1f });
-    const lensRingMat = createToonMaterial({ color: 0x7f8c8d });
-    const lensGlassMat = createToonMaterial({ color: 0x0a0a0a });
-    const appleLogoMat = createToonMaterial({ color: 0xffffff });
+    this.leftChassisMat = createStylizedMaterial({ color: titaniumColor });
+    this.rightChassisMat = createStylizedMaterial({ color: titaniumColor });
+    // Titanium-tinted back glass: the closed phone shows its back to the player, so it must read clearly against the night sky.
+    const darkGlassMat = createStylizedMaterial({ color: 0x8a8fa8, emissive: 0x3a3f58, emissiveIntensity: 0.6 });
+    const lensRingMat = createStylizedMaterial({ color: 0x7f8c8d });
+    const lensGlassMat = createStylizedMaterial({ color: 0x0a0a0a });
+    const appleLogoMat = createStylizedMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8 });
 
     const panelWidth = 1.05;
     const panelHeight = 2.1;
@@ -52,7 +65,7 @@ export class IPhoneDuoModel {
 
     // 3. Central Precision Hinge Cylinder
     const hingeGeo = new THREE.CylinderGeometry(0.065, 0.065, panelHeight * 0.98, 16);
-    const hingeMat = createToonMaterial({ color: 0x5a5d64 });
+    const hingeMat = createStylizedMaterial({ color: 0x5a5d64 });
     this.hingeMesh = new THREE.Mesh(hingeGeo, hingeMat);
     this.hingeMesh.castShadow = true;
     this.rootGroup.add(this.hingeMesh);
@@ -166,7 +179,7 @@ export class IPhoneDuoModel {
       });
 
       // True Tone Flash & LiDAR Sensor
-      const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), createToonMaterial({ color: 0xfff0b3 }));
+      const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), createStylizedMaterial({ color: 0xfff0b3 }));
       flash.rotation.x = Math.PI / 2;
       flash.position.set(panelWidth * 0.62 + 0.14, panelHeight * 0.32 + 0.14, -panelDepth * 0.56);
       this.rightHalf.add(flash);
@@ -175,6 +188,92 @@ export class IPhoneDuoModel {
 
     // Initial position: folded closed
     this.applyFoldAngle(this.currentFoldAngle);
+
+    modelLoader.load(ASSETS.iphoneDuo).then((glb) => this.adoptGlb(glb)).catch(() => undefined);
+  }
+
+  /**
+   * Swap the procedural phone for the bpy GLB. Its halves pivot on the hinge axis exactly
+   * like the procedural groups, so the GLB meshes move into leftHalf / rightHalf and every
+   * fold, flash and screen animation keeps working.
+   */
+  private adoptGlb(glb: THREE.Group) {
+    // Look every part up before re-parenting, so nothing is searched in the wrong tree.
+    const parts = new Map<string, THREE.Object3D>();
+    glb.traverse((o) => { if (o.name) parts.set(o.name, o); });
+    const find = (name: string) => parts.get(name);
+    const halfL = find('half_left');
+    const halfR = find('half_right');
+    const hinge = find('hinge_core');
+    if (!halfL || !halfR || !hinge) return;
+
+    const moveChildren = (from: THREE.Object3D, to: THREE.Group) => {
+      to.clear();
+      for (const child of [...from.children]) to.add(child);
+    };
+    moveChildren(halfL, this.leftHalf);
+    moveChildren(halfR, this.rightHalf);
+    for (const child of [...this.rootGroup.children]) {
+      if (child !== this.leftHalf && child !== this.rightHalf) child.removeFromParent();
+    }
+    this.rootGroup.add(hinge);
+    if ((hinge as THREE.Mesh).isMesh) this.hingeMesh = hinge as THREE.Mesh;
+
+    // Both screens share the canvas: left uses u 0–0.5, right u 0.5–1.
+    ([['screen_left', 0, 0.5], ['screen_right', 0.5, 1]] as const).forEach(([name, u0, u1]) => {
+      const screen = find(name) as THREE.Mesh | undefined;
+      if (!screen) return;
+      prepareScreenUv(screen, u0, u1);
+      screen.material = this.screenMat;
+    });
+
+    const own = (mesh: THREE.Mesh | null) => {
+      if (mesh) mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
+      return mesh;
+    };
+    this.weakRing = own((find('phase2_weak_spot_ring') as THREE.Mesh) ?? null);
+    if (this.weakRing) this.rootGroup.add(this.weakRing);
+    this.heatFins = own((find('phase3_heat_fins') as THREE.Mesh) ?? null);
+    const shield = find('phase1_shield');
+    if (shield) {
+      shield.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          const mat = (m.material as THREE.MeshStandardMaterial).clone();
+          mat.transparent = true;
+          mat.opacity = 0.8;
+          m.material = mat;
+          // With the L3 front key light the orbiting plates threw hard slabs of shadow across the
+          // phone's back and hid its shape (GIMME-88).
+          m.castShadow = false;
+        }
+      });
+      this.overlay.add(shield);
+      this.shield = shield;
+    }
+
+    boostRim(this.rootGroup);
+    this.glbLoaded = true;
+    this.setPhase(this.phase);
+  }
+
+  /** Show the parts of the current boss phase: shield (1), weak-spot ring (2+), heat fins (3). */
+  public setPhase(phase: DuoPhase) {
+    this.phase = phase;
+    if (this.shield) this.shield.visible = phase === 1;
+    if (this.weakRing) this.weakRing.visible = phase >= 2;
+    if (this.heatFins) this.heatFins.visible = phase === 3;
+  }
+
+  /** Brightness of the GLB shield plates (BossController flashes it on deflects). */
+  public setShieldGlow(opacity: number) {
+    this.shield?.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.isMeshStandardMaterial) {
+        m.opacity = THREE.MathUtils.clamp(0.45 + opacity, 0.45, 1);
+        m.emissiveIntensity = 0.6 + opacity * 3;
+      }
+    });
   }
 
   private createAppleLogoMesh(material: THREE.Material): THREE.Group {
@@ -236,7 +335,7 @@ export class IPhoneDuoModel {
       ctx.fillStyle = '#ff9f0a';
       ctx.fillText('0x01: FoldSensor.dll', 130, 285);
       ctx.fillText('0x02: TitaniumBend()', 130, 315);
-      ctx.fillText('0x03: OverFaltOverflow', 130, 345);
+      ctx.fillText('0x03: OverFoldOverflow', 130, 345);
       ctx.fillStyle = '#ff453a';
       ctx.fillText('FATAL: 180° DESYNC', 130, 385);
 
@@ -256,7 +355,7 @@ export class IPhoneDuoModel {
       ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillStyle = '#aeaeb2';
       ctx.fillText('Connect to iTunes / Finder', 385, 200);
-      ctx.fillText('Scharnier öffnet sich!', 385, 230);
+      ctx.fillText('Hinge is opening!', 385, 230);
 
       ctx.fillStyle = 'rgba(255, 159, 10, 0.15)';
       ctx.beginPath();
@@ -268,7 +367,7 @@ export class IPhoneDuoModel {
       ctx.fillText('⚡ PHASE 2: OPENING', 385, 320);
       ctx.fillStyle = '#ff453a';
       ctx.font = 'bold 14px monospace';
-      ctx.fillText('NOCH 2 KRITISCHE HITS!', 385, 360);
+      ctx.fillText('CORE EXPOSED!', 385, 360);
       ctx.restore();
     } else if (this.screenMode === 'panic') {
       // 📱 Phase 3: Unfolded Frantic Tim Cook Call & 1% Battery
@@ -288,7 +387,7 @@ export class IPhoneDuoModel {
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('BATTERIE KRITISCH', 130, 155);
+      ctx.fillText('BATTERY CRITICAL', 130, 155);
 
       ctx.fillStyle = 'rgba(255, 69, 58, 0.2)';
       ctx.beginPath();
@@ -297,14 +396,14 @@ export class IPhoneDuoModel {
 
       ctx.fillStyle = '#ff453a';
       ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('🚨 FALT-EMERGENCY', 130, 235);
+      ctx.fillText('🚨 FOLD EMERGENCY', 130, 235);
       ctx.fillStyle = '#ffffff';
       ctx.font = '14px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillText('DUAL-SCREEN ACTIVE', 130, 275);
       ctx.fillStyle = '#ffd60a';
-      ctx.fillText('FRANTIC ZICK-ZACK!', 130, 315);
+      ctx.fillText('FRANTIC ZIG-ZAG!', 130, 315);
       ctx.fillStyle = '#ff9f0a';
-      ctx.fillText('LETZTER KRITISCHER HIT!', 130, 365);
+      ctx.fillText('ONE HIT LEFT!', 130, 365);
 
       // Center separator
       ctx.fillStyle = '#000000';
@@ -313,7 +412,7 @@ export class IPhoneDuoModel {
       // Right Screen: Tim Cook Calling!
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 16px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('Eingehender Anruf 📞', 385, 80);
+      ctx.fillText('Incoming call 📞', 385, 80);
 
       ctx.fillStyle = '#30d158';
       ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -331,7 +430,7 @@ export class IPhoneDuoModel {
 
       ctx.fillStyle = '#ffd60a';
       ctx.font = 'italic bold 14px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('„Stop folding the phone!', 385, 225);
+      ctx.fillText('“Stop folding the phone!', 385, 225);
       ctx.fillText('You are holding it wrong!”', 385, 255);
       ctx.fillStyle = '#30d158';
       ctx.fillText('— Tim', 385, 285);
@@ -398,7 +497,7 @@ export class IPhoneDuoModel {
       ctx.fillText('d = 0.1mm • 2ⁿ', 130, 345);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText('📱 FALT-STATUS: OK', 130, 385);
+      ctx.fillText('📱 FOLD STATUS: OK', 130, 385);
 
       // Right display: "ONE MORE THING" Banner & Siri Orb
       ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
@@ -448,6 +547,11 @@ export class IPhoneDuoModel {
   // Update physical hinge rotation of both halves
   public applyFoldAngle(angle: number) {
     this.currentFoldAngle = angle;
+    // Counter-rotate the whole phone so the closed device faces the camera with its
+    // display instead of showing its edge, and keep it centered while it opens.
+    const closed = THREE.MathUtils.clamp(angle / (Math.PI * 0.48), 0, 1);
+    this.rootGroup.rotation.y = -angle;
+    this.rootGroup.position.x = 0.525 * closed;
     // Left half pivots around Y: closed rotates into +Z, open is flat (rotation.y = 0)
     this.leftHalf.rotation.y = angle;
     // Right half pivots symmetrically around Y
@@ -474,6 +578,17 @@ export class IPhoneDuoModel {
   }
 
   public update(delta: number) {
+    this.partTime += delta;
+    if (this.weakRing?.visible) {
+      const m = this.weakRing.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 1.4 + Math.sin(this.partTime * 9) * 0.8;
+      this.weakRing.rotation.z += delta * 2.5;
+    }
+    if (this.heatFins?.visible) {
+      const m = this.heatFins.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 1.2 + Math.abs(Math.sin(this.partTime * 14)) * 1.6;
+    }
+
     // Smooth fold angle animation toward targetFoldAngle (snappy mechanical unfold)
     if (Math.abs(this.currentFoldAngle - this.targetFoldAngle) > 0.005) {
       this.applyFoldAngle(THREE.MathUtils.lerp(this.currentFoldAngle, this.targetFoldAngle, Math.min(1.0, delta * 5.0)));

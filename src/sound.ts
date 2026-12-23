@@ -1,11 +1,153 @@
-// Web Audio API Synthesizer for FALTALITY
-// Creates snappy, paper, piano, geese, car alarms, aircraft and Mac Keynote effects without external sound assets.
+// Web Audio API synthesizer for FOLDTALITY.
+// Every sound is generated at runtime (paper, piano, geese, car alarms, aircraft,
+// keynote chimes, boss rays) so the game ships without audio assets.
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   public enabled: boolean = true;
 
+  private masterBus: AudioNode | null = null;
+
   constructor() {}
+
+  /** Shared output bus: a gentle compressor glues layered hits together and adds punch. */
+  private master(): AudioNode {
+    if (!this.ctx) throw new Error('AudioContext not initialized');
+    if (!this.masterBus) {
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 10;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.18;
+      const out = this.ctx.createGain();
+      out.gain.value = 1.15;
+      comp.connect(out);
+      out.connect(this.ctx.destination);
+      this.masterBus = comp;
+    }
+    return this.masterBus;
+  }
+
+  /** Small helper for one-shot oscillator blips. */
+  private blip(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    if (!this.enabled) return;
+    this.initCtx();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain);
+    gain.connect(this.master());
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  /** Filtered noise burst (impacts, rips, whooshes). */
+  private noiseBurst(dur: number, vol: number, filter: BiquadFilterType, freq: number, q = 1, delay = 0, sweepTo?: number) {
+    if (!this.enabled) return;
+    this.initCtx();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const bq = this.ctx.createBiquadFilter();
+    bq.type = filter;
+    bq.frequency.setValueAtTime(freq, t);
+    if (sweepTo) bq.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    bq.Q.value = q;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bq);
+    bq.connect(gain);
+    gain.connect(this.master());
+    src.start(t);
+  }
+
+  /** Rising pentatonic note per crease in a perfect chain (rhythmic reward). */
+  public playChainNote(chain: number) {
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5, 1567.98];
+    const f = scale[Math.min(scale.length - 1, Math.max(0, chain - 1))];
+    this.blip('triangle', f, f * 1.01, 0.32, 0.2);
+    this.blip('sine', f * 2, f * 2, 0.18, 0.07, 0.02);
+  }
+
+  /** Paper tearing apart (overfolded sheet). */
+  public playTear() {
+    this.noiseBurst(0.55, 0.6, 'bandpass', 3200, 0.9, 0, 900);
+    this.noiseBurst(0.25, 0.4, 'highpass', 5000, 0.7, 0.08);
+    this.blip('sawtooth', 220, 60, 0.4, 0.12);
+  }
+
+  /** Stress creak when the sheet is close to tearing. */
+  public playStressCreak(level: number) {
+    this.noiseBurst(0.18, 0.12 + level * 0.2, 'bandpass', 700 + level * 600, 6);
+  }
+
+  /** Focus ring tick while holding the shot. */
+  public playFocusTick(p: number) {
+    this.blip('square', 900 + p * 900, 900 + p * 900, 0.03, 0.05);
+  }
+
+  /** Perfect Focus release: bright stinger. */
+  public playFocusPerfect() {
+    this.blip('triangle', 1318.5, 1318.5, 0.25, 0.18);
+    this.blip('triangle', 1975.5, 1975.5, 0.3, 0.12, 0.05);
+    this.noiseBurst(0.2, 0.25, 'highpass', 6000, 0.7);
+  }
+
+  /** Meaty layered impact; weight scales with fold count. */
+  public playImpact(weight: number) {
+    const w = Math.min(1, Math.max(0, weight));
+    this.blip('sine', 140 - w * 60, 40, 0.35 + w * 0.3, 0.45 + w * 0.3);
+    this.noiseBurst(0.22 + w * 0.2, 0.35 + w * 0.3, 'lowpass', 1800 - w * 900, 0.8);
+    this.noiseBurst(0.08, 0.25, 'highpass', 4000, 0.7);
+  }
+
+  /** Unfold Ray charge-up: rising whine. */
+  public playUnfoldRayCharge() {
+    this.blip('sawtooth', 110, 880, 2.0, 0.08);
+    this.blip('sine', 220, 1760, 2.0, 0.06);
+  }
+
+  /** Unfold Ray discharge: zap plus sub drop. */
+  public playUnfoldRayFire() {
+    this.blip('sawtooth', 1600, 80, 0.6, 0.25);
+    this.blip('sine', 90, 30, 0.8, 0.5);
+    this.noiseBurst(0.6, 0.45, 'bandpass', 2400, 0.6, 0, 300);
+  }
+
+  /** Paper gets flattened by the Unfold Ray. */
+  public playUnfold() {
+    this.noiseBurst(0.4, 0.4, 'bandpass', 1600, 1.2, 0, 4000);
+    this.blip('triangle', 880, 220, 0.5, 0.15);
+  }
+
+  /** Paper Rocket ignition: a match strike, a sub punch and a rising burner roar. */
+  public playRocketIgnite() {
+    this.noiseBurst(0.12, 0.5, 'highpass', 5200, 0.8);
+    this.blip('sine', 160, 38, 0.5, 0.6);
+    this.blip('square', 196, 392, 0.22, 0.09, 0.04);
+    this.noiseBurst(0.9, 0.42, 'bandpass', 380, 0.7, 0.05, 2600);
+  }
+
+  /** Paper Rocket launch: hard thrust roar that trails off. */
+  public playRocketLaunch() {
+    this.blip('sawtooth', 70, 220, 0.6, 0.2);
+    this.noiseBurst(1.2, 0.55, 'lowpass', 900, 0.6, 0, 3800);
+    this.noiseBurst(0.2, 0.35, 'highpass', 4800, 0.7);
+  }
 
   public initCtx() {
     if (!this.ctx && typeof window !== 'undefined') {
@@ -62,7 +204,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 1.3);
@@ -99,7 +241,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     noise.start();
   }
@@ -123,7 +265,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.32);
@@ -176,7 +318,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.4);
@@ -202,13 +344,13 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.26);
   }
 
-  // Hilarious Sheep Baa / Fainting Sheep "Määääh?!" sound
+  // Hilarious Sheep Baa / Fainting Sheep "Baaaah?!" sound
   public playSheepBaa(fainting: boolean = false) {
     if (!this.enabled) return;
     this.initCtx();
@@ -225,7 +367,7 @@ class SoundEngine {
     const baseFreq = fainting ? 290 : 250;
     osc.frequency.setValueAtTime(baseFreq, t);
     if (fainting) {
-      // Questioning comedic upward slide at end: "Määääh?!"
+      // Questioning comedic upward slide at end: "Baaaah?!"
       osc.frequency.linearRampToValueAtTime(baseFreq + 40, t + 0.35);
       osc.frequency.linearRampToValueAtTime(baseFreq + 100, t + 0.7);
     } else {
@@ -249,7 +391,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     lfo.start(t);
     osc.start(t);
@@ -275,7 +417,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.25);
@@ -306,7 +448,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.6);
@@ -335,7 +477,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.master());
 
       osc.start(t);
       osc.stop(t + 0.18);
@@ -366,7 +508,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.7);
@@ -395,7 +537,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(t);
       osc.stop(t + 2.5);
@@ -410,7 +552,7 @@ class SoundEngine {
     dingGain.gain.setValueAtTime(0.3, dingT);
     dingGain.gain.exponentialRampToValueAtTime(0.001, dingT + 0.8);
     dingOsc.connect(dingGain);
-    dingGain.connect(this.ctx.destination);
+    dingGain.connect(this.master());
     dingOsc.start(dingT);
     dingOsc.stop(dingT + 0.85);
   }
@@ -449,7 +591,7 @@ class SoundEngine {
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(t);
       osc.stop(t + 1.9);
@@ -464,7 +606,7 @@ class SoundEngine {
     subGain.gain.setValueAtTime(0.5, t);
     subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
     subOsc.connect(subGain);
-    subGain.connect(this.ctx.destination);
+    subGain.connect(this.master());
     subOsc.start(t);
     subOsc.stop(t + 0.6);
   }
@@ -495,7 +637,7 @@ class SoundEngine {
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(t);
       osc.stop(t + 0.5);
@@ -520,7 +662,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.1);
@@ -548,7 +690,7 @@ class SoundEngine {
     oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
 
     osc.connect(oscGain);
-    oscGain.connect(this.ctx.destination);
+    oscGain.connect(this.master());
     osc.start(t);
     osc.stop(t + 0.25);
 
@@ -577,7 +719,7 @@ class SoundEngine {
 
       noise.connect(hp);
       hp.connect(nGain);
-      nGain.connect(this.ctx.destination);
+      nGain.connect(this.master());
 
       noise.start(t + burstOffset);
       noise.stop(t + burstOffset + burstLen + 0.01);
@@ -608,7 +750,7 @@ class SoundEngine {
 
     osc.connect(gain);
     osc2.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc2.start(t);
@@ -641,7 +783,7 @@ class SoundEngine {
 
     subOsc.connect(subFilter);
     subFilter.connect(subGain);
-    subGain.connect(this.ctx.destination);
+    subGain.connect(this.master());
     subOsc.start(t);
     subOsc.stop(t + 3.0);
 
@@ -659,7 +801,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, chimeT + 2.4);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
       osc.start(chimeT);
       osc.stop(chimeT + 2.5);
     });
@@ -685,7 +827,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, clickT + 0.035);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.master());
       osc.start(clickT);
       osc.stop(clickT + 0.04);
     }
@@ -712,7 +854,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
     osc.start(t);
     osc.stop(t + 0.22);
   }
@@ -739,7 +881,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, noteT + 0.3);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
       osc.start(noteT);
       osc.stop(noteT + 0.35);
     });
@@ -771,7 +913,7 @@ class SoundEngine {
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
       osc.start(t);
       osc.stop(t + 2.6);
     });
@@ -806,7 +948,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, noteT + 0.9);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
       osc.start(noteT);
       osc.stop(noteT + 0.95);
     });
@@ -832,7 +974,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
     osc.start(t);
     osc.stop(t + 0.3);
   }
@@ -855,7 +997,7 @@ class SoundEngine {
         gain.gain.setValueAtTime(0.15, t + i * 0.06);
         gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.4);
         osc.connect(gain);
-        gain.connect(this.ctx!.destination);
+        gain.connect(this.master());
         osc.start(t + i * 0.06);
         osc.stop(t + i * 0.06 + 0.45);
       });
@@ -869,7 +1011,7 @@ class SoundEngine {
       gain.gain.setValueAtTime(0.18, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.master());
       osc.start(t);
       osc.stop(t + 0.25);
     } else {
@@ -882,7 +1024,7 @@ class SoundEngine {
       gain.gain.setValueAtTime(0.35, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.master());
       osc.start(t);
       osc.stop(t + 0.65);
     }
@@ -915,7 +1057,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.45);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(noteTime);
       osc.stop(noteTime + 0.5);
@@ -949,7 +1091,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + offset + note.d);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(t + offset);
       osc.stop(t + offset + note.d + 0.05);
@@ -978,7 +1120,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.22);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(noteTime);
       osc.stop(noteTime + 0.25);
@@ -1016,7 +1158,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.08);
@@ -1042,7 +1184,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.14);
@@ -1069,7 +1211,7 @@ class SoundEngine {
 
     noise.connect(hp);
     hp.connect(nGain);
-    nGain.connect(this.ctx.destination);
+    nGain.connect(this.master());
 
     noise.start(t);
     noise.stop(t + 0.05);
@@ -1106,7 +1248,7 @@ class SoundEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.7);
@@ -1132,7 +1274,7 @@ class SoundEngine {
     subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
 
     subOsc.connect(subGain);
-    subGain.connect(this.ctx.destination);
+    subGain.connect(this.master());
     subOsc.start(t);
     subOsc.stop(t + 0.48);
 
@@ -1153,7 +1295,7 @@ class SoundEngine {
 
     clankOsc.connect(bp);
     bp.connect(clankGain);
-    clankGain.connect(this.ctx.destination);
+    clankGain.connect(this.master());
 
     clankOsc.start(t);
     clankOsc.stop(t + 0.28);
@@ -1191,7 +1333,7 @@ class SoundEngine {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     noise.start(t);
   }
@@ -1225,7 +1367,7 @@ class SoundEngine {
 
     osc.connect(bp);
     bp.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + 0.13);
@@ -1263,7 +1405,7 @@ class SoundEngine {
     osc1.connect(filter);
     osc2.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc1.start(t);
     osc2.start(t);
@@ -1293,7 +1435,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.master());
 
     osc.start(t);
     osc.stop(t + dur);
@@ -1328,7 +1470,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + noteDur);
 
       osc.connect(gain);
-      gain.connect(this.ctx!.destination);
+      gain.connect(this.master());
 
       osc.start(t);
       osc.stop(t + noteDur + 0.05);

@@ -1,1723 +1,744 @@
 import './style.css';
-import { FaltalityGame } from './game';
-import type { BirdData } from './models/birds';
-import { translations, detectLanguage, safeLocalStorage } from './i18n';
-import type { SupportedLang } from './i18n';
+import * as THREE from 'three';
+import { FoldtalityGame, FOCUS_MAX_SCALE, FOCUS_PERFECT_SCALE, STORM } from './game';
+import type { GameEvent } from './game';
 import { sound } from './sound';
-import { CAMPAIGN_LEVELS, CampaignProgressManager, isLocalEnvironment } from './levels';
-import type { CampaignLevel } from './levels';
+import * as registry from './levels';
+import { CAMPAIGN_LEVELS, CampaignProgressManager, levelLabel, levelSubtitle, nextMainLevel, unlockedByLevel } from './levels';
+import type { CampaignLevel, LevelProgress } from './levels';
+import { BOSS_MAX_HP, PHASE_INFO } from './boss';
+import { modelLoader } from './assetLoader';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 window.addEventListener('DOMContentLoaded', () => {
-  // Current active language: default detected from domain/localstorage/browser
-  let currentLang: SupportedLang = detectLanguage();
   let introActive = true;
+  const container = $('game-canvas');
 
-  // 3D Canvas Container
-  const container = document.getElementById('game-canvas') || document.getElementById('canvas-container');
-  if (!container) {
-    console.error('Canvas container not found!');
-    return;
-  }
-  let game: FaltalityGame;
+  let game: FoldtalityGame;
   try {
-    game = new FaltalityGame(container);
-    (window as any).__faltality_game = game;
-    // Exposed for E2E tests (campaign unlock coverage).
-    (window as any).__faltality_progress = CampaignProgressManager;
+    game = new FoldtalityGame(container);
+    (window as any).__foldtality_game = game;
+    (window as any).__foldtality_progress = CampaignProgressManager;
+    (window as any).__foldtality_levels = CAMPAIGN_LEVELS;
+    (window as any).__foldtality_registry = registry;
+    (window as any).__foldtality_assets = modelLoader;
   } catch (err) {
-    console.error('Failed to initialize Three.js / WebGL:', err);
-    const errorBanner = document.createElement('div');
-    errorBanner.className = 'webgl-error-banner';
-    errorBanner.innerHTML = `
-      <div style="background: rgba(231, 76, 60, 0.95); color: white; padding: 22px 28px; border-radius: 12px; max-width: 520px; text-align: center; margin: 30px auto; border: 2px solid #fff; box-shadow: 0 8px 32px rgba(0,0,0,0.5); font-family: system-ui, -apple-system, sans-serif;">
-        <h2 style="margin-top: 0; font-size: 1.35rem; letter-spacing: 0.04em;">⚠️ 3D / WebGL nicht verfügbar</h2>
-        <p style="font-size: 0.95rem; line-height: 1.5; margin-bottom: 0;">Das Spiel benötigt WebGL-Hardwarebeschleunigung. Bitte aktiviere in den Browser-Einstellungen (z.&nbsp;B. Vivaldi &rarr; Einstellungen &rarr; System &rarr; „Hardwarebeschleunigung verwenden“) die Beschleunigung und lade die Seite neu.</p>
-      </div>
-    `;
-    const introCard = document.querySelector('.intro-content') || document.body;
-    introCard.prepend(errorBanner);
+    console.error('Failed to initialize WebGL:', err);
+    const banner = document.createElement('div');
+    banner.className = 'webgl-error';
+    banner.innerHTML = '<h2>⚠️ WebGL unavailable</h2><p>FOLDTALITY needs hardware acceleration. Enable it in your browser settings and reload.</p>';
+    document.querySelector('.intro-content')?.prepend(banner);
     return;
   }
 
-  // UI Element References
-  const metaPageTitle = document.getElementById('meta-page-title');
-  const logoTitle = document.getElementById('logo-title')!;
-  const logoBadge = document.getElementById('logo-badge')!;
+  const el = {
+    intro: $('intro-screen'),
+    startBtn: $('intro-start-btn'),
+    score: $('score-val'),
+    hits: $('birds-hit-val'),
+    combo: $('combo-val'),
+    levelChip: $('mode-indicator-btn'),
+    levelChipText: $('mode-pill-text'),
+    ringFill: $('activity-ring-fill'),
+    ringIcon: $('activity-ring-icon'),
+    ringPercent: $('activity-ring-percent'),
+    missionName: $('campaign-mission-name'),
+    missionObjective: $('campaign-mission-objective'),
+    ammo: $('campaign-ammo-icons'),
+    starsHint: $('campaign-stars-hint'),
+    stormBadge: $('storm-badge'),
+    stormLabel: $('storm-label'),
+    stormFill: $('storm-fill'),
+    windArrow: $('wind-arrow'),
+    windVal: $('wind-val'),
+    folds: $('tower-folds-val'),
+    archetype: $('archetype-badge'),
+    archetypeIcon: $('archetype-icon'),
+    archetypeTitle: $('archetype-title'),
+    layers: $('tower-layers-val'),
+    thickness: $('tower-thickness-val'),
+    stressFill: $('stress-fill'),
+    stressPreview: $('stress-preview'),
+    chainVal: $('chain-val'),
+    dmgPreview: $('damage-preview'),
+    material: $('material-pill'),
+    materialIcon: $('material-icon'),
+    materialName: $('material-name'),
+    materialNote: $('material-note'),
+    bossHud: $('boss-hud'),
+    bossPhase: $('boss-phase-badge'),
+    bossFill: $('boss-hp-fill'),
+    bossGhost: $('boss-hp-ghost'),
+    bossSegments: $('boss-hp-segments'),
+    bossHint: $('boss-hint'),
+    rayWarning: $('ray-warning'),
+    creaseHud: $('active-crease-hud'),
+    creaseSweet: $('crease-sweetspot'),
+    creaseGood: $('crease-goodzone'),
+    creasePips: $('crease-pips'),
+    aimHud: $('aim-hud'),
+    powerFill: $('power-fill'),
+    powerVal: $('power-val'),
+    aimAngles: $('aim-angles'),
+    creaseNeedle: $('crease-needle'),
+    creaseRating: $('crease-rating'),
+    creaseChain: $('crease-chain'),
+    focusRing: $('focus-ring'),
+    focusOuter: $('focus-outer'),
+    focusLabel: $('focus-label'),
+    targetLabel: $('target-label'),
+    prompt: $('prompt-text'),
+    foldBtn: $('fold-btn'),
+    foldText: $('fold-main-text'),
+    foldKbd: $('fold-kbd'),
+    actionBtn: $('action-btn'),
+    actionText: $('action-main-text'),
+    actionKbd: $('action-kbd'),
+    banner: $('faltality-banner'),
+    bannerTitle: $('faltality-title'),
+    bannerSub: $('faltality-subtitle'),
+    bannerPoints: $('faltality-points'),
+    drawer: $('menu-drawer-backdrop'),
+    menuBtn: $('menu-toggle-btn'),
+    soundBtn: $('menu-sound-btn'),
+    levelModal: $('level-select-modal'),
+    levelGrid: $('level-cards-grid'),
+    bonusSection: $('bonus-level-section'),
+    bonusGrid: $('bonus-cards-grid'),
+    resultModal: $('level-result-modal'),
+    keymapModal: $('keymap-modal'),
+    foldtalityReady: $('foldtality-ready'),
+    foldtalityReadySub: $('foldtality-ready-sub')
+  };
+  game.director.onChange = () => updateUI();
 
-  // Top Header Scoreboard
-  const labelScore = document.getElementById('label-score')!;
-  const scoreVal = document.getElementById('score-val')!;
-  const labelBirdsHit = document.getElementById('label-birds-hit')!;
-  const birdsHitVal = document.getElementById('birds-hit-val')!;
-  const labelCombo = document.getElementById('label-combo')!;
-  const comboVal = document.getElementById('combo-val')!;
+  for (let i = 0; i < BOSS_MAX_HP; i++) el.bossSegments.appendChild(document.createElement('span'));
 
-  // Hamburger Menu & Drawer
-  const menuToggleBtn = document.getElementById('menu-toggle-btn')!;
-  const menuDrawerBackdrop = document.getElementById('menu-drawer-backdrop')!;
-  const menuCloseBtn = document.getElementById('menu-close-btn')!;
-  const menuTitle = document.getElementById('menu-title')!;
-  const menuLangLabel = document.getElementById('menu-lang-label')!;
-  const langBtnDe = document.getElementById('lang-btn-de')!;
-  const langBtnEn = document.getElementById('lang-btn-en')!;
-  const drawerPediaBtn = document.getElementById('drawer-pedia-btn')!;
-  const menuPediaLabel = document.getElementById('menu-pedia-label')!;
-  const menuAimLabel = document.getElementById('menu-aim-label')!;
-  const menuCycleTargetBtn = document.getElementById('menu-cycle-target-btn')!;
-  const menuSkyLabel = document.getElementById('menu-sky-label')!;
-  const menuSkyText = document.getElementById('menu-sky-text')!;
-  const menuSoundBtn = document.getElementById('menu-sound-btn')!;
-  const menuKeymapBtn = document.getElementById('menu-keymap-btn')!;
-  const menuReplayIntroBtn = document.getElementById('menu-replay-intro-btn')!;
-
-  // 📱 Boss HUD Elements
-  const bossHud = document.getElementById('boss-hud')!;
-  const bossName = document.getElementById('boss-name')!;
-  const bossPhaseBadge = document.getElementById('boss-phase-badge')!;
-  const bossHpFill = document.getElementById('boss-hp-fill')!;
-
-  // Retro 80s/90s Intro Screen
-  const introScreen = document.getElementById('intro-screen')!;
-  const introTitle = document.getElementById('intro-title')!;
-  const introSubtitle = document.getElementById('intro-subtitle')!;
-  const introLangBtn = document.getElementById('intro-lang-btn');
-  const introLangLabel = document.getElementById('intro-lang-label');
-  const introStartBtn = document.getElementById('intro-start-btn')!;
-  const introPressEnter = document.getElementById('intro-press-enter')!;
-  const introHintF = document.getElementById('intro-hint-f')!;
-  const introHintSpace = document.getElementById('intro-hint-space')!;
-  const introHintT = document.getElementById('intro-hint-t')!;
-  const introHintArrows = document.getElementById('intro-hint-arrows')!;
-  const introControlsTitle = document.getElementById('intro-controls-title');
-
-  // Left Fold Tower (FALT-O-METER)
-  const towerTag = document.getElementById('tower-tag')!;
-  const towerFoldsVal = document.getElementById('tower-folds-val');
-  const towerUnit = document.getElementById('tower-unit')!;
-  const towerLayersVal = document.getElementById('tower-layers-val');
-  const towerThicknessVal = document.getElementById('tower-thickness-val');
-  const openPediaPillBtn = document.getElementById('open-pedia-pill-btn');
-  const openPediaPillText = document.getElementById('open-pedia-pill-text');
-
-  const tierSingularity = document.getElementById('tier-singularity');
-  const tierSingularityName = document.getElementById('tier-singularity-name')!;
-  const tierSingularityDesc = document.getElementById('tier-singularity-desc')!;
-
-  const tierAirliner = document.getElementById('tier-airliner');
-  const tierAirlinerName = document.getElementById('tier-airliner-name')!;
-  const tierAirlinerDesc = document.getElementById('tier-airliner-desc')!;
-
-  const tierLimit = document.getElementById('tier-limit');
-  const tierLimitName = document.getElementById('tier-limit-name')!;
-  const tierLimitDesc = document.getElementById('tier-limit-desc')!;
-
-  const tierCrater = document.getElementById('tier-crater');
-  const tierCraterName = document.getElementById('tier-crater-name')!;
-  const tierCraterDesc = document.getElementById('tier-crater-desc')!;
-
-  const tierCrane = document.getElementById('tier-crane');
-  const tierCraneName = document.getElementById('tier-crane-name')!;
-  const tierCraneDesc = document.getElementById('tier-crane-desc')!;
-
-  const tierPigeon = document.getElementById('tier-pigeon');
-  const tierPigeonName = document.getElementById('tier-pigeon-name')!;
-  const tierPigeonDesc = document.getElementById('tier-pigeon-desc')!;
-
-  const tierSheet = document.getElementById('tier-sheet');
-  const tierSheetName = document.getElementById('tier-sheet-name')!;
-  const tierSheetDesc = document.getElementById('tier-sheet-desc')!;
-
-  // Bottom Dashboard & Controls (Cupertino Minimal Pill Action Bar)
-  const foldBtn = document.getElementById('fold-btn')!;
-  const foldMainText = document.getElementById('fold-main-text')!;
-  const foldKbd = document.getElementById('fold-kbd');
-  const actionBtn = document.getElementById('action-btn')!;
-  const actionBtnIcon = document.getElementById('action-btn-icon')!;
-  const actionMainText = document.getElementById('action-main-text')!;
-  const actionKbd = document.getElementById('action-kbd');
-  // #new-sheet-btn / #cam-reset-btn / #material-btn were removed from the HUD
-  // (Point 5 declutter). Their actions remain on the keyboard (R / C / U). These
-  // lookups are null-guarded so the removed on-screen buttons simply bind nothing.
-  const newSheetBtn = document.getElementById('new-sheet-btn');
-  const newSheetText = document.getElementById('new-sheet-text');
-  const camResetBtn = document.getElementById('cam-reset-btn');
-  const camResetText = document.getElementById('cam-reset-text');
-  const keymapDescC = document.getElementById('keymap-desc-c');
-  const materialBtn = document.getElementById('material-btn');
-  const materialIcon = document.getElementById('material-icon');
-  const materialText = document.getElementById('material-text');
-  const keymapDescU = document.getElementById('keymap-desc-u');
-
-  // Active Crease HUD
-  const activeCreaseHud = document.getElementById('active-crease-hud')!;
-  const creaseTitle = document.getElementById('crease-title')!;
-  const creaseHint = document.getElementById('crease-hint')!;
-  const creaseSweetspot = document.getElementById('crease-sweetspot')!;
-  const creaseNeedle = document.getElementById('crease-needle')!;
-  const creaseRating = document.getElementById('crease-rating')!;
-
-  // Origami Archetype Card in Fold Tower
-  const archetypeBadge = document.getElementById('archetype-badge');
-  const archetypeIcon = document.getElementById('archetype-icon');
-  // Fold-O-Meter collapse/expand (Point 1): the rail is a narrow collapsible side
-  // panel. Collapsed (default) shows only the big fold number + current tier icon.
-  const foldTower = document.getElementById('fold-tower');
-  const towerToggleBtn = document.getElementById('tower-toggle-btn');
-  const towerCollapsedIcon = document.getElementById('tower-collapsed-icon');
-  const archetypeBadgeLabel = document.getElementById('archetype-badge-label');
-  const archetypeTitle = document.getElementById('archetype-title');
-  const statGlideLabel = document.getElementById('stat-glide-label');
-  const statGlideVal = document.getElementById('stat-glide-val');
-  const statSpeedLabel = document.getElementById('stat-speed-label');
-  const statSpeedVal = document.getElementById('stat-speed-val');
-  const statImpactLabel = document.getElementById('stat-impact-label');
-  const statImpactVal = document.getElementById('stat-impact-val');
-
-  // Aiming Sliders & Slingshot
-  const aimSliders = document.getElementById('aim-sliders')!;
-  const pitchSlider = document.getElementById('pitch-slider') as HTMLInputElement;
-  const pitchVal = document.getElementById('pitch-val')!;
-  const powerSlider = document.getElementById('power-slider') as HTMLInputElement;
-  const powerVal = document.getElementById('power-val')!;
-  const labelPitch = document.getElementById('label-pitch')!;
-  const labelPower = document.getElementById('label-power')!;
-  const slingshotDragIndicator = document.getElementById('slingshot-drag-indicator');
-  const slingTensionFill = document.getElementById('sling-tension-fill');
-  const slingPowerVal = document.getElementById('sling-power-val');
-  const slingInstructionHint = document.getElementById('sling-instruction-hint');
-  const slingDragTipText = document.getElementById('sling-drag-tip-text');
-
-  // FALT-PEDIA Modal
-  const pediaModal = document.getElementById('pedia-modal')!;
-  const pediaModalTitle = document.getElementById('pedia-modal-title')!;
-  const pediaModalSubtitle = document.getElementById('pedia-modal-subtitle')!;
-  const pediaCloseBtn = document.getElementById('pedia-close-btn')!;
-  const pediaOkBtn = document.getElementById('pedia-ok-btn')!;
-  const pediaTierList = document.getElementById('pedia-tier-list')!;
-
-  // Keyboard Shortcuts Modal [Key K]
-  const keymapModal = document.getElementById('keymap-modal');
-  const keymapModalTitle = document.getElementById('keymap-modal-title');
-  const keymapCloseBtn = document.getElementById('keymap-close-btn');
-  const keymapOkBtn = document.getElementById('keymap-ok-btn');
-  const keymapDescF = document.getElementById('keymap-desc-f');
-  const keymapDescSpace = document.getElementById('keymap-desc-space');
-  const keymapDescT = document.getElementById('keymap-desc-t');
-  const keymapDescPitch = document.getElementById('keymap-desc-pitch');
-  const keymapDescYaw = document.getElementById('keymap-desc-yaw');
-  const keymapDescA = document.getElementById('keymap-desc-a');
-  const keymapDescM = document.getElementById('keymap-desc-m');
-  const keymapDescB = document.getElementById('keymap-desc-b');
-  const keymapDescK = document.getElementById('keymap-desc-k');
-  const keymapDescR = document.getElementById('keymap-desc-r');
-  const keymapDescEsc = document.getElementById('keymap-desc-esc');
-
-  // Banners & Loot
-  const faltalityBanner = document.getElementById('faltality-banner')!;
-  const faltalityTitle = document.getElementById('faltality-title')!;
-  const faltalitySubtitle = document.getElementById('faltality-subtitle')!;
-  const faltalityPoints = document.getElementById('faltality-points')!;
-  const lootShowerContainer = document.getElementById('loot-shower-container');
-
-  // Mode Indicator Pill (Top Header)
-  const modeIndicatorBtn = document.getElementById('mode-indicator-btn');
-  const modePillText = document.getElementById('mode-pill-text');
-  const activityRingWrap = document.getElementById('activity-ring-wrap');
-  const activityRingFill = document.getElementById('activity-ring-fill');
-  const activityRingIcon = document.getElementById('activity-ring-icon');
-  const activityRingPercent = document.getElementById('activity-ring-percent');
-  const campaignRingWrap = document.getElementById('campaign-ring-wrap');
-  const campaignRingFill = document.getElementById('campaign-ring-fill');
-  const campaignRingIcon = document.getElementById('campaign-ring-icon');
-  let lastReportedProgress: number = -1;
-
-  // Drawer Menu Level Select button
-  const drawerLevelSelectBtn = document.getElementById('drawer-level-select-btn');
-  const menuLevelSelectLabel = document.getElementById('menu-level-select-label');
-
-  // Campaign Objective HUD (Bottom Dashboard)
-  const campaignHud = document.getElementById('campaign-hud')!;
-  const campaignMissionName = document.getElementById('campaign-mission-name')!;
-  const campaignMissionObjective = document.getElementById('campaign-mission-objective')!;
-  const campaignAmmoIcons = document.getElementById('campaign-ammo-icons')!;
-  const campaignStarsHint = document.getElementById('campaign-stars-hint');
-  const campaignBonusTargetsHint = document.getElementById('campaign-bonus-targets-hint');
-
-  // Level Select Modal
-  const levelSelectModal = document.getElementById('level-select-modal')!;
-  const levelSelectTitle = document.getElementById('level-select-title')!;
-  const levelSelectSubtitle = document.getElementById('level-select-subtitle')!;
-  const levelSelectCloseBtn = document.getElementById('level-select-close-btn')!;
-  const levelCardsGrid = document.getElementById('level-cards-grid')!;
-  const unlockAllCheatBtn = document.getElementById('unlock-all-cheat-btn');
-  const resetCampaignProgressBtn = document.getElementById('reset-campaign-progress-btn');
-
-  // Level Result Modal
-  const levelResultModal = document.getElementById('level-result-modal')!;
-  const resultIconBadge = document.getElementById('result-icon-badge')!;
-  const resultTitle = document.getElementById('result-title')!;
-  const resultSubtitle = document.getElementById('result-subtitle')!;
-  const resultStar1 = document.getElementById('result-star-1')!;
-  const resultStar2 = document.getElementById('result-star-2')!;
-  const resultStar3 = document.getElementById('result-star-3')!;
-  const resultScoreVal = document.getElementById('result-score-val')!;
-  const resultSheetsVal = document.getElementById('result-sheets-val')!;
-  const resultPerfectVal = document.getElementById('result-perfect-val')!;
-  const resultNextBtn = document.getElementById('result-next-btn')!;
-  const resultRetryBtn = document.getElementById('result-retry-btn')!;
-  const resultSelectBtn = document.getElementById('result-select-btn')!;
-
-  let bannerTimeout: number | null = null;
-  let lastFoldsCount = -1;
-
-  // ===================================================
-  // 🎬 START GAME & RETRO INTRO HANDLING
-  // ===================================================
+  // ---------------------------------------------------------------------------
+  // Intro
+  // ---------------------------------------------------------------------------
   const startGame = () => {
     if (!introActive) return;
     introActive = false;
     sound.playRetroStart();
-    introScreen.classList.add('hidden');
-    // Point 3: the in-game top-left retro logo (#logo-title + #logo-badge) is now
-    // SHOWN during play (body.in-game no longer hides it). The first campaign level
-    // was started in the game constructor (before onGameModeChange was wired), so
-    // flash the bonus hints here as the player actually enters gameplay (Point 5).
+    el.intro.classList.add('hidden');
     document.body.classList.add('in-game');
-    revealCampaignHints();
+    // First visit of the level: automatic flyover (skippable with Space).
+    game.playLevelIntro();
+    updateUI();
   };
-
-  const replayIntro = () => {
+  const showIntro = () => {
     introActive = true;
-    introScreen.classList.remove('hidden');
+    el.intro.classList.remove('hidden');
     document.body.classList.remove('in-game');
-    closeMenu();
+    closeAll();
+  };
+  el.startBtn.addEventListener('click', startGame);
+
+  // ---------------------------------------------------------------------------
+  // Modals
+  // ---------------------------------------------------------------------------
+  const isOpen = (m: HTMLElement) => !m.classList.contains('hidden');
+  const anyModalOpen = () => [el.drawer, el.levelModal, el.resultModal, el.keymapModal].some(isOpen);
+  const closeAll = () => [el.drawer, el.levelModal, el.keymapModal].forEach((m) => m.classList.add('hidden'));
+  const toggle = (m: HTMLElement, show?: boolean) => {
+    const s = show ?? !isOpen(m);
+    if (s) closeAll();
+    m.classList.toggle('hidden', !s);
   };
 
-  introStartBtn.addEventListener('click', startGame);
-
-  // ===================================================
-  // 🌐 LANGUAGE MANAGEMENT (DE / EN)
-  // ===================================================
-  const setLanguage = (lang: SupportedLang) => {
-    currentLang = lang;
-    safeLocalStorage.setItem('faltality_lang', lang);
-    updateUI();
-  };
-
-  if (introLangBtn) {
-    introLangBtn.addEventListener('click', () => {
-      setLanguage(currentLang === 'de' ? 'en' : 'de');
-    });
-  }
-
-  langBtnDe.addEventListener('click', () => setLanguage('de'));
-  langBtnEn.addEventListener('click', () => setLanguage('en'));
-
-  // ===================================================
-  // 🍔 HAMBURGER DRAWER MANAGEMENT
-  // ===================================================
-  const toggleMenu = (open?: boolean) => {
-    const isClosed = menuDrawerBackdrop.classList.contains('hidden');
-    const shouldOpen = open !== undefined ? open : isClosed;
-    if (shouldOpen) {
-      menuDrawerBackdrop.classList.remove('hidden');
-      menuToggleBtn.classList.add('active');
-    } else {
-      menuDrawerBackdrop.classList.add('hidden');
-      menuToggleBtn.classList.remove('active');
-    }
-  };
-
-  const closeMenu = () => toggleMenu(false);
-
-  menuToggleBtn.addEventListener('click', () => toggleMenu());
-  menuCloseBtn.addEventListener('click', closeMenu);
-  menuDrawerBackdrop.addEventListener('click', (e) => {
-    if (e.target === menuDrawerBackdrop) closeMenu();
+  el.menuBtn.addEventListener('click', () => toggle(el.drawer));
+  $('menu-close-btn').addEventListener('click', () => toggle(el.drawer, false));
+  el.drawer.addEventListener('click', (e) => { if (e.target === el.drawer) toggle(el.drawer, false); });
+  $('menu-keymap-btn').addEventListener('click', () => toggle(el.keymapModal, true));
+  $('keymap-close-btn').addEventListener('click', () => toggle(el.keymapModal, false));
+  $('menu-replay-intro-btn').addEventListener('click', showIntro);
+  $('menu-replay-flyover-btn').addEventListener('click', () => {
+    toggle(el.drawer, false);
+    game.playLevelIntro(true);
   });
-
-  menuReplayIntroBtn.addEventListener('click', replayIntro);
-
-  // ===================================================
-  // 📖 FALT-PEDIA MODAL
-  // ===================================================
-  const toggleFaltPedia = (show?: boolean) => {
-    const isClosed = pediaModal.classList.contains('hidden');
-    const shouldShow = show !== undefined ? show : isClosed;
-    if (shouldShow) {
-      closeMenu();
-      renderFaltPedia();
-      pediaModal.classList.remove('hidden');
-    } else {
-      pediaModal.classList.add('hidden');
-    }
-  };
-
-  const renderFaltPedia = () => {
-    const t = translations[currentLang];
-    pediaModalTitle.textContent = t.pediaTitle;
-    pediaModalSubtitle.textContent = t.pediaSubtitle;
-    pediaOkBtn.textContent = t.pediaCloseBtn;
-
-    pediaTierList.innerHTML = t.pediaTiers.map((tier) => `
-      <div class="pedia-tier-item" id="${tier.id}">
-        <div class="pedia-tier-icon">${tier.icon}</div>
-        <div class="pedia-tier-body">
-          <div class="pedia-tier-header">
-            <span class="pedia-tier-title">${tier.name}</span>
-            <span class="pedia-tier-folds">${tier.folds}</span>
-          </div>
-          <div class="pedia-tier-specs">
-            <span>📏 ${tier.range}</span>
-            <span>📐 ${tier.thickness}</span>
-          </div>
-          <div class="pedia-tier-effect">${tier.effect}</div>
-          <div class="pedia-tier-target">🎯 <em>${tier.target}</em></div>
-        </div>
-      </div>
-    `).join('');
-  };
-
-  drawerPediaBtn.addEventListener('click', () => toggleFaltPedia(true));
-  if (openPediaPillBtn) openPediaPillBtn.addEventListener('click', () => toggleFaltPedia(true));
-  pediaCloseBtn.addEventListener('click', () => toggleFaltPedia(false));
-  pediaOkBtn.addEventListener('click', () => toggleFaltPedia(false));
-
-  // ===================================================
-  // ⌨️ KEYMAP MODAL
-  // ===================================================
-  const toggleKeymap = (show?: boolean) => {
-    if (!keymapModal) return;
-    const isVisible = !keymapModal.classList.contains('hidden');
-    const shouldShow = show !== undefined ? show : !isVisible;
-    if (shouldShow) {
-      closeMenu();
-      keymapModal.classList.remove('hidden');
-    } else {
-      keymapModal.classList.add('hidden');
-    }
-  };
-
-  menuKeymapBtn.addEventListener('click', () => toggleKeymap(true));
-  if (keymapCloseBtn) keymapCloseBtn.addEventListener('click', () => toggleKeymap(false));
-  if (keymapOkBtn) keymapOkBtn.addEventListener('click', () => toggleKeymap(false));
-
-  // ===================================================
-  // 🎯 TARGETING & SOUND ACTIONS
-  // ===================================================
-  const cycleTarget = (direction: number = 1) => {
-    if (game.phase === 'folding') {
-      game.enterAimingMode();
-    }
-    game.cycleTarget(direction);
-    updateUI();
-  };
-
-  menuCycleTargetBtn.addEventListener('click', () => cycleTarget(1));
-
-  const toggleSound = () => {
+  el.soundBtn.addEventListener('click', () => {
     sound.enabled = !sound.enabled;
-    const t = translations[currentLang];
-    menuSoundBtn.textContent = sound.enabled ? t.menuSoundOn : t.menuSoundOff;
-  };
+    el.soundBtn.textContent = sound.enabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+  });
 
-  menuSoundBtn.addEventListener('click', toggleSound);
-
-  // Trigger Fun Apple Keynote Loot Rain Overlay
-  const triggerAppleKeynoteLootShower = () => {
-    if (!lootShowerContainer) return;
-
-    const items = [
-      { icon: '📱', label: 'iPhone Duo (Foldable)', price: '$1,999' },
-      { icon: '🎧', label: 'AirPods Pro Case', price: '$249' },
-      { icon: '📱', label: 'iPhone 16 Pro (Titanium)', price: '$1,199' },
-      { icon: '🧣', label: 'Apple Polishing Cloth', price: '$19' },
-      { icon: '🍎', label: 'Trade-In Voucher', price: '$800' },
-      { icon: '💵', label: '$19.00 USD', price: '' },
-      { icon: '🍎', label: 'One More Thing', price: 'Priceless' }
-    ];
-
-    const count = 28;
-    for (let i = 0; i < count; i++) {
-      const item = items[Math.floor(Math.random() * items.length)];
-      const el = document.createElement('div');
-      el.className = 'apple-loot-item';
-      el.innerHTML = `<span class="loot-icon">${item.icon}</span> <span>${item.label}</span> <span class="loot-price">${item.price}</span>`;
-
-      const leftPercent = Math.random() * 85 + 5;
-      const duration = 2.8 + Math.random() * 2.2;
-      const delay = Math.random() * 1.5;
-
-      el.style.left = `${leftPercent}%`;
-      el.style.animationDuration = `${duration}s`;
-      el.style.animationDelay = `${delay}s`;
-
-      lootShowerContainer.appendChild(el);
-
-      setTimeout(() => {
-        el.remove();
-      }, (duration + delay) * 1000);
+  const levelCard = (lvl: CampaignLevel, p: LevelProgress): HTMLElement => {
+    const card = document.createElement('div');
+    card.className = `level-card level-${lvl.biome} ${lvl.isBonus ? 'bonus' : ''} ${p.unlocked ? '' : 'locked'} ${game.currentLevel?.id === lvl.id ? 'active' : ''}`;
+    card.dataset.levelId = lvl.id;
+    const gate = unlockedByLevel(lvl);
+    const lockedText = lvl.isBonus && gate ? `Clear ${gate.title} to unlock this bonus.` : 'Clear the previous level to unlock.';
+    card.innerHTML = `
+      <div class="level-card-art">${lvl.isBonus ? '<span class="bonus-badge">★ Bonus</span>' : ''}<span>${p.unlocked ? lvl.icon : '🔒'}</span></div>
+      <div class="level-card-body">
+        <div class="level-card-sub">${levelSubtitle(lvl)}</div>
+        <div class="level-card-title">${lvl.title}</div>
+        <div class="level-card-desc">${p.unlocked ? lvl.description : lockedText}</div>
+        <div class="level-card-foot">
+          <span class="level-stars">${'★'.repeat(p.stars)}${'☆'.repeat(3 - p.stars)}</span>
+          <span class="level-best">${p.highscore > 0 ? `Best ${fmt(p.highscore)}` : ''}</span>
+          <button class="btn btn-primary small level-play-btn" ${p.unlocked ? '' : 'disabled'}>${p.unlocked ? 'Play ▶' : 'Locked'}</button>
+        </div>
+      </div>`;
+    if (p.unlocked) {
+      card.addEventListener('click', () => {
+        game.startCampaignLevel(lvl.id);
+        toggle(el.levelModal, false);
+        updateUI();
+      });
     }
+    return card;
   };
-
-  // ===================================================
-  // 🎯 CAMPAIGN LEVEL SELECT & LEVEL RESULT MODALS
-  // ===================================================
   const renderLevelCards = () => {
-    const t = translations[currentLang];
-    levelCardsGrid.innerHTML = '';
-
     const progress = CampaignProgressManager.loadProgress();
-    const isLocal = isLocalEnvironment();
-
-    CAMPAIGN_LEVELS.forEach((lvl) => {
-      const p = progress[lvl.id] || { stars: 0, highscore: 0, unlocked: lvl.id === 1 };
-      const isWip = Boolean(lvl.isWip);
-      const isWipLocked = isWip && !isLocal;
-      const isPlayable = (p.unlocked || (isWip && isLocal)) && !isWipLocked;
-      const card = document.createElement('div');
-      card.className = `level-card ${isPlayable ? '' : 'locked'} ${game.currentLevel?.id === lvl.id ? 'active-level' : ''} ${isWip ? 'wip-level' : ''}`;
-
-      const icon = lvl.id === 1 ? '🕊️' : (lvl.id === 2 ? '🦢' : (lvl.id === 3 ? '💥' : (lvl.id === 4 ? '✈️' : '📱')));
-      const title = (t as any)[lvl.titleKey] || `Level ${lvl.id}`;
-      const objective = (t as any)[lvl.objectiveKey] || '';
-      const starsStr = '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars);
-
-      let badgeStr = '';
-      if (isWip) {
-        badgeStr = isLocal ? '🚧 WIP (Lokal)' : (currentLang === 'de' ? '🚧 In Arbeit' : '🚧 Coming Soon');
-      } else if (isPlayable) {
-        badgeStr = starsStr;
-      } else {
-        badgeStr = '🔒';
-      }
-
-      let statusDesc = '';
-      if (isWipLocked) {
-        statusDesc = currentLang === 'de' ? 'Level 2 befindet sich im Bau! Demnächst verfügbar.' : 'Level 2 is under construction! Coming soon.';
-      } else if (isPlayable) {
-        statusDesc = objective + (isWip ? (currentLang === 'de' ? ' (WIP - Testversion)' : ' (WIP - Preview)') : '');
-      } else {
-        statusDesc = currentLang === 'de' ? 'Gesperrt – Schließe vorherige Level ab!' : 'Locked – Complete previous levels!';
-      }
-
-      let btnLabel = '';
-      if (isPlayable) {
-        btnLabel = isWip ? (currentLang === 'de' ? 'WIP Testen ▶' : 'Test WIP ▶') : (currentLang === 'de' ? 'Starten ▶' : 'Play ▶');
-      } else {
-        btnLabel = isWipLocked ? 'WIP' : '🔒';
-      }
-
-      card.innerHTML = `
-        <div class="level-card-header">
-          <span class="level-icon">${isPlayable ? icon : (isWipLocked ? '🚧' : '🔒')}</span>
-          <span class="level-stars">${badgeStr}</span>
-        </div>
-        <div class="level-card-title">${title}</div>
-        <div class="level-card-desc">${statusDesc}</div>
-        <div class="level-card-footer">
-          <span class="level-highscore">${p.highscore > 0 ? t.highScorePill(p.highscore) : ''}</span>
-          <button class="level-play-btn">${btnLabel}</button>
-        </div>
-      `;
-
-      if (isPlayable) {
-        card.addEventListener('click', () => {
-          game.startCampaignLevel(lvl.id);
-          closeLevelSelect();
-          updateUI();
-        });
-      }
-
-      levelCardsGrid.appendChild(card);
-    });
+    const locked: LevelProgress = { stars: 0, highscore: 0, unlocked: false };
+    el.levelGrid.innerHTML = '';
+    el.bonusGrid.innerHTML = '';
+    let bonusCount = 0;
+    for (const lvl of CAMPAIGN_LEVELS) {
+      const card = levelCard(lvl, progress[lvl.id] ?? locked);
+      if (lvl.isBonus) bonusCount++;
+      (lvl.isBonus ? el.bonusGrid : el.levelGrid).appendChild(card);
+    }
+    // The bonus shelf only shows up once the registry has bonus levels.
+    el.bonusSection.classList.toggle('hidden', bonusCount === 0);
   };
-
   const openLevelSelect = () => {
-    closeMenu();
     renderLevelCards();
-    levelSelectTitle.textContent = translations[currentLang].levelSelectTitle;
-    levelSelectSubtitle.textContent = translations[currentLang].levelSelectSubtitle;
-    if (unlockAllCheatBtn) unlockAllCheatBtn.textContent = translations[currentLang].levelUnlockAllBtn;
-    if (resetCampaignProgressBtn) resetCampaignProgressBtn.textContent = translations[currentLang].levelResetProgressBtn;
-    levelSelectModal.classList.remove('hidden');
+    toggle(el.levelModal, true);
   };
+  el.levelChip.addEventListener('click', openLevelSelect);
+  $('drawer-level-select-btn').addEventListener('click', openLevelSelect);
+  $('level-select-close-btn').addEventListener('click', () => toggle(el.levelModal, false));
+  $('unlock-all-cheat-btn').addEventListener('click', () => { CampaignProgressManager.unlockAll(); renderLevelCards(); });
+  $('reset-campaign-progress-btn').addEventListener('click', () => { CampaignProgressManager.resetProgress(); game.syncFoilUnlock(); renderLevelCards(); });
 
-  const closeLevelSelect = () => {
-    levelSelectModal.classList.add('hidden');
-  };
-
-  const openLevelResult = (
-    level: CampaignLevel,
-    stars: number,
-    score: number,
-    isVictory: boolean,
-    _newlyUnlocked?: number
-  ) => {
-    const t = translations[currentLang];
-    levelResultModal.classList.remove('hidden');
-
-    resultIconBadge.textContent = isVictory ? '🏆' : '❌';
-    resultTitle.textContent = isVictory ? t.levelResultVictory : t.levelResultFailed;
-    resultSubtitle.textContent = isVictory
-      ? t.starEarnedTitle(stars)
-      : t.levelResultFailedReason;
-
-    // Reset and trigger animated stars
-    [resultStar1, resultStar2, resultStar3].forEach((el, idx) => {
-      el.classList.remove('earned');
-      if (isVictory && idx < stars) {
-        setTimeout(() => {
-          el.classList.add('earned');
-          sound.playStarEarned(idx);
-        }, (idx + 1) * 250);
-      }
+  const openResult = (level: CampaignLevel, stars: number, score: number, victory: boolean, reason = '') => {
+    el.resultModal.classList.remove('hidden');
+    $('result-icon-badge').textContent = victory ? (level.isFinale ? '👑' : '🏆') : '📄';
+    $('result-title').textContent = victory ? (level.isFinale ? 'FOLDTALITY!' : 'Level Complete!') : 'Out of Paper';
+    $('result-subtitle').textContent = victory
+      ? `${level.title} cleared with ${stars} star${stars === 1 ? '' : 's'}.`
+      : reason === 'no_sheets' ? 'No sheets left. Fold cleaner, focus harder, try again.' : 'Try again.';
+    const starEls = [1, 2, 3].map((i) => $(`result-star-${i}`));
+    starEls.forEach((s, i) => {
+      s.classList.remove('earned');
+      if (victory && i < stars) window.setTimeout(() => { s.classList.add('earned'); sound.playStarEarned(i); }, 300 + i * 260);
     });
+    $('result-star-hints').innerHTML = level.starHints.map((h, i) => `<span class="${victory && i < stars ? 'got' : ''}">${i < stars && victory ? '★' : '☆'} ${h}</span>`).join('');
+    $('result-score-val').textContent = fmt(score);
+    $('result-sheets-val').textContent = `${game.levelSheetsUsed} / ${level.maxSheets}`;
+    $('result-perfect-val').textContent = `×${game.bestChain}`;
+    const hasNext = victory && Boolean(nextMainLevel(level));
+    $('result-next-btn').style.display = hasNext ? '' : 'none';
+  };
+  const closeResult = () => el.resultModal.classList.add('hidden');
+  $('result-next-btn').addEventListener('click', () => { closeResult(); game.nextLevel(); });
+  $('result-retry-btn').addEventListener('click', () => { closeResult(); game.retryCurrentLevel(); });
+  $('result-select-btn').addEventListener('click', () => { closeResult(); openLevelSelect(); });
 
-    resultScoreVal.textContent = `+${score.toLocaleString()} Pkt.`;
-    resultSheetsVal.textContent = `${level.maxSheets - game.levelSheetsRemaining} von ${level.maxSheets}`;
-    resultPerfectVal.textContent = `★ ${game.paper.perfectCreaseCount}x`;
-
-    resultNextBtn.textContent = t.btnNextLevel;
-    resultRetryBtn.textContent = t.btnRetryLevel;
-    resultSelectBtn.textContent = t.btnReturnToSelect;
-
-    // Show/hide next level button
-    const hasNextLevel = isVictory && Boolean(CAMPAIGN_LEVELS.find(l => l.id === level.id + 1));
-    resultNextBtn.style.display = hasNextLevel ? 'block' : 'none';
+  // ---------------------------------------------------------------------------
+  // Banner
+  // ---------------------------------------------------------------------------
+  let bannerTimer: number | null = null;
+  const showBanner = (title: string, sub: string, tone: string, points = '', duration = 2600) => {
+    el.bannerTitle.textContent = title;
+    el.bannerSub.textContent = sub;
+    el.bannerPoints.textContent = points;
+    el.banner.className = `banner tone-${tone}`;
+    void el.banner.offsetWidth;
+    el.banner.classList.add('show');
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(() => el.banner.classList.add('hidden'), duration);
   };
 
-  const closeLevelResult = () => {
-    levelResultModal.classList.add('hidden');
+  // ---------------------------------------------------------------------------
+  // Game events
+  // ---------------------------------------------------------------------------
+  let creaseTimer: number | null = null;
+  let bossHpShown = BOSS_MAX_HP;
+  game.onEvent = (e: GameEvent) => {
+    switch (e.type) {
+      case 'banner':
+        showBanner(e.title, e.sub, e.tone, e.points, e.duration);
+        break;
+      case 'fold-hold':
+        if (creaseTimer) clearTimeout(creaseTimer);
+        el.creaseHud.classList.remove('hidden');
+        el.creaseRating.className = 'crease-rating hidden';
+        el.creaseGood.style.left = `${(e.goodStart * 100).toFixed(1)}%`;
+        el.creaseGood.style.width = `${((e.perfectStart - e.goodStart) * 100).toFixed(1)}%`;
+        el.creaseSweet.style.left = `${(e.perfectStart * 100).toFixed(1)}%`;
+        el.creaseSweet.style.width = `${((1 - e.perfectStart) * 100).toFixed(1)}%`;
+        el.creaseNeedle.style.left = '0%';
+        el.creaseChain.textContent = game.chain > 0 ? `CHAIN ×${game.chain}` : '';
+        break;
+      case 'fold-burst': {
+        const n = e.count > 1 ? ` · ${e.count} FOLDS` : '';
+        const labels = { perfect: e.chain >= 2 ? `PERFECT ×${e.chain}${n}` : `PERFECT${n}`, good: `GOOD${n}`, imperfect: `SLOPPY${n} — CHAIN BROKEN` };
+        el.creaseRating.className = `crease-rating rating-${e.quality}`;
+        el.creaseRating.textContent = labels[e.quality];
+        if (creaseTimer) clearTimeout(creaseTimer);
+        creaseTimer = window.setTimeout(() => el.creaseHud.classList.add('hidden'), 900);
+        break;
+      }
+      case 'crease-result':
+        break;
+      case 'tear':
+        document.body.classList.add('tear-flash');
+        window.setTimeout(() => document.body.classList.remove('tear-flash'), 400);
+        break;
+      case 'level-start':
+        closeResult();
+        bossHpShown = BOSS_MAX_HP;
+        el.rayWarning.classList.add('hidden');
+        el.starsHint.textContent = `★ ${e.level.starHints[1]} · ★ ${e.level.starHints[2]}`;
+        el.starsHint.classList.add('hint-visible');
+        window.setTimeout(() => el.starsHint.classList.remove('hint-visible'), 6000);
+        if (!introActive) showBanner(e.level.title.toUpperCase(), e.level.description, e.level.isFinale ? 'boss' : 'info', levelSubtitle(e.level).toUpperCase(), 3200);
+        if (!introActive) game.playLevelIntro();
+        break;
+      case 'rocket':
+        document.body.classList.toggle('rocket-armed', e.state === 'armed');
+        break;
+      case 'foldtality':
+        el.foldtalityReady.classList.toggle('hidden', e.state !== 'ready');
+        break;
+      case 'level-complete':
+        openResult(e.level, e.stars, e.score, true);
+        break;
+      case 'level-failed':
+        openResult(e.level, 0, 0, false, e.reason);
+        break;
+      case 'boss-phase':
+        el.bossHud.classList.add('phase-shift');
+        window.setTimeout(() => el.bossHud.classList.remove('phase-shift'), 900);
+        break;
+      case 'ray-warning':
+        el.rayWarning.classList.remove('hidden');
+        break;
+      case 'ray-fire':
+        el.rayWarning.classList.add('hidden');
+        break;
+      case 'focus-release':
+        break;
+      case 'foil-unlocked':
+        showBanner('🌯 FOIL UNLOCKED!', 'Press U or tap the foil pill: aluminium foil scores double, flies faster and shrugs off the wind.', 'gold', '×2 POINTS', 4500);
+        el.material.classList.remove('pop');
+        void el.material.offsetWidth;
+        el.material.classList.add('pop');
+        break;
+      case 'storm':
+        document.body.classList.toggle('storm-active', e.state === 'active');
+        if (e.state !== 'active') el.stormBadge.classList.remove('pop');
+        if (e.state === 'ready' || e.state === 'active') {
+          void el.stormBadge.offsetWidth;
+          el.stormBadge.classList.add('pop');
+        }
+        break;
+    }
+    updateUI();
   };
 
-  modeIndicatorBtn?.addEventListener('click', () => {
-    openLevelSelect();
-  });
-
-  drawerLevelSelectBtn?.addEventListener('click', () => {
-    openLevelSelect();
-  });
-
-  levelSelectCloseBtn.addEventListener('click', closeLevelSelect);
-
-  unlockAllCheatBtn?.addEventListener('click', () => {
-    CampaignProgressManager.unlockAll();
-    game.level2Unlocked = true;
-    renderLevelCards();
-    updateUI();
-  });
-
-  resetCampaignProgressBtn?.addEventListener('click', () => {
-    CampaignProgressManager.resetProgress();
-    renderLevelCards();
-    updateUI();
-  });
-
-  resultNextBtn.addEventListener('click', () => {
-    closeLevelResult();
-    game.nextLevel();
-    updateUI();
-  });
-
-  resultRetryBtn.addEventListener('click', () => {
-    closeLevelResult();
-    game.retryCurrentLevel();
-    updateUI();
-  });
-
-  resultSelectBtn.addEventListener('click', () => {
-    closeLevelResult();
-    openLevelSelect();
-  });
-
-  // ===================================================
-  // 🔄 MAIN UI UPDATE LOOP
-  // ===================================================
+  // ---------------------------------------------------------------------------
+  // HUD refresh (event-driven)
+  // ---------------------------------------------------------------------------
   const updateUI = () => {
-    const t = translations[currentLang];
-    const stats = game.paper.getStats(currentLang);
+    const stats = game.paper.getStats();
+    const rocket = game.paper.rocketArmed;
+    document.body.classList.toggle('rocket-armed', rocket);
+    el.foldtalityReadySub.innerHTML = rocket
+      ? '🚀 Rocket armed · throw it into the hinge'
+      : `<kbd>Hold F</kbd> 3 Perfect releases in a row · ${game.crease.perfectReleases}/3`;
+    const lvl = game.currentLevel;
+    el.score.textContent = fmt(game.state.score);
+    el.hits.textContent = String(game.state.birdsHitCount);
+    el.combo.textContent = `x${game.state.currentCombo}`;
 
-    // Meta Title and Header
-    if (metaPageTitle) metaPageTitle.textContent = t.metaTitle;
-    logoTitle.textContent = t.gameTitle;
-    logoBadge.textContent = t.gameSubtitle;
+    // Fold meter
+    el.folds.textContent = String(stats.folds);
+    el.archetype.className = `archetype arch-${stats.archetype}`;
+    el.archetypeIcon.textContent = stats.archetypeIcon;
+    el.archetypeTitle.textContent = stats.archetypeName;
+    el.layers.textContent = `${fmt(stats.layers)} layer${stats.layers === 1 ? '' : 's'}`;
+    const mm = stats.thicknessMm;
+    el.thickness.textContent = mm >= 1000 ? `${(mm / 1000).toFixed(2)} m` : mm >= 10 ? `${(mm / 10).toFixed(1)} cm` : `${mm.toFixed(1)} mm`;
+    const stress = Math.min(100, game.stress);
+    el.stressFill.style.width = `${stress}%`;
+    el.stressFill.classList.toggle('danger', stress > 65);
+    // While F is held, the preview shows the whole pending burst (as a Good release).
+    const add = game.previewBurstStress('good');
+    el.stressPreview.style.left = `${stress}%`;
+    el.stressPreview.style.width = `${Math.max(0, Math.min(100 - stress, add))}%`;
+    el.stressPreview.classList.toggle('lethal', stress + add >= 100);
+    // Folds buy punch, not points: chain-reaction reach and swarm birds pierced per throw.
+    el.chainVal.textContent = game.chain > 0 ? `×${game.chain}` : '—';
+    el.chainVal.classList.toggle('hot', game.chain >= 3);
+    el.dmgPreview.textContent = game.boss
+      ? `Boss damage ${game.shotDamage()}${game.chain >= 3 ? ' (chain bonus)' : ''}`
+      : `Punch: pierces ${game.pierceCount()} · reach ${game.chainRadius().toFixed(1)} m`;
+    el.dmgPreview.style.display = '';
 
-    // Header Scoreboard
-    labelScore.textContent = t.score;
-    labelBirdsHit.textContent = t.birdsHit;
-    labelCombo.textContent = t.combo;
-    scoreVal.textContent = game.state.score.toLocaleString();
-    birdsHitVal.textContent = game.state.birdsHitCount.toString();
-    comboVal.textContent = `x${game.state.currentCombo}`;
+    // Material pill: locked until 1,500 pts (persisted), then U / click swaps paper and foil.
+    const foilOpen = game.isFoilUnlocked();
+    const onFoil = game.paper.materialType === 'foil';
+    el.material.dataset.state = !foilOpen ? 'locked' : onFoil ? 'foil' : 'paper';
+    el.materialIcon.textContent = !foilOpen ? '🔒' : onFoil ? '🌯' : '📄';
+    el.materialName.textContent = !foilOpen ? 'Foil locked' : onFoil ? 'Foil ×2' : 'Paper';
+    el.materialNote.textContent = !foilOpen
+      ? `${fmt(Math.max(0, FoldtalityGame.FOIL_UNLOCK_SCORE - game.state.score))} pts to go`
+      : onFoil ? 'U → paper' : 'U → foil';
+    el.material.title = !foilOpen
+      ? `Aluminium foil unlocks at ${fmt(FoldtalityGame.FOIL_UNLOCK_SCORE)} pts`
+      : 'Swap paper / aluminium foil [U]';
 
-    // Intro Screen Translations
-    introTitle.textContent = t.gameTitle;
-    introSubtitle.textContent = t.introSubtitle;
-    if (introLangLabel) {
-      introLangLabel.textContent = currentLang === 'de' ? 'Sprache: 🇩🇪 Deutsch' : 'Language: 🇬🇧 English';
-    }
-    introStartBtn.textContent = t.introStartBtn;
-    introPressEnter.textContent = t.introPressEnter;
-    introHintF.innerHTML = t.introHintF;
-    introHintSpace.innerHTML = t.introHintSpace;
-    introHintT.innerHTML = t.introHintT;
-    introHintArrows.innerHTML = t.introHintArrows;
-    if (introControlsTitle) introControlsTitle.textContent = t.introControlsTitle;
-
-    // Hamburger Menu Translations & State
-    menuTitle.textContent = t.menuTitle;
-    menuLangLabel.textContent = t.menuLangLabel;
-    langBtnDe.classList.toggle('active', currentLang === 'de');
-    langBtnEn.classList.toggle('active', currentLang === 'en');
-    menuPediaLabel.textContent = t.menuFaltpediaBtn;
-    menuAimLabel.textContent = t.menuAimLabel;
-    const currentTargetName = game.getTargetName();
-    menuCycleTargetBtn.textContent = currentTargetName ? `🎯 ${currentTargetName} [T]` : t.menuCycleTargetBtn;
-    menuSoundBtn.textContent = sound.enabled ? t.menuSoundOn : t.menuSoundOff;
-    menuKeymapBtn.textContent = t.menuKeymapBtn;
-    menuReplayIntroBtn.textContent = t.menuReplayIntroBtn;
-    menuSkyLabel.textContent = t.menuSkyStatusLabel;
-
-    // Sky Status inside Menu
-    const livingBirds = game.birdManager.birds.filter((b: BirdData) => b.alive);
-    const geese = livingBirds.filter((b: BirdData) => b.type === 'goose').length;
-    const pigeons = livingBirds.filter((b: BirdData) => b.type === 'pigeon').length;
-    const seagulls = livingBirds.filter((b: BirdData) => b.type === 'seagull').length;
-    const drones = livingBirds.filter((b: BirdData) => b.type === 'drone').length;
-    const airliners = livingBirds.filter((b: BirdData) => b.type === 'airplane').length;
-    const satellites = livingBirds.filter((b: BirdData) => b.type === 'satellite').length;
-    const bosses = livingBirds.filter((b: BirdData) => b.type === 'iphone_duo').length;
-
-    if (currentLang === 'en') {
-      menuSkyText.textContent = `${geese} Cranes, ${pigeons} Pigeons, ${seagulls} Seagulls${drones > 0 ? ', 1 Stealth Dart' : ''}${airliners > 0 ? `, ✈️ ${airliners} Airliner` : ''}${satellites > 0 ? `, 🛰️ ${satellites} Tim Cook Satellite` : ''}${bosses > 0 ? ', 📱 1 iPhone Duo' : ''}`;
-    } else {
-      menuSkyText.textContent = `${geese} Kraniche, ${pigeons} Tauben, ${seagulls} Möwen${drones > 0 ? ', 1 Stealth Dart' : ''}${airliners > 0 ? `, ✈️ ${airliners} Airliner` : ''}${satellites > 0 ? `, 🛰️ ${satellites} Tim Cook Satellit` : ''}${bosses > 0 ? ', 📱 1 iPhone Duo' : ''}`;
-    }
-
-    // Update Boss HUD if active
-    const activeBoss = livingBirds.find((b: BirdData) => b.type === 'iphone_duo');
-    if (activeBoss) {
-      bossHud.classList.remove('hidden');
-      bossName.textContent = t.bossName;
-      if (activeBoss.health === 1) {
-        bossPhaseBadge.textContent = t.bossPhaseOpen;
-        bossPhaseBadge.style.color = '#ff375f';
-      } else if (activeBoss.health === 2) {
-        bossPhaseBadge.textContent = t.bossPhaseUnfolding;
-        bossPhaseBadge.style.color = '#ffd60a';
-      } else {
-        bossPhaseBadge.textContent = t.bossPhaseClosed;
-        bossPhaseBadge.style.color = '#ff9500';
-      }
-      const curHp = activeBoss.health ?? 3;
-      const maxHp = activeBoss.maxHealth ?? 3;
-      const pct = Math.max(0, Math.round((curHp / maxHp) * 100));
-      bossHpFill.style.width = `${pct}%`;
-    }
-
-    // UPDATE LARGE FOLD TOWER (Left HUD)
-    towerTag.textContent = t.foldTowerTag;
-    towerUnit.textContent = t.foldsUnit;
-    if (openPediaPillText) openPediaPillText.textContent = t.openFaltpediaPill;
-
-    const formattedThickness = stats.thicknessMm >= 1000 
-      ? (stats.thicknessMm / 1000).toFixed(2) + ' m'
-      : (stats.thicknessMm >= 10 ? (stats.thicknessMm / 10).toFixed(1) + ' cm' : stats.thicknessMm.toFixed(1) + ' mm');
-
-    if (towerFoldsVal) {
-      towerFoldsVal.textContent = stats.folds.toString();
-      if (stats.folds > lastFoldsCount && lastFoldsCount !== -1) {
-        towerFoldsVal.classList.add('pulse');
-        setTimeout(() => towerFoldsVal?.classList.remove('pulse'), 250);
-      }
-      lastFoldsCount = stats.folds;
-    }
-    if (towerLayersVal) {
-      towerLayersVal.textContent = t.layerPill(stats.layers);
-    }
-    if (towerThicknessVal) {
-      towerThicknessVal.textContent = formattedThickness;
-    }
-
-    // Origami Flight Archetype Card in Fold Tower
-    if (archetypeBadge) {
-      archetypeBadge.className = `archetype-badge archetype-${stats.archetype}`;
-      if (archetypeIcon) archetypeIcon.textContent = stats.archetypeIcon;
-      // Keep the collapsed-rail mini icon (Point 1) in sync with the current tier.
-      if (towerCollapsedIcon) towerCollapsedIcon.textContent = stats.archetypeIcon;
-      if (archetypeBadgeLabel) archetypeBadgeLabel.textContent = t.archetypeBadgeLabel;
-
-      let localizedArchetypeName = stats.archetypeName;
-      if (stats.archetype === 'glider') localizedArchetypeName = t.archetypeGlider;
-      else if (stats.archetype === 'dart') localizedArchetypeName = t.archetypeDart;
-      else if (stats.archetype === 'comet') localizedArchetypeName = t.archetypeComet;
-      else if (stats.archetype === 'sheet') localizedArchetypeName = t.archetypeSheet;
-
-      const formatStars = (rating: number) => {
-        const stars = Math.min(3, Math.max(1, Math.round((rating / 5) * 3)));
-        return '★'.repeat(stars) + '☆'.repeat(3 - stars);
-      };
-
-      if (archetypeTitle) archetypeTitle.textContent = localizedArchetypeName;
-      if (statGlideLabel) statGlideLabel.textContent = t.statGlide;
-      if (statGlideVal) statGlideVal.textContent = formatStars(stats.liftRating);
-      if (statSpeedLabel) statSpeedLabel.textContent = t.statSpeed;
-      if (statSpeedVal) statSpeedVal.textContent = formatStars(stats.speedRating);
-      if (statImpactLabel) statImpactLabel.textContent = t.statImpact;
-      if (statImpactVal) statImpactVal.textContent = formatStars(stats.impactRating);
-    }
-
-    // Active Crease HUD static localized labels
-    if (creaseTitle) creaseTitle.textContent = t.creaseTitle;
-    if (creaseHint) creaseHint.textContent = t.creaseHint;
-
-    // Tier segment names and descriptions in Fold Tower
-    tierSingularityName.textContent = t.tierSingularity.name;
-    tierSingularityDesc.textContent = t.tierSingularity.desc;
-    tierAirlinerName.textContent = t.tierAirliner.name;
-    tierAirlinerDesc.textContent = t.tierAirliner.desc;
-    tierLimitName.textContent = t.tierLimit.name;
-    tierLimitDesc.textContent = t.tierLimit.desc;
-    tierCraterName.textContent = t.tierCrater.name;
-    tierCraterDesc.textContent = t.tierCrater.desc;
-    tierCraneName.textContent = t.tierCrane.name;
-    tierCraneDesc.textContent = t.tierCrane.desc;
-    tierPigeonName.textContent = t.tierPigeon.name;
-    tierPigeonDesc.textContent = t.tierPigeon.desc;
-    tierSheetName.textContent = t.tierSheet.name;
-    tierSheetDesc.textContent = t.tierSheet.desc;
-
-    // Update active tier badge in Fold Tower
-    const tiers = [
-      { el: tierSheet, active: stats.folds === 0 },
-      { el: tierPigeon, active: stats.folds >= 1 && stats.folds <= 2 },
-      { el: tierCrane, active: stats.folds >= 3 && stats.folds <= 4 },
-      { el: tierCrater, active: stats.folds >= 5 && stats.folds <= 6 },
-      { el: tierLimit, active: stats.folds >= 7 && stats.folds <= 8 },
-      { el: tierAirliner, active: stats.folds >= 9 && stats.folds <= 10 },
-      { el: tierSingularity, active: stats.folds >= 11 }
-    ];
-    for (const seg of tiers) {
-      if (!seg.el) continue;
-      if (seg.active) {
-        seg.el.classList.add('active');
-      } else {
-        seg.el.classList.remove('active');
-      }
-    }
-
-    // Sliders & Slingshot tip
-    labelPitch.textContent = t.pitchLabel;
-    labelPower.textContent = t.powerLabel;
-    if (slingDragTipText) slingDragTipText.textContent = t.slingDragTip;
-    if (slingInstructionHint) slingInstructionHint.textContent = t.slingDragRelease;
-    if (newSheetText) newSheetText.textContent = game.gameMode === 'campaign' ? t.btnRetryLevel : t.btnReset;
-    if (camResetText) camResetText.textContent = t.btnFocusPaper;
-    if (camResetBtn) camResetBtn.title = t.btnFocusPaperTitle;
-    if (keymapDescC) keymapDescC.innerHTML = t.keymapC;
-
-    // Mode indicator in Top Header
-    // Update Apple Activity Ring for Level Objective
-    if (game.currentLevel) {
-      const lvl = game.currentLevel;
+    // Mission
+    if (lvl) {
       let cur = game.levelTargetsHit;
       let req = lvl.requiredTargetCount;
-
       if (lvl.targetAction === 'defeat_boss') {
-        const activeBoss = game.birdManager.birds.find((b: BirdData) => b.type === 'iphone_duo');
-        const hp = activeBoss ? (activeBoss.health ?? 3) : 3;
-        cur = Math.max(0, 3 - hp);
-        req = 3;
+        const hp = game.boss?.hp ?? BOSS_MAX_HP;
+        cur = BOSS_MAX_HP - hp;
+        req = BOSS_MAX_HP;
       }
-
-      const progress = Math.min(1.0, req > 0 ? cur / req : 0);
-      const percent = Math.round(progress * 100);
-
-      // Determine target emoji icon
-      let targetIcon = '🎯';
-      if (lvl.id === 1) targetIcon = '🕊️';
-      else if (lvl.id === 2) targetIcon = '🦤';
-      else if (lvl.id === 3) targetIcon = '🚗';
-      else if (lvl.id === 4) targetIcon = '✈️';
-      else if (lvl.id === 5) targetIcon = '📱';
-
-      if (activityRingIcon) activityRingIcon.textContent = targetIcon;
-      if (campaignRingIcon) campaignRingIcon.textContent = targetIcon;
-
-      // Update ring progress arcs
-      // Header ring: r=13 -> circumference = 81.68
-      if (activityRingFill) {
-        const offset1 = Math.max(0, 81.68 - (81.68 * progress));
-        activityRingFill.style.strokeDashoffset = `${offset1}px`;
-        activityRingFill.style.stroke = progress >= 1.0 ? '#30d158' : (progress >= 0.5 ? '#ff2d55' : '#ff9500');
-      }
-
-      // Campaign HUD ring: r=15 -> circumference = 94.25
-      if (campaignRingFill) {
-        const offset2 = Math.max(0, 94.25 - (94.25 * progress));
-        campaignRingFill.style.strokeDashoffset = `${offset2}px`;
-        campaignRingFill.style.stroke = progress >= 1.0 ? '#30d158' : (progress >= 0.5 ? '#ff2d55' : '#ff9500');
-      }
-
-      if (activityRingPercent) {
-        activityRingPercent.textContent = `${percent}%`;
-        activityRingPercent.style.color = progress >= 1.0 ? '#30d158' : (progress >= 0.5 ? '#ff2d55' : '#ff5e3a');
-      }
-
-      if (activityRingWrap) {
-        if (progress >= 1.0) {
-          activityRingWrap.classList.add('ring-complete');
-        } else {
-          activityRingWrap.classList.remove('ring-complete');
-        }
-      }
-
-      if (campaignRingWrap) {
-        if (progress >= 1.0) {
-          campaignRingWrap.classList.add('ring-complete');
-        } else {
-          campaignRingWrap.classList.remove('ring-complete');
-        }
-      }
-
-      // Pulse animation when progress increases
-      if (lastReportedProgress !== -1 && progress > lastReportedProgress) {
-        activityRingWrap?.classList.remove('ring-pulse');
-        campaignRingWrap?.classList.remove('ring-pulse');
-        void activityRingWrap?.offsetWidth;
-        activityRingWrap?.classList.add('ring-pulse');
-        campaignRingWrap?.classList.add('ring-pulse');
-      }
-      lastReportedProgress = progress;
-
-      // Update Mode Pill Header Text — kept slim as a level-select affordance only
-      // ("Level N"); the full title + objective live in the bottom-right mission panel,
-      // which is the single in-play level readout (design.md Req 5).
-      if (modeIndicatorBtn && modePillText) {
-        modePillText.textContent = `Level ${lvl.id}`;
-        modeIndicatorBtn.classList.add('campaign-active');
-      }
+      const progress = Math.min(1, req > 0 ? cur / req : 0);
+      el.levelChipText.textContent = `${levelLabel(lvl)} · ${lvl.title}`;
+      el.ringIcon.textContent = lvl.icon;
+      el.ringPercent.textContent = `${Math.round(progress * 100)}%`;
+      el.ringFill.style.strokeDashoffset = `${81.68 * (1 - progress)}px`;
+      el.missionName.textContent = `${levelLabel(lvl)}: ${lvl.title}`;
+      el.missionObjective.textContent = lvl.targetAction === 'defeat_boss'
+        ? `${lvl.objective} · ${game.boss?.hp ?? BOSS_MAX_HP}/${BOSS_MAX_HP} HP`
+        : `${lvl.objective} · ${Math.min(cur, req)}/${req}`;
+      const rem = Math.max(0, game.levelSheetsRemaining);
+      el.ammo.innerHTML = `<b>${rem}</b> sheet${rem === 1 ? '' : 's'} ${'<i></i>'.repeat(Math.min(rem, 14))}`;
+      el.ammo.classList.toggle('low', rem <= 1);
     }
 
-    if (menuLevelSelectLabel) {
-      menuLevelSelectLabel.textContent = t.btnLevelSelect;
-    }
-
-    // Campaign Mission & Ammo HUD (in actions-panel)
-    if (campaignHud) {
-      if (game.gameMode === 'campaign' && game.currentLevel) {
-        campaignHud.classList.remove('hidden');
-        if (campaignMissionName) {
-          campaignMissionName.textContent = (t as any)[game.currentLevel.titleKey] || `Level ${game.currentLevel.id}`;
-        }
-        if (campaignMissionObjective) {
-          if (game.currentLevel.targetAction === 'defeat_boss') {
-            const activeBoss = game.birdManager.birds.find((b: BirdData) => b.type === 'iphone_duo');
-            const hp = activeBoss?.health ?? 3;
-            campaignMissionObjective.textContent = currentLang === 'de'
-              ? `Boss: ${3 - hp}/3 kritische Treffer`
-              : `Boss: ${3 - hp}/3 critical hits`;
-          } else {
-            campaignMissionObjective.textContent = t.levelObjectivePill(game.levelTargetsHit, game.currentLevel.requiredTargetCount);
-          }
-        }
-        if (campaignAmmoIcons) {
-          const rem = Math.max(0, game.levelSheetsRemaining);
-          const used = Math.min(game.currentLevel.maxSheets, game.levelSheetsUsed);
-          campaignAmmoIcons.textContent = '📄'.repeat(rem) + (rem === 0 && used > 0 ? '❌' : '');
-          campaignAmmoIcons.title = t.levelSheetsAmmoLabel(rem, game.currentLevel.maxSheets);
-        }
-        if (campaignStarsHint && game.currentLevel.stars) {
-          const s2 = ((t as any)[game.currentLevel.stars.star2DescKey] || '').replace(/^★\s*/, '');
-          const s3 = ((t as any)[game.currentLevel.stars.star3DescKey] || '').replace(/^★\s*/, '');
-          campaignStarsHint.textContent = `${t.levelStarsBonusPrefix} ${s2} · ${s3}`;
-        }
-        if (campaignBonusTargetsHint) {
-          if (game.currentLevel.id === 1) {
-            campaignBonusTargetsHint.textContent = t.levelSpecialTargetsBonus;
-            campaignBonusTargetsHint.style.display = 'block';
-          } else {
-            campaignBonusTargetsHint.style.display = 'none';
-          }
-        }
-      } else {
-        campaignHud.classList.add('hidden');
+    // Boss
+    const boss = game.boss;
+    if (boss && lvl?.targetAction === 'defeat_boss') {
+      el.bossHud.classList.remove('hidden');
+      const hp = boss.hp;
+      el.bossFill.style.width = `${(hp / BOSS_MAX_HP) * 100}%`;
+      if (hp < bossHpShown) {
+        el.bossHud.classList.remove('hit');
+        void el.bossHud.offsetWidth;
+        el.bossHud.classList.add('hit');
+        window.setTimeout(() => { el.bossGhost.style.width = `${(hp / BOSS_MAX_HP) * 100}%`; }, 450);
+        bossHpShown = hp;
+      } else if (hp > bossHpShown || hp === BOSS_MAX_HP) {
+        el.bossGhost.style.width = `${(hp / BOSS_MAX_HP) * 100}%`;
+        bossHpShown = hp;
       }
-    }
-
-    // Material state (Locked until score threshold)
-    const foilUnlocked = game.isFoilUnlocked();
-    if (!foilUnlocked) {
-      materialBtn?.classList.remove("foil-active");
-      materialBtn?.classList.add("foil-locked");
-      if (materialIcon) materialIcon.textContent = "🔒";
-      if (materialText) materialText.textContent = t.btnMaterialLocked;
-      const ptsRemaining = Math.max(0, FaltalityGame.FOIL_UNLOCK_SCORE - game.state.score);
-      if (materialBtn) materialBtn.title = t.btnMaterialLockedTitle(ptsRemaining);
+      el.bossPhase.textContent = boss.alive ? PHASE_INFO[boss.phase].name : 'DEFEATED';
+      el.bossHud.dataset.phase = String(boss.alive ? boss.phase : 0);
+      el.bossHint.textContent = boss.alive ? PHASE_INFO[boss.phase].hint : 'Fold-tastic.';
     } else {
-      materialBtn?.classList.remove("foil-locked");
-      if (game.paper.materialType === "foil") {
-        materialBtn?.classList.add("foil-active");
-        if (materialIcon) materialIcon.textContent = "🌯";
-        if (materialText) materialText.textContent = t.btnMaterialFoil;
-        towerTag.textContent = t.foilActiveTag;
-      } else {
-        materialBtn?.classList.remove("foil-active");
-        if (materialIcon) materialIcon.textContent = "📄";
-        if (materialText) materialText.textContent = t.btnMaterialPaper;
-        towerTag.textContent = t.paperActiveTag;
-      }
-      if (materialBtn) materialBtn.title = t.btnMaterialTitle;
+      el.bossHud.classList.add('hidden');
+      el.rayWarning.classList.add('hidden');
     }
-    if (keymapDescU) keymapDescU.innerHTML = t.keymapU;
 
-    pitchSlider.value = Math.round(game.pitchDeg).toString();
-    pitchVal.textContent = Math.round(game.pitchDeg).toString();
-    powerSlider.value = Math.round(game.powerPercent).toString();
-    powerVal.textContent = Math.round(game.powerPercent).toString();
-
-    // Keymap Modal Translations
-    if (keymapModalTitle) keymapModalTitle.textContent = t.keymapModalHeader;
-    if (keymapDescF) keymapDescF.innerHTML = t.keymapF;
-    if (keymapDescSpace) keymapDescSpace.innerHTML = t.keymapSpace;
-    if (keymapDescT) keymapDescT.innerHTML = t.keymapT;
-    if (keymapDescPitch) keymapDescPitch.innerHTML = t.keymapArrowsPitch;
-    if (keymapDescYaw) keymapDescYaw.innerHTML = t.keymapArrowsYaw;
-    if (keymapDescA) keymapDescA.innerHTML = t.keymapA;
-    if (keymapDescM) keymapDescM.innerHTML = t.keymapM;
-    if (keymapDescK) keymapDescK.innerHTML = t.keymapK;
-    if (keymapDescC) keymapDescC.innerHTML = t.keymapC;
-    if (keymapDescU) keymapDescU.innerHTML = t.keymapU;
-    if (keymapDescB) keymapDescB.innerHTML = t.keymapB;
-    if (keymapDescR) keymapDescR.innerHTML = t.keymapR;
-    if (keymapDescEsc) keymapDescEsc.innerHTML = t.keymapEsc;
-    if (keymapOkBtn) keymapOkBtn.textContent = t.keymapOk;
-
-    // Action Buttons State (Minimal Cupertino Action Bar)
+    // Prompt + buttons: one verb per key. F = fold, Space = aim/throw/skip depending on the phase.
+    const target = game.getTargetName();
+    el.aimHud.classList.toggle('hidden', game.phase !== 'aiming');
+    el.powerFill.style.width = `${game.powerPercent.toFixed(0)}%`;
+    el.powerVal.textContent = `${game.powerPercent.toFixed(0)}%`;
+    el.aimAngles.textContent = `${game.pitchDeg.toFixed(0)}° up · ${Math.abs(game.yawDeg).toFixed(0)}° ${game.yawDeg > 0.5 ? 'left' : game.yawDeg < -0.5 ? 'right' : ''}`.trim();
     if (game.phase === 'flying') {
-      foldBtn.removeAttribute('disabled');
-      actionBtn.removeAttribute('disabled');
-      actionBtn.classList.add('aiming-mode');
-
-      foldMainText.textContent = currentLang === 'de' ? 'Tisch' : 'Table';
-      if (foldKbd) foldKbd.textContent = 'Esc';
-
-      actionBtnIcon.textContent = '⏩';
-      actionMainText.textContent = currentLang === 'de' ? 'Überspringen' : 'Skip';
-      if (actionKbd) {
-        actionKbd.classList.remove('hidden');
-        actionKbd.textContent = currentLang === 'de' ? 'Leertaste' : 'Space';
-      }
-      aimSliders.classList.add('hidden');
+      el.prompt.innerHTML = 'Follow the sheet… <kbd>Space</kbd> to skip';
+      el.foldText.textContent = 'Fold';
+      el.foldKbd.textContent = 'F';
+      el.actionText.textContent = 'Skip';
+    } else if (game.phase === 'aiming' && game.storm.isActive) {
+      el.prompt.innerHTML = `🌪️ <b>PAPER STORM</b> · <kbd>Drag</kbd>/<kbd>←↑↓→</kbd> steer the volley · <b>×${STORM.scoreMult}</b> points`;
+      el.foldText.textContent = 'Fold';
+      el.foldKbd.textContent = 'F';
+      el.actionText.textContent = 'Storm!';
     } else if (game.phase === 'aiming') {
-      foldBtn.removeAttribute('disabled');
-      actionBtn.removeAttribute('disabled');
-      actionBtn.classList.add('aiming-mode');
-
-      foldMainText.textContent = t.btnTable;
-      if (foldKbd) foldKbd.textContent = 'Esc';
-
-      actionBtnIcon.textContent = '🚀';
-      actionMainText.textContent = t.btnLaunchMain;
-      if (actionKbd) {
-        actionKbd.classList.remove('hidden');
-        actionKbd.textContent = currentLang === 'de' ? 'Leertaste' : 'Space';
-      }
-
-      aimSliders.classList.remove('hidden');
+      el.prompt.innerHTML = game.isCharging
+        ? 'Release on the <b>inner circle</b> — Perfect Focus lets iAim steer'
+        : `${rocket ? '🚀 <b>Paper Rocket</b> flies dead straight · ' : ''}<kbd>Drag</kbd>/<kbd>←↑↓→</kbd> aim · <kbd>Wheel</kbd>/<kbd>W</kbd><kbd>S</kbd> power · <kbd>Hold Space</kbd> focus & throw${target ? ` · marked: <b>${target}</b>` : ' · <kbd>T</kbd> mark target'}`;
+      el.foldText.textContent = 'Fold more';
+      el.foldKbd.textContent = 'F';
+      el.actionText.textContent = game.isCharging ? 'Release!' : 'Throw';
     } else {
-      // Folding mode
-      foldBtn.removeAttribute('disabled');
-      actionBtn.removeAttribute('disabled');
-      actionBtn.classList.remove('aiming-mode');
-
-      foldMainText.textContent = t.btnFoldMain;
-      if (foldKbd) foldKbd.textContent = 'F';
-
-      actionBtnIcon.textContent = '🎯';
-      actionMainText.textContent = t.btnAimMain;
-      if (actionKbd) {
-        actionKbd.classList.remove('hidden');
-        actionKbd.textContent = currentLang === 'de' ? 'Leertaste' : 'Space';
-      }
-
-      aimSliders.classList.add('hidden');
+      el.prompt.innerHTML = game.isFoldHolding
+        ? `Folding ×${game.foldPending}… release <kbd>F</kbd> in the <b>gold</b>!`
+        : game.isBurstFolding
+          ? 'Creasing…'
+          : stats.folds === 0
+            ? '<kbd>Hold F</kbd> to fold · every beat adds a fold · release in the gold'
+            : `<kbd>Hold F</kbd> fold more (stress ${Math.round(game.stress)}%) · <kbd>Space</kbd> aim`;
+      el.foldText.textContent = 'Fold';
+      el.foldKbd.textContent = 'Hold F';
+      el.actionText.textContent = 'Aim';
     }
+    el.actionKbd.textContent = game.phase === 'aiming' ? (game.storm.isActive ? 'Auto' : 'Hold Space') : 'Space';
+    if (game.director.isActive) {
+      el.prompt.innerHTML = '<kbd>Space</kbd> skip';
+      el.actionText.textContent = 'Skip';
+      el.actionKbd.textContent = 'Space';
+    }
+    document.body.dataset.phase = game.phase;
   };
 
   game.onStatsChanged = updateUI;
   game.onPhaseChange = () => updateUI();
 
-  game.onFaltality = (bird: BirdData, folds: number, scoreAward: number) => {
-    updateUI();
-    const t = translations[currentLang];
-
-    if (bird.type === 'iphone_duo') {
-      faltalityTitle.textContent = t.bossDefeatBanner;
-      faltalitySubtitle.innerHTML = t.bossDefeatSub;
-      faltalityPoints.textContent = `+${scoreAward.toLocaleString()} PUNKTE!`;
-      triggerAppleKeynoteLootShower();
-    } else if (bird.type === 'satellite') {
-      faltalityTitle.textContent = t.bannerOneMoreThing;
-      faltalitySubtitle.innerHTML = t.subSatellite;
-      faltalityPoints.textContent = t.pointsSatellite(scoreAward);
-      triggerAppleKeynoteLootShower();
-    } else if (bird.type === 'airplane') {
-      faltalityTitle.textContent = t.bannerFaltality;
-      faltalitySubtitle.innerHTML = t.subPlane;
-      faltalityPoints.textContent = t.pointsPlane(scoreAward);
-    } else {
-      faltalityTitle.textContent = t.bannerFaltality;
-      faltalitySubtitle.innerHTML = t.subNormal(bird.title, folds);
-      faltalityPoints.textContent = t.pointsNormal(scoreAward);
+  // ---------------------------------------------------------------------------
+  // Per-frame HUD (focus ring, crease needle, wind, target label)
+  // ---------------------------------------------------------------------------
+  const v = new THREE.Vector3();
+  const frame = () => {
+    requestAnimationFrame(frame);
+    if (game.isFoldHolding) {
+      el.creaseNeedle.style.left = `${(game.foldPhase * 100).toFixed(1)}%`;
+      const n = game.foldPending;
+      if (el.creasePips.childElementCount !== n) {
+        el.creasePips.innerHTML = '<i></i>'.repeat(n);
+        el.creaseChain.textContent = `×${n}`;
+        el.creaseHud.classList.toggle('lethal', game.stress + game.previewBurstStress('good') >= 100);
+      }
     }
 
-    faltalityBanner.classList.remove('hidden');
+    // Paper Storm badge: charge while hunting, countdown while the volley runs.
+    const storm = game.storm;
+    el.stormBadge.dataset.state = storm.state;
+    el.stormFill.style.width = `${(storm.charge * 100).toFixed(1)}%`;
+    el.stormLabel.textContent = storm.isActive
+      ? `Storm ×${STORM.scoreMult} · ${Math.max(0, storm.timeLeft).toFixed(1)} s`
+      : storm.isReady ? 'Storm ready!' : 'Paper Storm';
 
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 4200);
-  };
+    const kmh = game.wind.x * 3.6;
+    el.windArrow.style.transform = `rotate(${kmh >= 0 ? 0 : 180}deg) scale(${0.8 + Math.min(1, Math.abs(kmh) / 18) * 0.6})`;
+    el.windVal.textContent = `${Math.abs(kmh).toFixed(0)} km/h`;
 
-  game.onBossSpawn = (_boss: BirdData) => {
-    updateUI();
-    const t = translations[currentLang];
-    faltalityTitle.textContent = t.bossSpawnBanner;
-    faltalitySubtitle.innerHTML = t.bossSpawnSub;
-    faltalityPoints.textContent = 'BOSS EVENT';
-    faltalityBanner.classList.remove('hidden');
-
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 4500);
-
-    bossHud.classList.remove('hidden');
-    bossHpFill.style.width = '100%';
-    bossPhaseBadge.textContent = t.bossPhaseClosed;
-    bossPhaseBadge.style.color = '#ff375f';
-  };
-
-  game.onBossDamage = (_boss: BirdData, hp: number, maxHp: number, isCritical?: boolean) => {
-    updateUI();
-    const t = translations[currentLang];
-    const pct = Math.max(0, Math.round((hp / maxHp) * 100));
-    bossHpFill.style.width = `${pct}%`;
-
-    if (hp === 2) {
-      bossPhaseBadge.textContent = t.bossPhaseUnfolding;
-      bossPhaseBadge.style.color = '#ffd60a';
-      faltalityTitle.textContent = currentLang === 'de' ? '💥 KRITISCHER HIT 1/3: UNFOLD!' : '💥 CRITICAL HIT 1/3: UNFOLD!';
-      faltalitySubtitle.innerHTML = currentLang === 'de'
-        ? 'Ceramic Shield geknackt! iPhone Duo entfaltet sich (BSOD Crash)!'
-        : 'Ceramic Shield breached! iPhone Duo unfolds (BSOD Crash)!';
-      faltalityPoints.textContent = 'STAGE 2: UNFOLDED DUAL-SCREEN';
-    } else if (hp === 1) {
-      bossPhaseBadge.textContent = t.bossPhaseOpen;
-      bossPhaseBadge.style.color = '#ff375f';
-      faltalityTitle.textContent = currentLang === 'de' ? '💥 KRITISCHER HIT 2/3: ZICK-ZACK!' : '💥 CRITICAL HIT 2/3: ZIG-ZAG!';
-      faltalitySubtitle.innerHTML = currentLang === 'de'
-        ? 'Tim Cook ruft an! Boss wechselt in Frantic-Fluchtmodus!'
-        : 'Tim Cook calling! Boss enters Frantic Zig-Zag Mode!';
-      faltalityPoints.textContent = 'STAGE 3: FRANTIC MODE (1% AKKU)';
+    const aiming = game.phase === 'aiming';
+    const lock = aiming ? game.getLockPosition() : null;
+    if (lock) {
+      v.copy(lock).project(game.camera);
+      const onScreen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      // The boss HUD already names the boss; a floating label would collide with it.
+      el.targetLabel.classList.toggle('hidden', !onScreen || !!game.boss);
+      el.targetLabel.textContent = game.getTargetName();
+      el.targetLabel.style.transform = `translate(${x}px, ${y - 70}px) translate(-50%, -100%)`;
     } else {
-      faltalityTitle.textContent = isCritical ? '💥 KRITISCHER TREFFER!' : '⚡ DIREKT-TREFFER!';
-      faltalitySubtitle.innerHTML = currentLang === 'de' ? 'Schaden verursacht!' : 'Damage dealt!';
-      faltalityPoints.textContent = 'DIRECT HIT';
+      el.targetLabel.classList.add('hidden');
     }
-
-    bossHud.classList.remove('hidden');
-    bossHud.classList.add('shake');
-    setTimeout(() => bossHud.classList.remove('shake'), 400);
-
-    faltalityBanner.classList.remove('hidden');
-
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 2200);
+    // Focus ring sits on the marked target, or on the aimed path when nothing is marked.
+    const aimPoint = aiming && game.isCharging ? game.getAimPoint() : null;
+    if (aimPoint) {
+      v.copy(aimPoint).project(game.camera);
+      const onScreen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      el.focusRing.classList.toggle('hidden', !onScreen);
+      if (game.isCharging) {
+        el.focusRing.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+        el.focusOuter.style.transform = `scale(${game.focusScale.toFixed(3)})`;
+        const perfect = game.focusScale <= FOCUS_PERFECT_SCALE;
+        el.focusRing.classList.toggle('perfect', perfect);
+        const acc = 1 - (game.focusScale - 1) / (FOCUS_MAX_SCALE - 1);
+        el.focusLabel.textContent = perfect ? 'NOW!' : `${Math.round(acc * 100)}%`;
+      }
+    } else {
+      el.focusRing.classList.add('hidden');
+    }
   };
+  requestAnimationFrame(frame);
 
-  game.onBossDefeat = (_boss: BirdData) => {
-    updateUI();
-    bossHpFill.style.width = '0%';
-    setTimeout(() => {
-      bossHud.classList.add('hidden');
-    }, 3200);
-    triggerAppleKeynoteLootShower();
-
-    // Normal garden wildlife returns after victory
-    setTimeout(() => {
-      game.birdManager.initFlocks();
+  // ---------------------------------------------------------------------------
+  // Input
+  // ---------------------------------------------------------------------------
+  // Fold button: hold to fold (same as F). Action button: Aim / hold to focus & throw / Skip.
+  const press = (btn: HTMLElement, down: () => void, up: () => void) => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      // Cinematic: input is locked, any button just skips.
+      if (game.director.isActive) { game.director.skip(); updateUI(); return; }
+      try { btn.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+      down();
       updateUI();
-    }, 4500);
+    });
+    btn.addEventListener('pointerup', () => { up(); updateUI(); });
+    btn.addEventListener('pointercancel', () => { up(); updateUI(); });
   };
+  press(el.foldBtn, () => game.beginFoldHold(), () => game.releaseFoldHold());
+  press(el.actionBtn, () => {
+    if (game.phase === 'flying') game.fastResetFlight();
+    else if (game.phase === 'folding') game.enterAimingMode();
+    else game.startChargingShot();
+  }, () => { if (game.isCharging) game.releaseChargeShot(); });
 
-  game.onShieldDeflect = () => {
-    updateUI();
-    const t = translations[currentLang];
-    faltalityTitle.textContent = "🛡️ BLOCKED!";
-    faltalitySubtitle.innerHTML = t.bossShieldDeflect;
-    faltalityPoints.textContent = "CERAMIC SHIELD";
-    faltalityBanner.classList.remove('hidden');
-
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 3500);
-  };
-
-  game.onOverkillCrater = (folds: number) => {
-    updateUI();
-    const t = translations[currentLang];
-    faltalityTitle.textContent = t.bannerOverkill;
-    faltalitySubtitle.innerHTML = t.subCrater;
-    faltalityPoints.textContent = t.pointsCrater(folds);
-    faltalityBanner.classList.remove('hidden');
-
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 3200);
-  };
-
-  game.onFlightEnd = () => {
-    updateUI();
-  };
-
-  game.onFoilUnlocked = () => {
-    sound.playFoilCrinkle(1);
-    const t = translations[currentLang];
-    faltalityTitle.textContent = "🌯 UNLOCKED!";
-    faltalitySubtitle.innerHTML = t.foilUnlockNotification;
-    faltalityPoints.textContent = "+2x MULTIPLIER";
-    faltalityBanner.classList.remove('hidden');
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 4500);
-    updateUI();
-  };
-
-  // Backyard Chaos Interactive Hits (Sneaky Cat, BBQ Grill, Neighbor Car)
-  game.onCatHit = (points: number) => {
-    updateUI();
-    faltalityTitle.textContent = "🐱 SNEAKY CAT BONUS!";
-    faltalitySubtitle.innerHTML = currentLang === 'de' 
-      ? "Nachbarskatze erschreckt! (Keine Sorge, Katze ist wohlauf!)" 
-      : "Startled the neighbor's cat! (Don't worry, cat is totally fine!)";
-    faltalityPoints.textContent = `+${points} PTS`;
-    faltalityBanner.classList.remove('hidden');
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 3200);
-  };
-
-  game.onGrillHit = (points: number) => {
-    updateUI();
-    faltalityTitle.textContent = "🔥 GRILL-VOLLEY!";
-    faltalitySubtitle.innerHTML = currentLang === 'de' 
-      ? "Volltreffer auf den Grill! Steak ist medium-rare!" 
-      : "Direct hit on neighbor's BBQ! Steak is cooked medium-rare!";
-    faltalityPoints.textContent = `+${points} PTS`;
-    faltalityBanner.classList.remove('hidden');
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 3200);
-  };
-
-  game.onCarHit = (points: number) => {
-    updateUI();
-    faltalityTitle.textContent = "🚗 AUTOALARM!";
-    faltalitySubtitle.innerHTML = currentLang === 'de' 
-      ? "Nachbars Limousine getroffen! Alarm heult los!" 
-      : "Hit the neighbor's sedan! Car alarm blaring!";
-    faltalityPoints.textContent = `+${points} PTS`;
-    faltalityBanner.classList.remove('hidden');
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 3200);
-  };
-
-  game.onBoatHit = (points: number) => {
-    updateUI();
-    faltalityTitle.textContent = "⚓ KRABBENKUTTER TREFFER!";
-    faltalitySubtitle.innerHTML = currentLang === 'de'
-      ? "Nebelhorn ertönt! Der Kutterkapitän grüßt mit frischem Fang!"
-      : "Foghorn blares! The boat captain salutes with fresh catch!";
-    faltalityPoints.textContent = `+${points} PTS`;
-    faltalityBanner.classList.remove('hidden');
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 3200);
-  };
-
-  game.onLevelUnlocked = (_levelId: number) => {
-    updateUI();
-    faltalityTitle.textContent = "🏖️ LEVEL 2 FREIGESCHALTET!";
-    faltalitySubtitle.innerHTML = currentLang === 'de'
-      ? "3.000 Punkte erreicht! Klicke oben auf das <b>Level-Pill</b>, um an die <b>Ostsee-Küste 🏖️</b> zu reisen!"
-      : "3,000 points reached! Click the top <b>Level Pill</b> to travel to the <b>Baltic Coast 🏖️</b>!";
-    faltalityPoints.textContent = 'NEUES BIOM ENTSPERRT';
-    faltalityBanner.classList.remove('hidden');
-    if (bannerTimeout) clearTimeout(bannerTimeout);
-    bannerTimeout = window.setTimeout(() => {
-      faltalityBanner.classList.add('hidden');
-    }, 5500);
-  };
-
-  // Active Crease Timing Minigame Callbacks
-  let creaseResultTimer: number | null = null;
-
-  game.onCreaseStart = (data) => {
-    if (creaseResultTimer) {
-      clearTimeout(creaseResultTimer);
-      creaseResultTimer = null;
-    }
-    activeCreaseHud.classList.remove('hidden');
-    creaseRating.classList.add('hidden');
-    creaseRating.className = 'crease-rating hidden';
-
-    // Position the sweetspot
-    const leftPct = (data.sweetspotStart * 100).toFixed(1);
-    const widthPct = ((data.sweetspotEnd - data.sweetspotStart) * 100).toFixed(1);
-    creaseSweetspot.style.left = `${leftPct}%`;
-    creaseSweetspot.style.width = `${widthPct}%`;
-
-    // Reset needle
-    creaseNeedle.style.left = '0%';
-  };
-
-  game.onCreaseProgress = (progress) => {
-    const leftPct = (progress * 100).toFixed(1);
-    creaseNeedle.style.left = `${leftPct}%`;
-  };
-
-  game.onCreaseResult = (quality, perfectCount) => {
-    const t = translations[currentLang];
-    creaseRating.classList.remove('hidden', 'rating-perfect', 'rating-good', 'rating-imperfect');
-
-    if (quality === 'perfect') {
-      creaseRating.classList.add('rating-perfect');
-      creaseRating.textContent = `${t.creasePerfect} [x${perfectCount}]`;
-    } else if (quality === 'good') {
-      creaseRating.classList.add('rating-good');
-      creaseRating.textContent = t.creaseGood;
-    } else {
-      creaseRating.classList.add('rating-imperfect');
-      creaseRating.textContent = t.creaseImperfect;
-    }
-
-    if (creaseResultTimer) clearTimeout(creaseResultTimer);
-    creaseResultTimer = window.setTimeout(() => {
-      activeCreaseHud.classList.add('hidden');
-    }, 700);
-  };
-
-  game.onLevelComplete = (level, stars, score, _isNewRecord, newlyUnlocked) => {
-    openLevelResult(level, stars, score, true, newlyUnlocked);
-  };
-
-  game.onLevelFailed = (level, _reason) => {
-    openLevelResult(level, 0, 0, false);
-  };
-
-  // Bonus hints (#campaign-stars-hint, #campaign-bonus-targets-hint) must NOT be
-  // permanently visible (Point 5). They are hidden by default (CSS) and revealed
-  // only briefly at the start of each level, then fade out after ~5s.
-  let campaignHintTimer: number | null = null;
-  const revealCampaignHints = () => {
-    const hints = [campaignStarsHint, campaignBonusTargetsHint];
-    for (const h of hints) h?.classList.add('hint-visible');
-    if (campaignHintTimer) clearTimeout(campaignHintTimer);
-    campaignHintTimer = window.setTimeout(() => {
-      for (const h of hints) h?.classList.remove('hint-visible');
-    }, 5000);
-  };
-
-  game.onGameModeChange = () => {
-    updateUI();
-    // A (re)entered campaign level is a level start — flash the bonus hints once.
-    revealCampaignHints();
-  };
-
-  game.onSlingshotDrag = (data) => {
-    if (!slingshotDragIndicator) return;
-    if (data.active) {
-      slingshotDragIndicator.classList.remove('hidden');
-      // Clamp to the viewport so the ring + "RELEASE TO LAUNCH!" hint never clip at the
-      // edges (the indicator is centered via translate(-50%,-50%); design.md Req 5).
-      const marginX = 90;  // half ring width + hint pill overhang
-      const marginYTop = 60;
-      const marginYBottom = 110; // extra room for the hint pill below the ring
-      const clampedX = Math.max(marginX, Math.min(window.innerWidth - marginX, data.screenX));
-      const clampedY = Math.max(marginYTop, Math.min(window.innerHeight - marginYBottom, data.screenY));
-      slingshotDragIndicator.style.left = `${clampedX}px`;
-      slingshotDragIndicator.style.top = `${clampedY}px`;
-      if (slingTensionFill) {
-        slingTensionFill.style.height = `${Math.round(data.tension * 100)}%`;
-      }
-      if (slingPowerVal) {
-        slingPowerVal.textContent = `${data.power}%`;
-      }
-      if (slingInstructionHint) {
-        if (data.tension < 0.25) {
-          slingInstructionHint.textContent = currentLang === 'de' ? '⚡ Halten zum Laden...' : '⚡ Hold to Charge...';
-          slingInstructionHint.style.background = 'rgba(0, 0, 0, 0.75)';
-        } else {
-          slingInstructionHint.textContent = currentLang === 'de' ? '🚀 LOSLASSEN ZUM WERFEN!' : '🚀 RELEASE TO LAUNCH!';
-          slingInstructionHint.style.background = 'rgba(255, 59, 48, 0.88)';
-        }
-      }
-      pitchSlider.value = Math.round(data.pitch).toString();
-      pitchVal.textContent = Math.round(data.pitch).toString();
-      powerSlider.value = Math.round(data.power).toString();
-      powerVal.textContent = Math.round(data.power).toString();
-    } else {
-      slingshotDragIndicator.classList.add('hidden');
-    }
-  };
-
-  // Direct Look & Hold-to-Charge Slingshot Pointer Controls
+  // Canvas: drag aims (mouse and touch), the wheel sets power. Presses never start a focus charge.
   const canvas = game.renderer.domElement;
-
+  let drag: { id: number; x: number; y: number } | null = null;
   canvas.addEventListener('pointerdown', (e: PointerEvent) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    if (introActive) return;
-
-    // Fast skip during flight on tap/click!
-    if (game.phase === 'flying') {
-      game.fastResetFlight();
-      updateUI();
+    if (introActive || anyModalOpen()) return;
+    if (game.director.isActive) {
+      if (e.pointerType !== 'mouse') game.director.skip();
       return;
     }
-
-    const isModalOpen = !menuDrawerBackdrop.classList.contains('hidden') ||
-      (keymapModal && !keymapModal.classList.contains('hidden')) ||
-      !pediaModal.classList.contains('hidden') ||
-      !levelSelectModal.classList.contains('hidden') ||
-      !levelResultModal.classList.contains('hidden');
-    if (isModalOpen) return;
-
-    if (game.phase === 'aiming' || game.phase === 'folding') {
-      // Hold-to-Charge is a TOUCH-only control. On a laptop the mouse/trackpad must
-      // not start a charge — throwing is driven by the Space bar (spec
-      // campaign-and-controls-cleanup: single aiming paradigm, mouse free-aim removed).
-      // Touch charge is kept but unverified; needs dedicated iPad testing.
-      if (e.pointerType === 'mouse') return;
-      const started = game.startChargingShot(e.clientX, e.clientY);
-      if (started) {
-        try {
-          canvas.setPointerCapture(e.pointerId);
-        } catch {}
-        updateUI();
-      }
-    }
-  });
-
-  const handlePointerUp = (e: PointerEvent) => {
-    if (game.isCharging) {
-      try {
-        canvas.releasePointerCapture(e.pointerId);
-      } catch {}
-      game.releaseChargeShot();
-      updateUI();
-    }
-  };
-
-  canvas.addEventListener('pointerup', handlePointerUp);
-  canvas.addEventListener('pointercancel', (e: PointerEvent) => {
-    if (game.isCharging) {
-      try {
-        canvas.releasePointerCapture(e.pointerId);
-      } catch {}
-      game.cancelChargingShot();
-      updateUI();
-    }
-  });
-
-  activeCreaseHud.addEventListener('click', () => {
-    if (game.isCreasing) {
-      game.commitCreaseMinigame();
-    }
-  });
-
-  // Button Listeners
-
-  // Fold-O-Meter collapse/expand toggle (Point 1). Default is collapsed (the
-  // 'collapsed' class ships on #fold-tower in index.html). Toggling flips the class;
-  // CSS hides the tier list / archetype / FALT-PEDIA while collapsed. aria-expanded
-  // is kept in sync for accessibility.
-  towerToggleBtn?.addEventListener('click', () => {
-    if (!foldTower) return;
-    const nowCollapsed = foldTower.classList.toggle('collapsed');
-    towerToggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
-  });
-
-  foldBtn.addEventListener('click', () => {
     if (game.phase === 'flying') {
-      game.fastResetFlight();
-      updateUI();
+      if (e.pointerType !== 'mouse') game.fastResetFlight();
       return;
     }
-    if (game.phase === 'aiming') {
-      game.enterFoldingMode();
-      updateUI();
-    } else {
-      game.triggerFoldAction();
-    }
+    if (game.phase !== 'aiming') return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
   });
-
-  actionBtn.addEventListener('click', () => {
-    if (game.phase === 'flying') {
-      game.fastResetFlight();
-      updateUI();
-      return;
-    }
-    if (game.phase === 'folding') {
-      game.enterAimingMode();
-    } else if (game.phase === 'aiming') {
-      game.launchPaper();
-    }
+  canvas.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    game.dragAim(e.clientX - drag.x, e.clientY - drag.y);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
   });
+  const endDrag = (e: PointerEvent) => { if (drag && e.pointerId === drag.id) drag = null; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('wheel', (e: WheelEvent) => {
+    if (game.phase !== 'aiming') return;
+    e.preventDefault();
+    game.adjustPower(e.deltaY < 0 ? 5 : -5);
+  }, { passive: false });
 
-  newSheetBtn?.addEventListener('click', () => {
-    if (game.phase === 'flying') {
-      game.fastResetFlight();
-      updateUI();
-      return;
-    }
-    if (game.gameMode === 'campaign') {
-      game.retryCurrentLevel();
-    } else {
-      game.resetNewSheet();
-    }
-    updateUI();
-  });
-
-  camResetBtn?.addEventListener('click', () => {
-    game.resetCameraLook();
-    updateUI();
-  });
-
-  materialBtn?.addEventListener('click', () => {
+  // Material pill: same as U. Locked: a little nudge instead of a silent no-op.
+  const swapMaterial = () => {
     if (!game.isFoilUnlocked()) {
-      sound.playPaperNoise(0.08, 0.25);
-      materialBtn.classList.add('shake');
-      setTimeout(() => materialBtn.classList.remove('shake'), 400);
+      el.material.classList.remove('nudge');
+      void el.material.offsetWidth;
+      el.material.classList.add('nudge');
       return;
     }
     game.toggleMaterial();
-    updateUI();
-  });
+  };
+  // pointerdown keeps focus off the button, so Space never "clicks" it while aiming.
+  el.material.addEventListener('pointerdown', (e) => e.preventDefault());
+  el.material.addEventListener('click', () => { swapMaterial(); updateUI(); });
 
-  // Slider Listeners
-  //
-  // Secondary touch/assist control (kept by design — see design.md Req 4): on touch
-  // devices without a mouse these sliders are the only fine-tuning path. They are NOT
-  // a second source of truth — they only mirror and write back game.pitchDeg /
-  // game.powerPercent (the same values the mouse Direct-Look/charge and the arrow keys
-  // drive) and keep the trajectory preview in sync. Removing them would degrade mobile.
-  pitchSlider.addEventListener('input', () => {
-    game.pitchDeg = parseFloat(pitchSlider.value);
-    pitchVal.textContent = Math.round(game.pitchDeg).toString();
-    game.paper.updateTrajectory(game.pitchDeg, game.yawDeg, game.powerPercent, game.targetedBird !== null);
-  });
-
-  powerSlider.addEventListener('input', () => {
-    game.powerPercent = parseFloat(powerSlider.value);
-    powerVal.textContent = Math.round(game.powerPercent).toString();
-    game.paper.updateTrajectory(game.pitchDeg, game.yawDeg, game.powerPercent, game.targetedBird !== null);
-  });
-
-  // iAim gag flash: show "iAim: OFF" briefly, then snap back to "ON". A tongue-in-cheek
-  // Apple-satire bit — iAim can never actually be turned off (game.toggleAutoAim is a no-op).
-  let iAimGagTimer: number | undefined;
-  const flashIAimGag = () => {
-    let el = document.getElementById('iaim-gag-flash');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'iaim-gag-flash';
-      el.className = 'iaim-gag-flash';
-      document.body.appendChild(el);
+  let iAimTimer: number | undefined;
+  const flashIAim = () => {
+    let gag = document.getElementById('iaim-gag');
+    if (!gag) {
+      gag = document.createElement('div');
+      gag.id = 'iaim-gag';
+      gag.className = 'iaim-gag';
+      document.body.appendChild(gag);
     }
-    const t = translations[currentLang];
-    el.textContent = t.iAimOff;
-    el.classList.add('visible');
-    if (iAimGagTimer !== undefined) window.clearTimeout(iAimGagTimer);
-    iAimGagTimer = window.setTimeout(() => {
-      el!.textContent = t.iAimOn;
-      iAimGagTimer = window.setTimeout(() => {
-        el!.classList.remove('visible');
-        iAimGagTimer = undefined;
-      }, 500);
+    gag.textContent = 'iAim: OFF';
+    gag.classList.add('visible');
+    window.clearTimeout(iAimTimer);
+    iAimTimer = window.setTimeout(() => {
+      gag!.textContent = 'iAim: ON (it only helps on Perfect Focus, but it knows best)';
+      iAimTimer = window.setTimeout(() => gag!.classList.remove('visible'), 700);
     }, 600);
   };
 
-  // Keyboard Shortcuts:
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       e.preventDefault();
       game.keysPressed[e.code] = true;
       return;
     }
-
-    // Intro Screen starts on Enter or Space
+    // Held modifiers for aiming (W/S power, Shift fine aim).
+    if (['KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'].includes(e.code)) game.keysPressed[e.code] = true;
     if (introActive) {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
         startGame();
-        return;
       }
-    }
-
-    if (e.code === 'KeyM') {
-      e.preventDefault();
-      toggleMenu();
       return;
     }
-
-    if (e.code === 'KeyK') {
-      toggleKeymap();
-      return;
-    }
-
-    if (e.code === 'KeyC') {
-      e.preventDefault();
-      game.resetCameraLook();
-      updateUI();
-      return;
-    }
-
-    if (e.code === 'KeyU') {
-      e.preventDefault();
-      if (!game.isFoilUnlocked()) {
-        sound.playPaperNoise(0.08, 0.25);
-        materialBtn?.classList.add('shake');
-        setTimeout(() => materialBtn?.classList.remove('shake'), 400);
-        return;
+    // Cinematic: input is locked. Space / Enter / Esc skip, everything else waits.
+    if (game.director.isActive && !anyModalOpen()) {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) game.director.skip();
+        updateUI();
+      } else if (e.code === 'KeyM' || e.code === 'KeyK') {
+        toggle(e.code === 'KeyM' ? el.drawer : el.keymapModal);
       }
-      game.toggleMaterial();
-      updateUI();
       return;
     }
-
-    if (e.code === 'KeyB') {
-      e.preventDefault();
-      game.summonBoss();
-      updateUI();
-      return;
-    }
-
-    if (e.code === 'KeyA') {
-      e.preventDefault();
-      if (introActive) return;
-      // iAim gag: pretend to turn iAim off, then snap it right back to ON.
-      // autoAim never actually changes (see FaltalityGame.toggleAutoAim).
-      game.toggleAutoAim();
-      flashIAimGag();
-      return;
-    }
-
-    if (e.code === 'KeyT') {
-      e.preventDefault();
-      cycleTarget(1);
-      return;
-    }
-
     if (e.code === 'Escape') {
-      if (game.phase === 'flying') {
-        game.fastResetFlight();
-        updateUI();
-        return;
-      }
-      if (game.isCharging) {
-        game.resetAimState();
-        updateUI();
-        return;
-      }
-      const hadModalOpen = !menuDrawerBackdrop.classList.contains('hidden') ||
-        (keymapModal && !keymapModal.classList.contains('hidden')) ||
-        !pediaModal.classList.contains('hidden') ||
-        !levelSelectModal.classList.contains('hidden') ||
-        !levelResultModal.classList.contains('hidden');
-      closeMenu();
-      toggleKeymap(false);
-      toggleFaltPedia(false);
-      closeLevelSelect();
-      closeLevelResult();
-      if (!hadModalOpen && game.phase === 'aiming') {
-        game.enterFoldingMode();
-        updateUI();
-      }
-      return;
-    }
-
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (game.phase === 'flying') {
-        game.fastResetFlight();
-        updateUI();
-        return;
-      }
-      if (game.isCreasing) {
-        game.commitCreaseMinigame();
-        return;
-      }
-      if (game.phase === 'folding') {
-        game.enterAimingMode();
-        updateUI();
-      } else if (game.phase === 'aiming') {
-        if (!e.repeat) {
-          game.launchPaper();
-          updateUI();
-        }
-      }
-      return;
-    } else if (e.code === 'KeyF') {
-      e.preventDefault();
-      if (game.phase === 'flying') {
-        game.fastResetFlight();
-        updateUI();
-        return;
-      }
-      if (game.phase === 'aiming') {
-        game.enterFoldingMode();
-        updateUI();
-      } else {
-        game.triggerFoldAction();
-      }
-    } else if (e.code === 'KeyR') {
-      e.preventDefault();
-      if (game.phase === 'flying') {
-        game.fastResetFlight();
-        updateUI();
-        return;
-      }
-      if (game.gameMode === 'campaign') {
-        game.retryCurrentLevel();
-      } else {
-        game.resetNewSheet();
-      }
+      if (anyModalOpen()) { closeAll(); return; }
+      if (game.phase === 'flying') game.fastResetFlight();
+      else if (game.isCharging) game.cancelChargingShot();
+      else if (game.isFoldHolding) game.releaseFoldHold();
+      else if (game.phase === 'aiming') game.enterFoldingMode();
       updateUI();
+      return;
     }
+    if (e.code === 'KeyM') { toggle(el.drawer); return; }
+    if (e.code === 'KeyK') { toggle(el.keymapModal); return; }
+    if (anyModalOpen()) return;
+
+    switch (e.code) {
+      // Space: table → aim view · aim view → hold to focus, release to throw · flight → skip.
+      case 'Space':
+        e.preventDefault();
+        if (e.repeat) return;
+        if (game.phase === 'flying') game.fastResetFlight();
+        else if (game.phase === 'folding') game.enterAimingMode();
+        else game.startChargingShot();
+        break;
+      // F: always "fold". Hold to stack folds on the beat, release to crease (see keyup).
+      case 'KeyF':
+        e.preventDefault();
+        if (e.repeat) return;
+        game.beginFoldHold();
+        break;
+      case 'KeyT':
+        e.preventDefault();
+        if (game.phase === 'folding') game.enterAimingMode();
+        game.cycleTarget(1);
+        break;
+      case 'KeyR':
+        e.preventDefault();
+        game.retryCurrentLevel();
+        break;
+      case 'KeyC':
+        game.resetCameraLook();
+        break;
+      case 'KeyU':
+        swapMaterial();
+        break;
+      case 'KeyA':
+        game.toggleAutoAim();
+        flashIAim();
+        break;
+      case 'KeyB':
+        game.summonBoss();
+        break;
+    }
+    updateUI();
   });
 
   window.addEventListener('keyup', (e: KeyboardEvent) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
-      game.keysPressed[e.code] = false;
+    if (e.code in game.keysPressed) game.keysPressed[e.code] = false;
+    if (e.code === 'KeyF' && game.isFoldHolding) {
+      e.preventDefault();
+      game.releaseFoldHold();
+      updateUI();
     }
     if (e.code === 'Space' && game.isCharging) {
       e.preventDefault();
       game.releaseChargeShot();
       updateUI();
     }
+  });
+
+  // Losing focus mid-hold must not leave a key "stuck": release what is held.
+  window.addEventListener('blur', () => {
+    for (const k of Object.keys(game.keysPressed)) game.keysPressed[k] = false;
+    if (game.isFoldHolding) game.releaseFoldHold();
+    if (game.isCharging) game.cancelChargingShot();
+    updateUI();
   });
 
   updateUI();

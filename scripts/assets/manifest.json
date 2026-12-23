@@ -1,0 +1,156 @@
+{
+  "_doc": "Hero assets built from code. budget = triangle limit (finish step fails above it). preview = camera/pose for render_preview.py (pose angles in degrees, Blender axes).",
+  "optimize": {
+    "_doc": "gltf-transform optimize flags. Authored assets keep their node tree (no flatten/join/instancing/palette) so named sub-meshes stay animatable. --prune-attributes false keeps the authored screen UVs (stage_screen, screen_left/right): optimize would drop them because ft_screen has no texture. bmesh geometry only carries UVs where a model asks for them. Imports get --texture-size per asset, plus --flatten/--join false with --split-lid or --keep-nodes.",
+    "authored": ["--compress", "draco", "--texture-compress", "webp", "--texture-size", "1024",
+                 "--flatten", "false", "--join", "false", "--instance", "false",
+                 "--palette", "false", "--simplify", "false",
+                 "--prune-attributes", "false"],
+    "import": ["--compress", "draco", "--texture-compress", "webp", "--simplify", "false"]
+  },
+  "assets": [
+    {
+      "name": "iphone_duo",
+      "script": "models/iphone_duo.py",
+      "budget": 15000,
+      "preview": { "yaw": -28, "pitch": 12, "zoom": 1.05, "pose": { "half_left": [0, 0, -24], "half_right": [0, 0, 24] } }
+    },
+    {
+      "name": "iphone_duo_back",
+      "previewOf": "iphone_duo",
+      "preview": { "yaw": 155, "pitch": 14, "zoom": 1.2 }
+    },
+    {
+      "name": "apple_park_ring",
+      "script": "models/apple_park_ring.py",
+      "budget": 45000,
+      "preview": { "yaw": -20, "pitch": 24, "zoom": 1.25 }
+    },
+    {
+      "name": "keynote_stage",
+      "script": "models/keynote_stage.py",
+      "budget": 15000,
+      "preview": { "yaw": -24, "pitch": 16, "zoom": 1.05 }
+    },
+    {
+      "name": "skyline_kit",
+      "script": "models/skyline_kit.py",
+      "budget": 30000,
+      "preview": { "yaw": -18, "pitch": 12, "zoom": 1.7 }
+    },
+    {
+      "name": "folding_table",
+      "script": "models/folding_table.py",
+      "budget": 8000,
+      "preview": { "yaw": -32, "pitch": 24, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_crane",
+      "script": "models/bird_crane.py",
+      "budget": 150,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_pigeon",
+      "script": "models/bird_pigeon.py",
+      "budget": 150,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_seagull",
+      "script": "models/bird_seagull.py",
+      "budget": 150,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "bird_swarm",
+      "script": "models/bird_swarm.py",
+      "budget": 60,
+      "preview": { "yaw": -30, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "courier_drone",
+      "script": "models/courier_drone.py",
+      "budget": 8000,
+      "preview": { "yaw": -30, "pitch": 20, "zoom": 1.0 }
+    },
+    {
+      "name": "t1_gate_facade",
+      "script": "models/t1_gate_facade.py",
+      "budget": 30000,
+      "preview": { "yaw": -26, "pitch": 10, "zoom": 1.15 }
+    },
+    {
+      "name": "t1_control_tower",
+      "script": "models/t1_control_tower.py",
+      "budget": 15000,
+      "preview": { "yaw": -28, "pitch": 10, "zoom": 1.1 }
+    },
+    {
+      "name": "t1_deck_railing",
+      "script": "models/t1_deck_railing.py",
+      "budget": 8000,
+      "preview": { "yaw": -28, "pitch": 18, "zoom": 1.0 }
+    },
+    {
+      "name": "t1_runway_lights",
+      "script": "models/t1_runway_lights.py",
+      "budget": 6000,
+      "preview": { "yaw": -28, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "t1_suitcase_kit",
+      "script": "models/t1_suitcase_kit.py",
+      "budget": 9000,
+      "preview": { "yaw": -30, "pitch": 20, "zoom": 1.0 }
+    },
+    {
+      "name": "t1_pushback_tug",
+      "script": "models/t1_pushback_tug.py",
+      "budget": 10000,
+      "preview": { "yaw": -30, "pitch": 18, "zoom": 1.0 }
+    },
+    {
+      "name": "hl_office_shell",
+      "script": "models/hl_office_shell.py",
+      "budget": 20000,
+      "preview": { "yaw": -28, "pitch": 22, "zoom": 1.1 }
+    },
+    {
+      "name": "hl_desk_kit",
+      "script": "models/hl_desk_kit.py",
+      "budget": 15000,
+      "preview": { "yaw": -32, "pitch": 22, "zoom": 1.0 }
+    },
+    {
+      "name": "hl_whiteboard",
+      "script": "models/hl_whiteboard.py",
+      "budget": 20000,
+      "preview": { "yaw": -18, "pitch": 10, "zoom": 1.0 }
+    },
+    {
+      "name": "hl_holo_projector",
+      "script": "models/hl_holo_projector.py",
+      "budget": 8000,
+      "preview": { "yaw": -28, "pitch": 18, "zoom": 1.0 }
+    },
+    {
+      "name": "cl_server_rack",
+      "script": "models/cl_server_rack.py",
+      "budget": 12000,
+      "preview": { "yaw": -32, "pitch": 14, "zoom": 1.0 }
+    },
+    {
+      "name": "cl_cooling_pod",
+      "script": "models/cl_cooling_pod.py",
+      "budget": 12000,
+      "preview": { "yaw": -28, "pitch": 16, "zoom": 1.0 }
+    },
+    {
+      "name": "cl_cloud_island",
+      "script": "models/cl_cloud_island.py",
+      "budget": 20000,
+      "preview": { "yaw": -24, "pitch": 20, "zoom": 1.1 }
+    }
+  ]
+}

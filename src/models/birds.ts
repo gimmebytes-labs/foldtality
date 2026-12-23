@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sound } from '../sound';
-import { createToonMaterial } from '../materials';
-import { modelLoader } from '../assetLoader';
+import { createStylizedMaterial, boostRim } from '../materials';
+import { ASSETS, modelLoader } from '../assetLoader';
 import { IPhoneDuoModel } from './iphoneDuo';
 import type { LevelSpawnConfig } from '../levels';
 
@@ -12,6 +12,8 @@ export interface BirdData {
   type: BirdType;
   baseAltitude: number;
   speed: number;
+  /** Turn around at ±patrol m instead of wrapping at ±65 m (keeps Level 1 birds in view). */
+  patrol?: number;
   wingAngle: number;
   wingSpeed: number;
   leftWing: THREE.Object3D;
@@ -28,6 +30,8 @@ export interface BirdData {
   health?: number;
   maxHealth?: number;
   bossPhase?: 'closed' | 'unfolding' | 'unfolded' | 'defeated';
+  /** Courier drone parts (filled in once its GLB has loaded). */
+  drone?: { rotors: THREE.Object3D[]; parcel?: THREE.Object3D };
 }
 
 export class BirdManager {
@@ -35,9 +39,13 @@ export class BirdManager {
   private scene: THREE.Scene;
   private paperShreds: THREE.Group[] = [];
   private chirpTimer: number = 2.0;
+  /** Bumped on every level load so delayed respawns from a previous level are dropped. */
+  private generation = 0;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+    // Warm the cache so the first spawns swap their placeholder within a frame or two.
+    for (const url of Object.values(ASSETS.birds)) modelLoader.loadShared(url).catch(() => undefined);
   }
 
   // Spawn initial flocks clearly visible across the garden sky!
@@ -59,7 +67,7 @@ export class BirdManager {
     // 4. Origami Stealth Flieger humming at top altitude (26m - 32m altitude)
     this.spawnBird('drone', 27.0, 5, -20);
 
-    // 5. COMMERCIAL AIRLINERS: Two Faltality Airlines jets cruising majestically!
+    // 5. COMMERCIAL AIRLINERS: Two Foldtality Airlines jets cruising majestically!
     this.spawnBird('airplane', 18.5, -15, -19);
     this.spawnBird('airplane', 24.0, 20, -22);
 
@@ -67,31 +75,9 @@ export class BirdManager {
     // It is an exclusive Endgame easter egg that only enters orbit once the player reaches 11+ folds!
   }
 
-  // Spawn maritime flocks for Level 2: Ostsee-Küste
-  public loadCoastFlocks() {
-    this.clearAllBirds();
-
-    // 1. Low-skimming coastal seagulls diving over waves (3.5m - 6.5m altitude)
-    this.spawnBird('seagull', 4.5, -14, -12);
-    this.spawnBird('seagull', 5.8, 12, -14);
-    this.spawnBird('seagull', 6.2, -4, -11);
-
-    // 2. High-circling seagulls in thermal updrafts (9m - 16m altitude)
-    this.spawnBird('seagull', 10.5, -18, -17);
-    this.spawnBird('seagull', 13.0, 22, -16);
-    this.spawnBird('seagull', 15.8, 0, -20);
-
-    // 3. Pier pigeons pecking near wooden pilings
-    this.spawnBird('pigeon', 3.6, 8, -9);
-
-    // 4. Beach advertising prop aircraft
-    const bannerPlane = this.spawnBird('airplane', 18.5, -16, -21);
-    bannerPlane.title = 'Faltality Küsten-Flieger';
-    bannerPlane.speed = 4.2;
-  }
-
   // Clear all birds from the 3D scene
   public clearAllBirds() {
+    this.generation++;
     for (let i = this.birds.length - 1; i >= 0; i--) {
       this.scene.remove(this.birds[i].mesh);
     }
@@ -106,6 +92,7 @@ export class BirdManager {
       if (sp.speed) {
         bird.speed = sp.speed;
       }
+      if (sp.patrol) bird.patrol = sp.patrol;
     }
   }
 
@@ -133,7 +120,7 @@ export class BirdManager {
     this.evacuateAirspaceForBoss();
     const existing = this.birds.find(b => b.type === 'iphone_duo' && b.alive);
     if (existing) return existing;
-    return this.spawnBird('iphone_duo', 18.0, 0, -16.0);
+    return this.spawnBird('iphone_duo', 14.5, 0, -16.0);
   }
 
   // Remove the satellite when player resets paper back to 0 folds
@@ -156,44 +143,45 @@ export class BirdManager {
     let health: number | undefined;
     let maxHealth: number | undefined;
     let bossPhase: 'closed' | 'unfolding' | 'unfolded' | 'defeated' | undefined;
+    let drone: { rotors: THREE.Object3D[]; parcel?: THREE.Object3D } | undefined;
     let radius = 1.4;
     let speed = 4.5;
     let scoreValue = 100;
-    let title = 'Origami-Taube';
+    let title = 'Origami Pigeon';
 
     if (type === 'goose') {
-      const parts = this.createOrigamiCrane();
+      const parts = this.createOrigamiModel(ASSETS.birds.crane);
       group.add(parts.bodyGroup);
       leftWing = parts.leftWing;
       rightWing = parts.rightWing;
       head = parts.head;
-      group.scale.set(1.9, 1.9, 1.9);
+      group.scale.set(2.2, 2.2, 2.2);
       radius = 1.8;
       speed = 6.0 + Math.random() * 2.0;
       scoreValue = 250;
-      title = 'Japanischer Origami-Kranich';
+      title = '🕊️ Origami Crane';
     } else if (type === 'pigeon') {
-      const parts = this.createOrigamiPigeon();
+      const parts = this.createOrigamiModel(ASSETS.birds.pigeon, 0xa9b4bd);
       group.add(parts.bodyGroup);
       leftWing = parts.leftWing;
       rightWing = parts.rightWing;
       head = parts.head;
-      group.scale.set(1.6, 1.6, 1.6);
+      group.scale.set(1.75, 1.75, 1.75);
       radius = 1.3;
       speed = 4.5 + Math.random() * 1.5;
       scoreValue = 100;
-      title = 'Origami-Stadttaube';
+      title = '🐦 Origami Pigeon';
     } else if (type === 'seagull') {
-      const parts = this.createOrigamiSeagull();
+      const parts = this.createOrigamiModel(ASSETS.birds.seagull);
       group.add(parts.bodyGroup);
       leftWing = parts.leftWing;
       rightWing = parts.rightWing;
       head = parts.head;
-      group.scale.set(1.8, 1.8, 1.8);
+      group.scale.set(2.0, 2.0, 2.0);
       radius = 1.8;
       speed = 7.5 + Math.random() * 2.5;
       scoreValue = 400;
-      title = 'Origami-Küstenseemöwe';
+      title = '🪽 Origami Seagull';
     } else if (type === 'airplane') {
       const parts = this.createOrigamiAirplane();
       group.add(parts.bodyGroup);
@@ -204,7 +192,7 @@ export class BirdManager {
       radius = 4.2;
       speed = 8.5;
       scoreValue = 2500;
-      title = '✈️ Faltality Airlines Flug FL-404';
+      title = '✈️ Foldtality Airlines FL-404';
     } else if (type === 'satellite') {
       const parts = this.createOrigamiSatellite();
       group.add(parts.bodyGroup);
@@ -216,34 +204,35 @@ export class BirdManager {
       radius = 5.5; // Very generous target radius
       speed = 3.6;
       scoreValue = 10000;
-      title = '🛰️ Tim Cook Keynote-Satellit (iSat One)';
+      title = '🛰️ Keynote Satellite (iSat One)';
     } else if (type === 'iphone_duo') {
       const phone = new IPhoneDuoModel();
-      group.add(phone.rootGroup);
+      group.add(phone.rootGroup, phone.overlay);
       iphoneDuoModel = phone;
       leftWing = phone.leftHalf;
       rightWing = phone.rightHalf;
       head = phone.hingeMesh;
-      group.scale.set(7.5, 7.5, 7.5); // TITANIC KEYNOTE FLAGSHIP!
-      radius = 8.5; // Massive target radius for epic gameplay
+      group.scale.set(6.2, 6.2, 6.2); // Keynote-flagship sized boss
+      radius = 6.5; // Large but no longer impossible to miss
       speed = 3.6; // Majestic, menacing cruise
       scoreValue = 25000;
       title = '📱 Apple iPhone Duo (Titanium Hinge)';
-      health = 3;
-      maxHealth = 3;
+      health = 12;
+      maxHealth = 12;
       bossPhase = 'closed';
     } else {
-      // High-End Origami Drone / Stealth Dart
-      const parts = this.createOrigamiStealthDart();
+      // Toy courier quadcopter: rotors spin, the parcel drops on a hit.
+      const parts = this.createOrigamiModel(ASSETS.birds.courierDrone, 0xe8735d);
       group.add(parts.bodyGroup);
       leftWing = parts.leftWing;
       rightWing = parts.rightWing;
       head = parts.head;
-      group.scale.set(2.2, 2.2, 2.2);
+      drone = parts;
+      group.scale.set(2.4, 2.4, 2.4);
       radius = 2.2;
       speed = 9.5;
       scoreValue = 1000;
-      title = 'iFold Origami Stealth Dart';
+      title = '🛸 Courier Drone';
     }
 
     const x = startX !== undefined ? startX : (Math.random() > 0.5 ? -55 : 55);
@@ -257,6 +246,8 @@ export class BirdManager {
       group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
 
+    // Targets get a strong rim so they read against any sky.
+    boostRim(group);
     this.scene.add(group);
 
     const bird: BirdData = {
@@ -278,7 +269,8 @@ export class BirdManager {
       iphoneDuoModel,
       health,
       maxHealth,
-      bossPhase
+      bossPhase,
+      drone
     };
 
     this.birds.push(bird);
@@ -301,236 +293,62 @@ export class BirdManager {
     return geo;
   }
 
-  // 1. Japanese Origami Crane (Orizuru)
-  private createOrigamiCrane() {
+  /**
+   * Origami bird / courier drone from its bpy GLB (scripts/assets/models/). The returned pivot
+   * groups are stable: the GLB's `wing_l` / `wing_r` / `head` nodes are re-parented into them
+   * once the model arrives, so the flap code can hold on to them from the first frame.
+   * Until then (and if the load fails) a small folded paper dart stands in.
+   */
+  private createOrigamiModel(url: string, tint = 0xf7f0e4) {
     const bodyGroup = new THREE.Group();
-    const whiteMat = createToonMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-    const orangeMat = createToonMaterial({ color: 0xff9f43 });
-    const darkMat = createToonMaterial({ color: 0x222222 });
+    const leftWing = new THREE.Group();
+    const rightWing = new THREE.Group();
+    const head = new THREE.Group();
+    const rotors: THREE.Object3D[] = [];
+    const parts = { bodyGroup, leftWing, rightWing, head, rotors, parcel: undefined as THREE.Object3D | undefined };
 
-    // Plump egg-shaped Goose Body (Untitled Goose Game inspired)
-    const bodyGeo = new THREE.SphereGeometry(0.55, 10, 8);
-    bodyGeo.scale(0.8, 0.75, 1.25);
-    const body = new THREE.Mesh(bodyGeo, whiteMat);
-    body.castShadow = true;
-    bodyGroup.add(body);
+    const placeholder = new THREE.Mesh(
+      this.createFoldedFacetGeo(
+        [[0, 0.12, 0.1], [0, -0.08, 0.1], [0, 0, 0.6], [0, 0.04, -0.5], [-0.7, 0.06, -0.3], [0.7, 0.06, -0.3]],
+        [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]]
+      ),
+      createStylizedMaterial({ color: tint, side: THREE.DoubleSide, flatShading: true })
+    );
+    bodyGroup.add(placeholder, leftWing, rightWing, head);
 
-    // Pointy little tail feathers
-    const tailGeo = new THREE.ConeGeometry(0.2, 0.5, 6);
-    tailGeo.rotateX(-Math.PI * 0.65);
-    tailGeo.translate(0, 0.15, -0.65);
-    const tail = new THREE.Mesh(tailGeo, whiteMat);
-    bodyGroup.add(tail);
+    modelLoader.swapIn(bodyGroup, url, (model) => {
+      const mount = (name: string, pivot: THREE.Group) => {
+        const node = model.getObjectByName(name);
+        if (!node || !node.parent) return;
+        pivot.position.copy(node.position);
+        pivot.quaternion.copy(node.quaternion);
+        node.parent.add(pivot);
+        node.position.set(0, 0, 0);
+        node.quaternion.identity();
+        pivot.add(node);
+      };
+      mount('wing_l', leftWing);
+      mount('wing_r', rightWing);
+      mount('head', head);
+      for (let i = 0; i < 4; i++) {
+        const r = model.getObjectByName(`rotor_${i}`);
+        if (r) rotors.push(r);
+      }
+      parts.parcel = model.getObjectByName('parcel');
+      boostRim(model);
+    }, [placeholder]);
 
-    // Orange webbed feet trailing behind
-    for (const side of [-0.2, 0.2]) {
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.35), orangeMat);
-      foot.position.set(side, -0.3, -0.6);
-      bodyGroup.add(foot);
-    }
-
-    // Upright graceful neck and head
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.2, 0.5);
-
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.65, 8), whiteMat);
-    neck.position.set(0, 0.35, 0.12);
-    neck.rotation.x = Math.PI * 0.15;
-    headGroup.add(neck);
-
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), whiteMat);
-    headMesh.position.set(0, 0.68, 0.25);
-    headGroup.add(headMesh);
-
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 6), orangeMat);
-    beak.rotation.x = Math.PI * 0.5;
-    beak.position.set(0, 0.65, 0.5);
-    headGroup.add(beak);
-
-    for (const s of [-0.14, 0.14]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 4, 4), darkMat);
-      eye.position.set(s, 0.72, 0.3);
-      headGroup.add(eye);
-    }
-    bodyGroup.add(headGroup);
-
-    // Wings
-    const leftWingGroup = new THREE.Group();
-    leftWingGroup.position.set(-0.35, 0.15, 0.1);
-    const lWingMain = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.45), whiteMat);
-    lWingMain.position.set(-0.6, 0, 0);
-    const lWingTip = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.35), whiteMat);
-    lWingTip.position.set(-1.4, 0.05, -0.05);
-    lWingTip.rotation.y = -0.15;
-    leftWingGroup.add(lWingMain, lWingTip);
-
-    const rightWingGroup = new THREE.Group();
-    rightWingGroup.position.set(0.35, 0.15, 0.1);
-    const rWingMain = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.45), whiteMat);
-    rWingMain.position.set(0.6, 0, 0);
-    const rWingTip = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.35), whiteMat);
-    rWingTip.position.set(1.4, 0.05, -0.05);
-    rWingTip.rotation.y = 0.15;
-    rightWingGroup.add(rWingMain, rWingTip);
-
-    bodyGroup.add(leftWingGroup, rightWingGroup);
-
-    return { bodyGroup, leftWing: leftWingGroup, rightWing: rightWingGroup, head: headGroup };
+    return parts;
   }
 
-  private createOrigamiPigeon() {
-    const bodyGroup = new THREE.Group();
-    const slateMat = createToonMaterial({ color: 0x718093 });
-    const darkMat = createToonMaterial({ color: 0x2f3640 });
-    const tealMat = createToonMaterial({ color: 0x10ac84 });
-    const pinkMat = createToonMaterial({ color: 0xff7675 });
-
-    const bodyGeo = new THREE.SphereGeometry(0.42, 8, 8);
-    bodyGeo.scale(0.85, 0.9, 1.2);
-    const body = new THREE.Mesh(bodyGeo, slateMat);
-    body.castShadow = true;
-    bodyGroup.add(body);
-
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 0.5), darkMat);
-    tail.position.set(0, 0.1, -0.55);
-    tail.rotation.x = -0.2;
-    bodyGroup.add(tail);
-
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.15, 0.35);
-
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.3, 8), tealMat);
-    neck.position.set(0, 0.15, 0.08);
-    neck.rotation.x = 0.2;
-    headGroup.add(neck);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), slateMat);
-    head.position.set(0, 0.32, 0.15);
-    headGroup.add(head);
-
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), pinkMat);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0.3, 0.32);
-    headGroup.add(beak);
-    bodyGroup.add(headGroup);
-
-    const leftWingGroup = new THREE.Group();
-    leftWingGroup.position.set(-0.3, 0.1, 0.05);
-    const lWing = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.4), darkMat);
-    lWing.position.set(-0.45, 0, 0);
-    leftWingGroup.add(lWing);
-
-    const rightWingGroup = new THREE.Group();
-    rightWingGroup.position.set(0.3, 0.1, 0.05);
-    const rWing = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.4), darkMat);
-    rWing.position.set(0.45, 0, 0);
-    rightWingGroup.add(rWing);
-
-    bodyGroup.add(leftWingGroup, rightWingGroup);
-
-    return { bodyGroup, leftWing: leftWingGroup, rightWing: rightWingGroup, head: headGroup };
-  }
-
-  private createOrigamiSeagull() {
-    const bodyGroup = new THREE.Group();
-    const whiteMat = createToonMaterial({ color: 0xffffff });
-    const grayMat = createToonMaterial({ color: 0xbdc3c7 });
-    const blackMat = createToonMaterial({ color: 0x2d3436 });
-    const yellowMat = createToonMaterial({ color: 0xf1c40f });
-    const redMat = createToonMaterial({ color: 0xe74c3c });
-
-    const bodyGeo = new THREE.ConeGeometry(0.35, 1.4, 8);
-    bodyGeo.rotateX(Math.PI / 2);
-    const body = new THREE.Mesh(bodyGeo, whiteMat);
-    body.castShadow = true;
-    bodyGroup.add(body);
-
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.1, 0.65);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), whiteMat);
-    headGroup.add(head);
-
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 6), yellowMat);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, -0.03, 0.25);
-    headGroup.add(beak);
-
-    const redSpot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 4, 4), redMat);
-    redSpot.position.set(0, -0.06, 0.3);
-    headGroup.add(redSpot);
-    bodyGroup.add(headGroup);
-
-    const leftWingGroup = new THREE.Group();
-    leftWingGroup.position.set(-0.25, 0.08, 0.15);
-    const lWingInner = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.35), grayMat);
-    lWingInner.position.set(-0.5, 0, 0);
-    const lWingTip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.03, 0.25), blackMat);
-    lWingTip.position.set(-1.25, 0.04, -0.05);
-    leftWingGroup.add(lWingInner, lWingTip);
-
-    const rightWingGroup = new THREE.Group();
-    rightWingGroup.position.set(0.25, 0.08, 0.15);
-    const rWingInner = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.35), grayMat);
-    rWingInner.position.set(0.5, 0, 0);
-    const rWingTip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.03, 0.25), blackMat);
-    rWingTip.position.set(1.25, 0.04, -0.05);
-    rightWingGroup.add(rWingInner, rWingTip);
-
-    bodyGroup.add(leftWingGroup, rightWingGroup);
-
-    return { bodyGroup, leftWing: leftWingGroup, rightWing: rightWingGroup, head: headGroup };
-  }
-
-  private createOrigamiStealthDart() {
-    const bodyGroup = new THREE.Group();
-    const stealthMat = new THREE.MeshStandardMaterial({
-      color: 0x1e272e, roughness: 0.3, metalness: 0.2, flatShading: true, side: THREE.DoubleSide
-    });
-    const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x00d2d3, side: THREE.DoubleSide });
-
-    const bodyVerts = [
-      [0, 0.2, 0.2], [0, -0.15, 0.2], [0, 0.0, 1.4], [0, 0.1, -0.8], [0.35, 0.0, -0.2], [-0.35, 0.0, -0.2]
-    ];
-    const bodyIndices = [
-      [0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2],
-      [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]
-    ];
-    const body = new THREE.Mesh(this.createFoldedFacetGeo(bodyVerts, bodyIndices), stealthMat);
-    bodyGroup.add(body);
-
-    const canopyVerts = [[0, 0.32, 0.25], [0, 0.05, 0.8], [0, 0.1, -0.2], [0.12, 0.1, 0.1], [-0.12, 0.1, 0.1]];
-    const canopyIndices = [[0, 1, 3], [0, 4, 1], [0, 3, 2], [0, 2, 4]];
-    const canopy = new THREE.Mesh(this.createFoldedFacetGeo(canopyVerts, canopyIndices), cyanGlow);
-    bodyGroup.add(canopy);
-
-    const leftWingGroup = new THREE.Group();
-    leftWingGroup.position.set(-0.35, 0.0, -0.1);
-    const lWingVerts = [[0, 0, 0.8], [0, 0, -0.6], [-1.8, 0.1, -0.7], [-1.2, 0.25, -0.6]];
-    const lWingIndices = [[0, 2, 1], [2, 3, 1]];
-    const lWingMesh = new THREE.Mesh(this.createFoldedFacetGeo(lWingVerts, lWingIndices), stealthMat);
-    leftWingGroup.add(lWingMesh);
-
-    const rightWingGroup = new THREE.Group();
-    rightWingGroup.position.set(0.35, 0.0, -0.1);
-    const rWingVerts = [[0, 0, 0.8], [0, 0, -0.6], [1.8, 0.1, -0.7], [1.2, 0.25, -0.6]];
-    const rWingIndices = [[0, 1, 2], [2, 1, 3]];
-    const rWingMesh = new THREE.Mesh(this.createFoldedFacetGeo(rWingVerts, rWingIndices), stealthMat);
-    rightWingGroup.add(rWingMesh);
-
-    bodyGroup.add(leftWingGroup, rightWingGroup);
-
-    return { bodyGroup, leftWing: leftWingGroup, rightWing: rightWingGroup, head: canopy };
-  }
-
-  // 5. Origami Commercial Airliner (Faltality Airlines FL-404)
+  // 5. Origami Commercial Airliner (Foldtality Airlines FL-404)
   private createOrigamiAirplane() {
     const bodyGroup = new THREE.Group();
     const leftWingGroup = new THREE.Group();
     const rightWingGroup = new THREE.Group();
     const nose = new THREE.Group();
 
-    modelLoader.load('/models/airplane.glb').then((plane) => {
+    modelLoader.load(ASSETS.props.fl404_airliner).then((plane) => {
       const box = new THREE.Box3().setFromObject(plane);
       const size = new THREE.Vector3();
       box.getSize(size);
@@ -539,21 +357,22 @@ export class BirdManager {
       plane.scale.set(s, s, s);
       const center = box.getCenter(new THREE.Vector3());
       plane.position.set(-center.x * s, -center.y * s, -center.z * s);
-      // Face forward (+Z) aligned with flight direction, upright with horizontal wings
-      plane.rotation.y = Math.PI;
+      // The fal.ai airliner already faces +Z (flight direction), wings horizontal.
+      boostRim(plane);
       bodyGroup.add(plane);
     }).catch(() => {
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.35, 4, 8), createToonMaterial({ color: 0xffffff }));
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.35, 4, 8), createStylizedMaterial({ color: 0xffffff }));
       cyl.rotation.x = Math.PI / 2;
       bodyGroup.add(cyl);
     });
 
-    const trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+    // Contrails: soft, widening ribbons that fade in behind the engines and dissolve.
     for (const xOff of [-1.1, 1.1]) {
-      const trailGeo = new THREE.CylinderGeometry(0.08, 0.02, 8.5, 4);
-      trailGeo.rotateX(Math.PI / 2);
-      trailGeo.translate(xOff, -0.22, -4.5);
-      bodyGroup.add(new THREE.Mesh(trailGeo, trailMat));
+      const trail = new THREE.Mesh(contrailGeometry(), contrailMaterial());
+      trail.position.set(xOff, -0.22, -0.9);
+      trail.renderOrder = 3;
+      trail.name = 'contrail';
+      bodyGroup.add(trail);
     }
 
     return { bodyGroup, leftWing: leftWingGroup, rightWing: rightWingGroup, head: nose };
@@ -862,7 +681,7 @@ export class BirdManager {
   // Giant Origami parachute
   public attachParachute(bird: BirdData) {
     const chuteGroup = new THREE.Group();
-    const clothMat = createToonMaterial({
+    const clothMat = createStylizedMaterial({
       color: bird.type === 'iphone_duo' ? 0xff2d55 : (bird.type === 'satellite' ? 0xf1c40f : (bird.type === 'airplane' ? 0x0984e3 : (bird.type === 'goose' ? 0xff4757 : (bird.type === 'drone' ? 0x00d2d3 : 0x2ed573)))),
       side: THREE.DoubleSide
     });
@@ -896,55 +715,22 @@ export class BirdManager {
     if (!bird.alive) return false;
 
     if (bird.type === 'iphone_duo') {
-      const isCritical = damage >= 2;
-      if (!isCritical) {
-        // Non-critical throw deflected by Ceramic Shield!
-        bird.iphoneDuoModel?.triggerDamageFlash();
-        sound.playFoilClang();
+      // Phase rules (shields, weak spot, rays) live in BossController. Here we only
+      // apply the final damage number and run the defeat sequence.
+      const hp = Math.max(0, (bird.health ?? 12) - Math.max(0, damage));
+      bird.health = hp;
+      bird.iphoneDuoModel?.triggerDamageFlash();
+      if (hp > 0) {
+        this.spawnPaperExplosion(bird.mesh.position, bird.type);
         return false;
       }
-
-      // Critical Hit!
-      const currentHp = bird.health ?? 3;
-      if (currentHp > 1) {
-        bird.health = currentHp - 1;
-        bird.iphoneDuoModel?.triggerDamageFlash();
-
-        if (bird.health === 2) {
-          // Hit 1: TRIGGER THE UNFOLD MODE! Hinge opens to flat 180° dual-screen!
-          bird.bossPhase = 'unfolded';
-          if (bird.iphoneDuoModel) {
-            bird.iphoneDuoModel.targetFoldAngle = 0; // FULL 180° UNFOLD!
-            bird.iphoneDuoModel.triggerCrashScreen();
-          }
-          sound.playHingeMechanical();
-          sound.playAppleErrorAlert();
-        } else if (bird.health === 1) {
-          // Hit 2: Frantic Mode! Boss accelerates into Zick-Zack with Tim Cook calling
-          bird.bossPhase = 'unfolded';
-          if (bird.iphoneDuoModel) {
-            bird.iphoneDuoModel.targetFoldAngle = 0;
-            bird.iphoneDuoModel.triggerPanicScreen();
-          }
-          bird.speed = (bird.speed > 0 ? 1 : -1) * 5.4;
-          sound.playHingeMechanical();
-          sound.playMacStartupChime();
-        }
-
-        this.spawnPaperExplosion(bird.mesh.position, bird.type);
-        return false; // Multi-phase boss still alive
-      }
-
-      // Final fatal 3rd critical hit!
-      bird.health = 0;
       bird.alive = false;
       bird.bossPhase = 'defeated';
       if (bird.iphoneDuoModel) {
-        bird.iphoneDuoModel.targetFoldAngle = -Math.PI * 0.25; // Hinge breaks backwards!
+        bird.iphoneDuoModel.targetFoldAngle = -Math.PI * 0.25; // Hinge snaps backwards
       }
-      bird.hitVelocity.copy(impactVelocity).multiplyScalar(0.25);
-      bird.hitVelocity.y = 5.0;
-
+      bird.hitVelocity.copy(impactVelocity).multiplyScalar(0.12);
+      bird.hitVelocity.y = 3.0;
       sound.playBossVictoryFanfare();
       this.spawnPaperExplosion(bird.mesh.position, bird.type);
       this.attachParachute(bird);
@@ -970,7 +756,19 @@ export class BirdManager {
 
     this.spawnPaperExplosion(bird.mesh.position, bird.type);
     this.attachParachute(bird);
+    if (bird.drone?.parcel) this.dropParcel(bird.drone.parcel, bird.hitVelocity);
     return true;
+  }
+
+  /** Hit gag: the courier loses its parcel, which tumbles down on its own (then vanishes). */
+  private dropParcel(parcel: THREE.Object3D, hitVelocity: THREE.Vector3) {
+    const group = new THREE.Group();
+    this.scene.add(group);
+    group.attach(parcel);
+    const vel = new THREE.Vector3(hitVelocity.x * 0.4, 1.5, hitVelocity.z * 0.4 + 1.2);
+    const rotVel = new THREE.Vector3(2.2, 3.1, 1.4);
+    group.userData = { shreds: [{ mesh: parcel, vel, rotVel }], age: 0, maxAge: 3.5, isSatellite: false };
+    this.paperShreds.push(group);
   }
 
   public update(delta: number) {
@@ -1018,35 +816,8 @@ export class BirdManager {
             bird.speed = Math.abs(bird.speed);
           }
         } else if (bird.type === 'iphone_duo') {
-          // Update 3D foldable model animation
+          // Movement and attacks are driven by BossController; only animate the model.
           bird.iphoneDuoModel?.update(delta);
-
-          if (bird.health === 1) {
-            // ⚡ Hit 2 reached: Frantic Zick-Zack Mode!
-            // Fast sinusoidal wave in Y and subtle wave in Z with playful banking
-            bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.mesh.position.x * 0.28) * 1.7;
-            bird.mesh.position.z = -16.0 + Math.cos(bird.mesh.position.x * 0.22) * 2.2;
-            bird.mesh.rotation.z = Math.sin(bird.mesh.position.x * 0.28) * 0.22;
-          } else {
-            // Normal cruise across the sky
-            bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.mesh.position.x * 0.12) * 0.8;
-            bird.mesh.position.z = -16.0;
-            bird.mesh.rotation.z = Math.sin(bird.mesh.position.x * 0.06) * 0.1;
-          }
-
-          // Tilt down towards player on ground so displays are in direct line of sight!
-          bird.mesh.rotation.x = 0.38;
-          // Gentle banking in cruise direction (sleek subtle tilt instead of 90 degrees)
-          bird.mesh.rotation.y = (bird.speed > 0 ? 0.08 : -0.08);
-
-          // Cruise back and forth smoothly across center sky between -20 and +20
-          if (bird.mesh.position.x > 20) {
-            bird.mesh.position.x = 20;
-            bird.speed = -Math.abs(bird.speed);
-          } else if (bird.mesh.position.x < -20) {
-            bird.mesh.position.x = -20;
-            bird.speed = Math.abs(bird.speed);
-          }
         } else if (bird.type === 'airplane') {
           // Airliner gentle bank and cloud cruising
           bird.mesh.rotation.z = Math.sin(bird.mesh.position.x * 0.05) * 0.08;
@@ -1062,13 +833,29 @@ export class BirdManager {
             bird.mesh.rotation.y = -Math.PI / 2;
           }
         } else {
-          const flap = Math.sin(bird.wingAngle) * (bird.type === 'drone' ? 0.25 : 0.65);
-          bird.leftWing.rotation.z = flap;
-          bird.rightWing.rotation.z = -flap;
-          bird.head.rotation.x = Math.sin(bird.wingAngle * 0.6) * 0.12;
-          bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.wingAngle * 0.7) * 0.35;
+          if (bird.drone) {
+            // Quadcopter: rotors spin, the body leans into its flight direction and bobs.
+            for (const r of bird.drone.rotors) r.rotation.y += delta * 38;
+            bird.mesh.children[0].rotation.x = 0.16 + Math.sin(bird.wingAngle * 0.15) * 0.04;
+            bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.wingAngle * 0.12) * 0.3;
+          } else {
+            const flap = Math.sin(bird.wingAngle) * 0.65;
+            bird.leftWing.rotation.z = flap;
+            bird.rightWing.rotation.z = -flap;
+            bird.head.rotation.x = Math.sin(bird.wingAngle * 0.6) * 0.12;
+            bird.mesh.position.y = bird.baseAltitude + Math.sin(bird.wingAngle * 0.7) * 0.35;
+          }
 
-          if (bird.mesh.position.x > 65) {
+          if (bird.patrol) {
+            // Turn around at the patrol edge (no teleport, so birds coming in from outside just fly in).
+            if (bird.mesh.position.x > bird.patrol && bird.speed > 0) {
+              bird.speed = -bird.speed;
+              bird.mesh.rotation.y = -Math.PI / 2;
+            } else if (bird.mesh.position.x < -bird.patrol && bird.speed < 0) {
+              bird.speed = -bird.speed;
+              bird.mesh.rotation.y = Math.PI / 2;
+            }
+          } else if (bird.mesh.position.x > 65) {
             bird.mesh.position.x = -65;
             bird.speed = Math.abs(bird.speed);
             bird.mesh.rotation.y = Math.PI / 2;
@@ -1084,6 +871,7 @@ export class BirdManager {
         bird.hitVelocity.z *= 0.98;
 
         bird.mesh.position.addScaledVector(bird.hitVelocity, delta);
+        if (bird.drone) for (const r of bird.drone.rotors) r.rotation.y += delta * 12;
         bird.mesh.rotation.z += 1.8 * delta;
         bird.mesh.rotation.x += 1.2 * delta;
 
@@ -1098,8 +886,16 @@ export class BirdManager {
           this.birds.splice(i, 1);
           const isBossPresent = this.birds.some(b => b.alive && b.type === 'iphone_duo');
           if (bird.type !== 'satellite' && bird.type !== 'iphone_duo' && !isBossPresent) {
+            const gen = this.generation;
             setTimeout(() => {
-              this.spawnBird(bird.type, bird.baseAltitude, 0, -14.5);
+              if (gen !== this.generation) return;
+              const fresh = this.spawnBird(bird.type, bird.baseAltitude, Math.random() > 0.5 ? -40 : 40, -14 - Math.random() * 6);
+              if (bird.patrol) {
+                // Fly back into the patrol band at the level's own speed.
+                fresh.patrol = bird.patrol;
+                fresh.speed = Math.abs(bird.speed) * (fresh.mesh.position.x > 0 ? -1 : 1);
+                fresh.mesh.rotation.y = fresh.speed > 0 ? Math.PI / 2 : -Math.PI / 2;
+              }
             }, 2000);
           }
         }
@@ -1132,3 +928,75 @@ export class BirdManager {
     }
   }
 }
+
+let contrailGeo: THREE.BufferGeometry | null = null;
+let contrailMat: THREE.MeshBasicMaterial | null = null;
+
+/**
+ * Two crossed ribbons (flat + upright) so the trail reads from any camera angle. Local +Z is
+ * the engine, the ribbon runs 11 m back along -Z and widens from 0.1 to 0.7 m.
+ * uv.x = 0 at the engine, 1 at the tail; uv.y across the ribbon.
+ */
+function contrailGeometry(): THREE.BufferGeometry {
+  if (contrailGeo) return contrailGeo;
+  const SEG = 24;
+  const LENGTH = 11;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (const plane of [0, 1]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG;
+      const half = 0.05 + 0.3 * Math.pow(t, 0.7);
+      const z = -t * LENGTH;
+      for (const side of [-1, 1]) {
+        if (plane === 0) pos.push(side * half, 0, z);
+        else pos.push(0, side * half, z);
+        uv.push(t, side < 0 ? 0 : 1);
+      }
+    }
+    for (let i = 0; i < SEG; i++) {
+      const a = base + i * 2;
+      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  contrailGeo = new THREE.BufferGeometry();
+  contrailGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  contrailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  contrailGeo.setIndex(index);
+  return contrailGeo;
+}
+
+/** Shared trail material: alpha map fades in at the engine, out at the tail and across the edges. */
+function contrailMaterial(): THREE.MeshBasicMaterial {
+  if (contrailMat) return contrailMat;
+  const w = 128;
+  const h = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  for (let x = 0; x < w; x++) {
+    const t = x / (w - 1);
+    const along = Math.min(1, t / 0.08) * Math.pow(1 - t, 1.6);
+    for (let y = 0; y < h; y++) {
+      const v = (y / (h - 1)) * 2 - 1;
+      const across = Math.pow(Math.max(0, 1 - v * v), 1.8);
+      const a = Math.round(255 * along * across);
+      const i = (y * w + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = a;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  contrailMat = new THREE.MeshBasicMaterial({
+    color: 0xfff7ee, alphaMap: tex, transparent: true, opacity: 0.6,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  return contrailMat;
+}
+

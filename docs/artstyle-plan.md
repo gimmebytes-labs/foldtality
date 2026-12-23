@@ -1,70 +1,57 @@
-# 🎨 FALTALITY: Visual Overhaul Plan ("Untitled Goose Game" Indie Art-Style)
+# 🎨 FOLDTALITY: Art Style Plan
 
-Dieses Dokument beschreibt die Architektur und schrittweise Umsetzung des visuellen Relaunchs von **FALTALITY** direkt in Three.js, um den ikonischen Bilderbuch- und Cel-Shading-Stil von *Untitled Goose Game* und modernen Low-Poly-Indie-Hits zu erreichen.
+This document describes the visual direction of **Foldtality** and how it is built in Three.js. The target is the storybook cel-shading look of *Untitled Goose Game* and modern low-poly indie games, pushed to "keynote trailer" polish with post-processing.
 
----
+## 1. Unity WebGL vs. Three.js
 
-## 1. Unity WebGL vs. Three.js: Was wäre wenn?
+Unity 6 with URP (Shader Graph for cel shading and outlines, Cinemachine for camera moves) could export the same look to WebGL and would open Steam, Switch and mobile later. The WebGL build would still be served from the existing Docker/Nginx container.
 
-> **Ja, absolut machbar!** Wenn du dir die Zeit nehmen möchtest, dich in Unity einzuarbeiten:
-> - **Entwicklungsweg:** Unity (Version 6 / 2023 LTS) mit **URP (Universal Render Pipeline)**. Mit dem visuellen *Shader Graph* kannst du Cel-Shading und Outlines per Klick zusammenbauen, Physik per RigidBody/PhysX steuern und Kamerafahrten mit *Cinemachine* animieren.
-> - **Browser-Export:** Über *File > Build Profiles > WebGL*. Unity generiert HTML, JS und WebAssembly (.wasm).
-> - **Hosting:** Funktioniert nahtlos mit deinem bestehenden Docker/Nginx-Container (einfach die komprimierten WebGL-Build-Dateien ausliefern).
-> - **Typischer Einsatzzweck:** Perfekt, wenn du später auch auf **Steam (PC/Mac)**, Nintendo Switch oder iOS/Android veröffentlichen möchtest.
+For the browser game we stay on **Three.js**: no engine download, instant load, and the look below is reachable with little overhead.
 
-Für den sofortigen lokalen Relaunch in unserem bestehenden Codebase können wir denselben Look in **Three.js** mit minimalem Overhead und ohne Ladezeitenverlust realisieren!
-
----
-
-## 2. Die 4 Säulen des "Untitled Goose Game"-Stils
+## 2. The four pillars
 
 ```mermaid
 graph LR
-    A[Art-Style Säulen] --> B[1. Toon-Shading<br/>Stufenweises Licht]
-    A --> C[2. Outline Pass<br/>Tusche-Konturen]
-    A --> D[3. Farbpalette<br/>Warmes Cottage-Pastell]
-    A --> E[4. Beleuchtung & Schatten<br/>Weiche Sonne & Ambient Light]
+    A[Art style pillars] --> B[1. Toon shading<br/>stepped light]
+    A --> C[2. Ink outlines]
+    A --> D[3. Palette<br/>per-level presets]
+    A --> E[4. Light, sky & grade]
 ```
 
-### Säule 1: Cel-Shading / Toon-Shading mit diskreten Tonwert-Stufen
-- **Aktueller Zustand:** `MeshLambertMaterial` und `MeshStandardMaterial` berechnen lineare, stufenlose Helligkeitsverläufe über die Polygone.
-- **Neuer Look:** `THREE.MeshToonMaterial` mit einer winzigen 3- oder 4-Stufen-`gradientMap` (DataTexture).
-  - Volles Licht (100% Farbwert)
-  - Halbschatten (75% Farbwert)
-  - Kernschatten (45% Farbwert)
-- **Ergebnis:** Jeder Gegenstand (Blatt Papier, Tisch, Schafe, Vögel, Zaun) sieht sofort handgezeichnet und wie aus einer Cartoon-Illustration aus.
+### Pillar 1: Toon shading with discrete tone steps
 
-### Säule 2: Scharfe Tusche-Konturen (Edge Detection / Outlines)
-- *Untitled Goose Game* nutzt feine, dunkle Umrisslinien um Objekt-Silhouetten.
-- **Umsetzung:** 
-  - Entweder über Three.js `EffectComposer` mit einem `OutlinePass` bzw. Custom Sobel-Normal-Depth Shader.
-  - Oder (noch performanter & artefaktfrei) über einen **Inverted Hull Outline Shader** auf Objekten wie dem Papierflieger, Vögeln und Schafen.
+- `createToonMaterial()` (`src/materials.ts`) wraps `THREE.MeshToonMaterial` with a 3–4 step `gradientMap` (full light, half shadow, core shadow). It also supports `map`, `emissive` and `emissiveMap`.
+- GLB models get the same gradient through `modelLoader.load()` (`src/assetLoader.ts`).
 
-### Säule 3: "British Garden"-Farbpalette (House House Palette)
-- Weg von sterilen RGB-Primärfarben, hin zu organischen, matten Farbtönen:
-  - **Rasen:** Sanftes Moosgrün (`#698b5a`) statt grellem Grasgrün
-  - **Tisch:** Warmes Buchen-/Honigholz (`#d29858`)
-  - **Himmel:** Helles Dunst-Pastellblau (`#bcd7e8`) statt Neonhimmel
-  - **Zaun & Häuser:** Ziegelrot (`#a84b39`) und mattes Cremeweiß (`#eae4d9`)
-  - **Papier:** Echtes Natur-Zellstoff-Weiß (`#fdfbf7`)
+### Pillar 2: Ink outlines
 
-### Säule 4: Warme Sonnen-Atmosphäre (Lighting & Shadows)
-- **Directional Light:** Wärmeres Sonnenlicht (`#fff5e4`) in flachem 45°-Winkel für lange, malerische Schatten.
-- **Hemisphere Light:** Himmelblau von oben (`#dce8f5`), warmes Reflexionsgrün vom Boden (`#7c8c62`) für weiche Aufhellung aller Schatten.
+- `InkOutlinePass` in `src/postfx.ts` detects depth edges on a depth-texture render target and draws dark silhouettes. The strength is set per level preset.
 
----
+### Pillar 3: Palette
 
-## 3. Schritt-für-Schritt Umsetzungsplan (Lokal)
+- **Garden:** moss green lawn, honey wood table (`#d29858`), clear blue sky, brick red and cream for fences and houses, natural paper white (`#fdfbf7`).
+- **Skyline:** golden hour orange and violet, warm window grids, neon accents.
+- **Apple Park:** magenta and indigo night sky, white glass ring, keynote stage light.
 
-| Phase | Aufgabe | Betroffene Module | Aufwand |
+### Pillar 4: Light, sky & grade
+
+- `SKY_PRESETS` in `src/sky.ts` define per level: sky gradient, sun disc, fog, sun and hemisphere light, exposure and the color grade.
+- `SkyDome` renders the gradient, sun and stars; `CloudField` builds procedural toon clouds.
+- `PostFX` adds bloom and a grade pass (vignette, saturation, contrast, split tone, flash, chromatic aberration, grain). `?fx=0` turns it off for debugging or weak GPUs.
+
+## 3. Status
+
+| Step | Task | Modules | Status |
 | :--- | :--- | :--- | :--- |
-| **Step 1** | **Toon Gradient Map & Material Factory**<br>Erstellen einer universellen Gradient-Texture für `MeshToonMaterial`, damit alle Modelle automatisch im Cel-Shading rendern. | `src/models/materials.ts` *(neu)* | ~20 Min |
-| **Step 2** | **Cottage-Farbkorrektur & Beleuchtung**<br>Anpassen der Garten-, Zaun-, Haus- und Schaf-Farben an die matte englische Bilderbuch-Palette. Sonnenlicht optimieren. | `src/models/environment.ts`<br>`src/game.ts` | ~30 Min |
-| **Step 3** | **Paper & Bird Toon-Conversion**<br>Papierblatt, Faltstufen, Tauben, Kraniche und Schafe auf das Toon-Material umstellen. | `src/models/paper.ts`<br>`src/models/birds.ts` | ~30 Min |
-| **Step 4** | **Subtile Kanten-Outlines**<br>Hinzufügen diskreter Silhouetten-Konturen (Inverted Hull / Post-Processing). | `src/game.ts` | ~25 Min |
-| **Step 5** | **Feinschliff & Performance-Check**<br>FPS-Prüfung (stabiles 60 FPS) und visuelle Harmonisierung der Faltality-Effekte (Konfetti & Koffer). | `src/main.ts` | ~15 Min |
-
----
-
-## 4. Bereit für die lokale Umsetzung?
-Sobald du das Go gibst, fangen wir mit **Step 1 & 2** an (GradientMap-System + stimmungsvolle Cottage-Beleuchtung & Farbpalette) und begutachten das Ergebnis direkt auf deinem lokalen Dev-Server!
+| 1 | Toon gradient map & material factory | `src/materials.ts` | ✅ |
+| 2 | Garden palette & lighting | `src/models/environment.ts` | ✅ |
+| 3 | Paper & bird toon conversion | `src/models/paper.ts`, `src/models/birds.ts` | ✅ |
+| 4 | Ink outlines | `src/postfx.ts` | ✅ |
+| 5 | Sky domes, clouds, canvas textures, per-level presets | `src/sky.ts`, `src/textures.ts` | ✅ |
+| 6 | Bloom & color grade, hit flashes | `src/postfx.ts`, `src/game.ts` | ✅ |
+| 7 | Manga ink frames on Perfect Focus, chain ×3+, boss phase change and finale (`postfx.inkFrame`) | `src/postfx.ts` | ✅ |
+| 8 | Diorama tilt-shift in the table view, sharp band follows the sheet (`SkyPreset.tiltShift`) | `src/postfx.ts`, `src/sky.ts` | ✅ |
+| 9 | Image-based lighting baked from each sky (`SkyEnvironment`, `SkyPreset.envIntensity`); MeshStandardMaterial only, skipped on software renderers or with `?ibl=0` | `src/sky.ts` | ✅ |
+| 10 | Mist banks at flight altitude in three parallax layers; flying through one gives a soft white-out puff (`CloudField.mistDensityAt`) | `src/sky.ts`, `src/game.ts` | ✅ |
+| 11 | Macro shot with real depth of field at fold 9+ (needs a GPU measurement first) | `src/game/cameraRig.ts` | open |
+| 12 | Performance pass (stable 60 FPS on mid-range laptops) | all | open |

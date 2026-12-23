@@ -1,0 +1,412 @@
+{
+  "props": {
+    "agi_core": {
+      "file": "/assets/props/agi_core.glb",
+      "group": "the_cloud",
+      "nodes": [
+        "agi_core"
+      ],
+      "dimensionsM": {
+        "x": 2.04,
+        "y": 2.401,
+        "z": 1.781
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "baggage_cart": {
+      "file": "/assets/props/baggage_cart.glb",
+      "group": "terminal1",
+      "nodes": [
+        "baggage_cart"
+      ],
+      "dimensionsM": {
+        "x": 1.283,
+        "y": 2.794,
+        "z": 2.797
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "baggage_tug": {
+      "file": "/assets/props/baggage_tug.glb",
+      "group": "terminal1",
+      "nodes": [
+        "baggage_tug"
+      ],
+      "dimensionsM": {
+        "x": 1.66,
+        "y": 2.183,
+        "z": 2.599
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "billboard": {
+      "file": "/assets/props/billboard.glb",
+      "group": "blimp_billboard",
+      "nodes": [
+        "billboard"
+      ],
+      "dimensionsM": {
+        "x": 7.983,
+        "y": 7.6,
+        "z": 3.713
+      },
+      "tris": 3920,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "blimp": {
+      "file": "/assets/props/blimp.glb",
+      "group": "blimp_billboard",
+      "nodes": [
+        "blimp"
+      ],
+      "dimensionsM": {
+        "x": 13.08,
+        "y": 14.714,
+        "z": 39.998
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "catering_truck": {
+      "file": "/assets/props/catering_truck.glb",
+      "group": "terminal1",
+      "nodes": [
+        "catering_truck"
+      ],
+      "dimensionsM": {
+        "x": 3.808,
+        "y": 4.4,
+        "z": 7.209
+      },
+      "tris": 7839,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "church_spire": {
+      "file": "/assets/props/church_spire.glb",
+      "group": "suburb",
+      "nodes": [
+        "church_spire"
+      ],
+      "dimensionsM": {
+        "x": 22.102,
+        "y": 22.107,
+        "z": 20.119
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "espresso_machine": {
+      "file": "/assets/props/espresso_machine.glb",
+      "group": "hype_lab",
+      "nodes": [
+        "espresso_machine"
+      ],
+      "dimensionsM": {
+        "x": 0.322,
+        "y": 0.42,
+        "z": 0.42
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "fl404_airliner": {
+      "file": "/assets/props/fl404_airliner.glb",
+      "group": "airliner",
+      "nodes": [
+        "fl404_airliner"
+      ],
+      "dimensionsM": {
+        "x": 35.994,
+        "y": 16.898,
+        "z": 35.905
+      },
+      "tris": 9799,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "follow_me_car": {
+      "file": "/assets/props/follow_me_car.glb",
+      "group": "terminal1",
+      "nodes": [
+        "follow_me_car"
+      ],
+      "dimensionsM": {
+        "x": 1.957,
+        "y": 2.404,
+        "z": 4.2
+      },
+      "tris": 6860,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "foosball_table": {
+      "file": "/assets/props/foosball_table.glb",
+      "group": "hype_lab",
+      "nodes": [
+        "foosball_table"
+      ],
+      "dimensionsM": {
+        "x": 1.398,
+        "y": 0.655,
+        "z": 1.398
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "ginger_cat": {
+      "file": "/assets/props/ginger_cat.glb",
+      "group": "cat",
+      "nodes": [
+        "ginger_cat"
+      ],
+      "dimensionsM": {
+        "x": 0.298,
+        "y": 0.32,
+        "z": 0.227
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "kettle_grill": {
+      "file": "/assets/props/kettle_grill.glb",
+      "group": "grill",
+      "nodes": [
+        "kettle_grill_body",
+        "kettle_grill_lid"
+      ],
+      "dimensionsM": {
+        "x": 0.964,
+        "y": 1.001,
+        "z": 0.841
+      },
+      "tris": 5856,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "maintenance_bot": {
+      "file": "/assets/props/maintenance_bot.glb",
+      "group": "the_cloud",
+      "nodes": [
+        "maintenance_bot"
+      ],
+      "dimensionsM": {
+        "x": 0.754,
+        "y": 1.101,
+        "z": 0.75
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "neighbor_car": {
+      "file": "/assets/props/neighbor_car.glb",
+      "group": "car",
+      "nodes": [
+        "neighbor_car"
+      ],
+      "dimensionsM": {
+        "x": 2.002,
+        "y": 1.87,
+        "z": 3.8
+      },
+      "tris": 7840,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "neighbor_cottage": {
+      "file": "/assets/props/neighbor_cottage.glb",
+      "group": "cottage",
+      "nodes": [
+        "neighbor_cottage"
+      ],
+      "dimensionsM": {
+        "x": 6.7,
+        "y": 7.5,
+        "z": 4.576
+      },
+      "tris": 14699,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "robot_vacuum": {
+      "file": "/assets/props/robot_vacuum.glb",
+      "group": "hype_lab",
+      "nodes": [
+        "robot_vacuum"
+      ],
+      "dimensionsM": {
+        "x": 0.34,
+        "y": 0.131,
+        "z": 0.34
+      },
+      "tris": 2940,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "rooftop_ac_unit": {
+      "file": "/assets/props/rooftop_ac_unit.glb",
+      "group": "rooftop_kit",
+      "nodes": [
+        "rooftop_ac_unit"
+      ],
+      "dimensionsM": {
+        "x": 1.402,
+        "y": 1.239,
+        "z": 1.401
+      },
+      "tris": 2939,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "rooftop_parapet": {
+      "file": "/assets/props/rooftop_parapet.glb",
+      "group": "rooftop_kit",
+      "nodes": [
+        "rooftop_parapet"
+      ],
+      "dimensionsM": {
+        "x": 3.988,
+        "y": 2.202,
+        "z": 1.254
+      },
+      "tris": 2450,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "rooftop_water_tank": {
+      "file": "/assets/props/rooftop_water_tank.glb",
+      "group": "rooftop_kit",
+      "nodes": [
+        "rooftop_water_tank"
+      ],
+      "dimensionsM": {
+        "x": 2.833,
+        "y": 5.006,
+        "z": 2.869
+      },
+      "tris": 4900,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "sheep": {
+      "file": "/assets/props/sheep.glb",
+      "group": "sheep",
+      "nodes": [
+        "sheep"
+      ],
+      "dimensionsM": {
+        "x": 0.687,
+        "y": 0.9,
+        "z": 0.785
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "suburb_townhouse": {
+      "file": "/assets/props/suburb_townhouse.glb",
+      "group": "suburb",
+      "nodes": [
+        "suburb_townhouse"
+      ],
+      "dimensionsM": {
+        "x": 9.598,
+        "y": 9.004,
+        "z": 7.667
+      },
+      "tris": 11760,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "table_apple": {
+      "file": "/assets/props/table_apple.glb",
+      "group": "table_kit",
+      "nodes": [
+        "table_apple"
+      ],
+      "dimensionsM": {
+        "x": 0.083,
+        "y": 0.09,
+        "z": 0.084
+      },
+      "tris": 2940,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "table_book": {
+      "file": "/assets/props/table_book.glb",
+      "group": "table_kit",
+      "nodes": [
+        "table_book"
+      ],
+      "dimensionsM": {
+        "x": 0.181,
+        "y": 0.062,
+        "z": 0.24
+      },
+      "tris": 2940,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "table_mug": {
+      "file": "/assets/props/table_mug.glb",
+      "group": "table_kit",
+      "nodes": [
+        "table_mug"
+      ],
+      "dimensionsM": {
+        "x": 0.124,
+        "y": 0.1,
+        "z": 0.103
+      },
+      "tris": 3920,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "table_postit": {
+      "file": "/assets/props/table_postit.glb",
+      "group": "table_kit",
+      "nodes": [
+        "table_postit"
+      ],
+      "dimensionsM": {
+        "x": 0.08,
+        "y": 0.037,
+        "z": 0.079
+      },
+      "tris": 1470,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "tree_apple": {
+      "file": "/assets/props/tree_apple.glb",
+      "group": "tree_kit",
+      "nodes": [
+        "tree_apple"
+      ],
+      "dimensionsM": {
+        "x": 4.123,
+        "y": 4.507,
+        "z": 3.726
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "tree_poplar": {
+      "file": "/assets/props/tree_poplar.glb",
+      "group": "tree_kit",
+      "nodes": [
+        "tree_poplar"
+      ],
+      "dimensionsM": {
+        "x": 3.09,
+        "y": 7.998,
+        "z": 2.751
+      },
+      "tris": 5880,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    },
+    "tree_round": {
+      "file": "/assets/props/tree_round.glb",
+      "group": "tree_kit",
+      "nodes": [
+        "tree_round"
+      ],
+      "dimensionsM": {
+        "x": 5.998,
+        "y": 5.991,
+        "z": 5.402
+      },
+      "tris": 5879,
+      "source": "fal-ai/hunyuan-3d/v3.1/rapid/image-to-3d"
+    }
+  },
+  "_doc": "Generated by scripts/assets/fal-props.mjs. 1 unit = 1 m, pivot bottom-centre, front faces +Z."
+}

@@ -5,7 +5,7 @@ export
 SCW_REGION ?= fr-par
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: help install dev build preview test docker-build docker-run deploy
+.PHONY: help install dev build preview test assets assets-preview gpu-verify docker-build docker-run deploy
 
 help: ## Show available make targets
 	@echo "Faltality Build & Automation:"
@@ -25,6 +25,15 @@ preview: ## Preview production build locally
 
 test: ## Run Playwright end-to-end tests
 	npx playwright test
+
+assets: ## Build bpy hero assets -> public/assets/*.glb (Blender + gltf-transform)
+	node scripts/assets/pipeline.mjs build
+
+assets-preview: ## Render EEVEE previews of public/assets/*.glb -> scripts/assets/.build/preview
+	node scripts/assets/pipeline.mjs preview
+
+gpu-verify: ## Hardware-WebGL screenshots + FPS of the production build (run make build first)
+	node scripts/gpu-verify.mjs --assets
 
 docker-build: ## Build local Docker image
 	docker build -t faltality:latest .

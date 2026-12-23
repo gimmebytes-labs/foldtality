@@ -3,7 +3,7 @@
 This project uses the **bare + worktree** layout:
 
 ```
-~/Source/foldtality/
+<project-root>/
   .bare/     # the git database (never work in here)
   .git       # file pointing to .bare
   main/      # worktree for main (integration branch)
@@ -11,7 +11,7 @@ This project uses the **bare + worktree** layout:
 ```
 
 ## Rules
-- The project root (`~/Source/foldtality/`) is only a container — never edit files
+- The project root (`<project-root>/`) is only a container — never edit files
   there directly. Always work inside a worktree subfolder.
 - One branch per worktree. Each spec gets its own worktree/branch
   (e.g. `levels` → `spec/pre-boss-levels`, `boss` → `spec/boss-finale`,
@@ -24,5 +24,4 @@ This project uses the **bare + worktree** layout:
 - `node_modules` is per worktree — run `make install` / `npm install` once in each
   new worktree before `make dev` / `make build`.
 - Switch work by `cd`-ing into another worktree folder, not by `git checkout`.
-- Manage/clean worktrees with `bonsai` (installed at `~/go/bin/bonsai`):
-  `bonsai list`, `bonsai prune --dry-run`, `bonsai clean`.
+- List and prune worktrees with `git worktree list` / `git worktree prune`.
