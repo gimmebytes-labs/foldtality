@@ -30,10 +30,18 @@ export const PHASE3_HP = 4;
 /** Folds needed to punch through the Ceramic Shield without a Perfect Focus shot. */
 export const SHIELD_BREAK_FOLDS = 4;
 
-export const PHASE_INFO: Record<BossPhase, { name: string; hint: string }> = {
-  1: { name: 'Phase 1 · Ceramic Shield', hint: `Shield blocks weak paper. Fold ${SHIELD_BREAK_FOLDS}+ or land a Perfect Focus shot.` },
-  2: { name: 'Phase 2 · The Unfolding', hint: 'Weak spot exposed! Perfect Focus hits the hinge core for double damage.' },
-  3: { name: 'Phase 3 · Overclocked', hint: 'Kernel panic! Faster rays. Hit it while it charges to interrupt.' }
+/** Hinge angle the sand jams the phone at in stage 3 (half open, between flat 0 and pocket ~1.5). */
+export const HINGE_JAM_ANGLE = 0.72;
+
+/**
+ * Bossfight 2.0 (GIMME-99): the three boss phases are three stages with their own ammo.
+ * Stage 1 paper / foil cracks the Keynote Shield, stage 2 throws water bombs at an
+ * "IPX8" phone, stage 3 sandblasts the hinge until FOLDTALITY is ready.
+ */
+export const PHASE_INFO: Record<BossPhase, { name: string; hint: string; ammo: string }> = {
+  1: { name: 'Stage 1 · Keynote Shield', ammo: 'Paper / Foil', hint: `Shield blocks weak paper. Fold ${SHIELD_BREAK_FOLDS}+ or land a Perfect Focus shot.` },
+  2: { name: 'Stage 2 · IPX8 Water Test', ammo: 'Water bombs', hint: 'Water bombs loaded. "IPX8", it says. Perfect Focus soaks the hinge core for double damage.' },
+  3: { name: 'Stage 3 · Sandblaster', ammo: 'Sandblaster', hint: 'Sand in the hinge! Hit it while the ray charges to interrupt. At 1-2 HP: FOLDTALITY.' }
 };
 
 /**
@@ -210,7 +218,8 @@ export class BossController {
     this.phase = next;
     const model = this.boss.iphoneDuoModel;
     model?.setPhase(next);
-    if (next === 2) {
+    // A big jump (1 -> 3) still breaks the shield and exposes the hinge first.
+    if (next >= 2 && !this.exposed) {
       this.boss.bossPhase = 'unfolded';
       if (model) {
         model.targetFoldAngle = 0;
@@ -225,9 +234,11 @@ export class BossController {
       sound.playAppleErrorAlert();
       this.fx.shockwave(this.boss.mesh.position, 0x7fe7ff, 14, 0.8);
       this.fx.burst(this.boss.mesh.position, 0x9ff0ff, 120, 22, 0.6);
-    } else if (next === 3) {
+    }
+    if (next === 3) {
       if (model) {
-        model.targetFoldAngle = 0;
+        // Sand in the hinge: it grinds back up and jams half open (GIMME-99).
+        model.targetFoldAngle = HINGE_JAM_ANGLE;
         model.triggerPanicScreen();
       }
       this.rayCooldown = 2.5;

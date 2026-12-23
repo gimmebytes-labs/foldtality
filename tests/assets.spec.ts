@@ -89,7 +89,9 @@ test.describe('Foldtality - 3D assets (Draco GLBs) & soft horizon', () => {
     expect(r.p2).toMatchObject({ shield: false, ring: true, fins: false, target: 0 });
     expect(r.p3).toEqual({ shield: false, ring: true, fins: true });
     expect(r.foldBefore).toBeGreaterThan(1);
-    expect(Math.abs(r.foldAfter)).toBeLessThan(0.05);
+    // GIMME-99: stage 3 (sandblaster) jams the hinge half open (HINGE_JAM_ANGLE = 0.72).
+    expect(r.foldAfter).toBeGreaterThan(0.6);
+    expect(r.foldAfter).toBeLessThan(0.85);
   });
 
   test('garden: kettle grill lid opens on its hinge, sheep faints onto its side', async ({ page }) => {

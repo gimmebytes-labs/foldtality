@@ -37,6 +37,8 @@ export type GameEvent =
   | { type: 'level-complete'; level: CampaignLevel; stars: number; score: number; isNewRecord: boolean; newlyUnlocked?: string }
   | { type: 'level-failed'; level: CampaignLevel; reason: string }
   | { type: 'boss-phase'; phase: BossPhase }
+  /** Bossfight 2.0 (GIMME-99): the iPhone Duo brags / panics. */
+  | { type: 'boss-callout'; text: string; tone: 'paper' | 'water' | 'sand' }
   | { type: 'ray-warning' }
   | { type: 'ray-fire'; hitPlayer: boolean }
   | { type: 'focus-release'; accuracy: number; perfect: boolean }

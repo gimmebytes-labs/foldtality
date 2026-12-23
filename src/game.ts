@@ -20,6 +20,7 @@ import { CameraRig } from './game/cameraRig';
 import { CreaseChain, MAX_FOLDS } from './game/creaseChain';
 import { FocusLock } from './game/focusLock';
 import { BossEncounter } from './game/bossEncounter';
+import type { BossAmmo } from './game/bossArsenal';
 import { Atmosphere } from './game/atmosphere';
 import { WindField } from './game/wind';
 import { LockOnReticle } from './game/aim';
@@ -115,6 +116,9 @@ export class FoldtalityGame {
   /** Solid hits left on the current rocket flight; above 1 the rocket punches through. */
   private rocketSolidLeft = 0;
   private rocketHits = new Set<string>();
+  /** Bossfight 2.0 (GIMME-99): ammo of the next throw at the boss (null outside the boss level). */
+  get bossAmmo(): BossAmmo | null { return this.boss ? this.encounter.arsenal.ammo : null; }
+
   /** Active boss controller (null outside the boss level). */
   get boss(): BossController | null { return this.encounter.controller; }
 
@@ -712,6 +716,7 @@ export class FoldtalityGame {
     }
     this.paper.hideTrajectory();
     this.paper.launch(this.pitchDeg, this.yawDeg, this.powerPercent);
+    this.encounter.arsenal.onLaunch(this.rocketFlight);
     if (this.rocketFlight) {
       this.pierceLeft = 99;
       this.rocketSolidLeft = ROCKET_SOLID_HITS;
@@ -1112,7 +1117,9 @@ export class FoldtalityGame {
       } else if (!isFast) {
         this.fx.floatText(this.paper.mesh.position.clone(), 'MISS', 'ft-bad', 0.9);
       }
+      if (!isFast) this.encounter.arsenal.onMiss(this.paper.mesh.position.clone());
     }
+    this.encounter.arsenal.endFlight();
 
     this.stats();
 
@@ -1476,7 +1483,7 @@ export class FoldtalityGame {
         // Rocket: flame at the nozzle, a fat smoke trail behind it.
         this.dartTrailFlip = !this.dartTrailFlip;
         this.fx.trail(this.paper.mesh.position, this.dartTrailFlip ? 0xff8a3d : 0xd9d2c6, this.dartTrailFlip ? 0.35 : 0.6);
-      } else {
+      } else if (!this.encounter.arsenal.trail(this.paper.mesh.position)) {
         const col = this.lastShotPerfect ? 0xffd34d : this.paper.folds >= 7 ? 0xff8a3d : 0xffffff;
         this.fx.trail(this.paper.mesh.position, col, 0.25 + this.paper.folds * 0.03);
       }
@@ -1613,6 +1620,7 @@ export class FoldtalityGame {
     this.resolveDarts();
     this.boss?.update(delta, !this.levelEnded && this.rig.finaleTimer <= 0 && !this.director.isActive);
     this.takedown.update(delta);
+    this.encounter.arsenal.update(delta);
     this.atmosphere.clouds.update(delta, this.wind.x);
     this.windField.update(delta, this.currentLevel?.wind);
     if (!this.director.isActive) this.handleArrowKeys(realDelta);
