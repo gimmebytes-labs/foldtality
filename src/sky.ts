@@ -4,6 +4,8 @@ import { createStylizedMaterial } from './materials';
 import { glowTexture } from './textures';
 import type { PostFXGrade } from './postfx';
 import { isFastRenderMode } from './renderQuality';
+import type { SkyKey } from './levels';
+import { HYPE_LAB_PRESET } from './models/biomes/hypeLabPreset';
 
 /** Per-level atmosphere: sky gradient, sun, fog, light rig and color grade. */
 export interface SkyPreset {
@@ -38,7 +40,7 @@ export interface SkyPreset {
   rim: { color: number; strength: number };
 }
 
-export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> = {
+export const SKY_PRESETS: Record<SkyKey, SkyPreset> = {
   // Warm late-morning English garden.
   garden: {
     zenith: 0x2f86e0,
@@ -135,7 +137,9 @@ export const SKY_PRESETS: Record<'garden' | 'skyline' | 'applePark', SkyPreset> 
       shadowTint: 0x1d1650, highlightTint: 0xffeef0, tintAmount: 0.1,
       bloomStrength: 0.6, bloomThreshold: 0.78, bloomRadius: 0.6, inkStrength: 0
     }
-  }
+  },
+  // Neon-evening start-up office interior (GIMME-104).
+  hypeLab: HYPE_LAB_PRESET
 };
 
 /** Gradient sky dome with a soft sun disc and optional star field. */

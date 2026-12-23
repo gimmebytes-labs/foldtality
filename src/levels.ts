@@ -13,9 +13,9 @@ export interface LevelSpawnConfig {
 }
 
 export type TargetActionType = 'hit_birds' | 'defeat_boss';
-export type SkyKey = 'garden' | 'skyline' | 'applePark';
+export type SkyKey = 'garden' | 'skyline' | 'applePark' | 'hypeLab';
 /** Diorama a level is played in. Built lazily by `Environment` on first entry. */
-export type BiomeKey = 'garden' | 'skyline' | 'applePark';
+export type BiomeKey = 'garden' | 'skyline' | 'applePark' | 'hypeLab';
 
 export interface WindConfig {
   /** Mean wind in m/s along world X (positive = blows to the right). */
@@ -187,6 +187,52 @@ export const CAMPAIGN_LEVELS: CampaignLevel[] = [
       let stars = 1;
       if (sheetsUsed <= 4) stars++;
       if (focusPerfects >= 2) stars++;
+      return stars;
+    }
+  },
+  {
+    // GIMME-104: closed interior world. Everything flies under the 10.5 m ceiling and patrols
+    // inside the ±20 m room, so spawns are lower, slower and closer than outdoors.
+    id: 'hype-lab',
+    title: 'Hype Lab',
+    location: 'AI Start-up Office',
+    description: 'Neon evening in an open-plan AI start-up. Rogue courier drones, a Roomba with ambitions and an "AGI" demo that is always two weeks away.',
+    icon: '🧠',
+    objective: 'Ground 3 courier drones',
+    maxSheets: 6,
+    targetAction: 'hit_birds',
+    requiredTargetCount: 3,
+    targetBirdTypes: ['drone'],
+    spawns: [
+      { type: 'drone', altitude: 5.2, x: -8, z: -9, speed: 3.4, patrol: 12 },
+      { type: 'drone', altitude: 7.4, x: 7, z: -13, speed: 3.9, patrol: 13 },
+      { type: 'drone', altitude: 4.4, x: 3, z: -7, speed: 3.0, patrol: 10 }
+    ],
+    ambient: [],
+    // 16 origami birds in 4 knots under the ceiling, between the desks and the neon sign.
+    swarm: {
+      scoreValue: 90,
+      palette: [0xfff8e8, 0xffc2cc, 0xc9fff6, 0xf5b73b, 0xe8735d],
+      clusters: [
+        { x: -6, z: -11, altitude: 6.4, patrol: 12, speed: 2.2, size: 4 },
+        { x: 6, z: -15, altitude: 8.2, patrol: 13, speed: -2.5, size: 5 },
+        { x: 0, z: -17, altitude: 7.0, patrol: 14, speed: 1.9, size: 4 },
+        { x: -10, z: -14, altitude: 5.2, patrol: 9, speed: -1.7, size: 3, spread: 1.2 }
+      ]
+    },
+    // Air-conditioning draft instead of weather.
+    wind: { base: 0.5, gust: 0.4, frequency: 0.28 },
+    assist: { hitTolerance: 0.5 },
+    biome: 'hypeLab',
+    sky: 'hypeLab',
+    isFinale: false,
+    isBonus: false,
+    starHints: ['Clear the level', 'Use 4 sheets or fewer', 'Land a crease chain of 4'],
+    checkStars: ({ objectiveMet, sheetsUsed, bestChain }) => {
+      if (!objectiveMet) return 0;
+      let stars = 1;
+      if (sheetsUsed <= 4) stars++;
+      if (bestChain >= 4) stars++;
       return stars;
     }
   },
