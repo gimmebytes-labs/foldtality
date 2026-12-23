@@ -30,6 +30,14 @@ export class IPhoneDuoModel {
   public screenMode: 'normal' | 'bsod' | 'panic' = 'normal';
   public currentFoldAngle: number = Math.PI * 0.48; // Default closed (pocket mode)
   public targetFoldAngle: number = Math.PI * 0.48;
+  /** Bossfight 2.0 (GIMME-99): water on the display (stage 2), 0..1. */
+  public wetness = 0;
+  /** Bossfight 2.0 (GIMME-99): sand in the hinge / scratched display (stage 3), 0..1. */
+  public grit = 0;
+  private overlayClock = 0;
+  private overlayTime = 0;
+  private drops = Array.from({ length: 26 }, () => ({ x: Math.random() * 512, y: Math.random() * 512, r: 6 + Math.random() * 16, speed: 18 + Math.random() * 60 }));
+  private scratches = Array.from({ length: 18 }, () => ({ x: Math.random() * 512, y: Math.random() * 512, a: Math.random() * Math.PI, l: 30 + Math.random() * 120 }));
 
   constructor() {
     this.rootGroup = new THREE.Group();
@@ -526,6 +534,8 @@ export class IPhoneDuoModel {
       ctx.restore();
     }
 
+    this.drawStageOverlay(ctx, w, h);
+
     // Glitch scanlines and chromatic distortion if damaged
     if (glitchAmount > 0.05) {
       ctx.save();
@@ -541,6 +551,88 @@ export class IPhoneDuoModel {
 
     if (this.screenTexture) {
       this.screenTexture.needsUpdate = true;
+    }
+  }
+
+  /** Water streaks + liquid alert (stage 2), scratches + sand + warranty alert (stage 3). */
+  private drawStageOverlay(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const t = this.overlayTime;
+    if (this.wetness > 0.01) {
+      const k = this.wetness;
+      ctx.save();
+      // Blue-green water haze and a shorted, colour-shifted band.
+      ctx.fillStyle = `rgba(40, 150, 220, ${0.18 * k})`;
+      ctx.fillRect(0, 0, w, h);
+      const band = (t * 140) % h;
+      ctx.fillStyle = `rgba(0, 255, 200, ${0.22 * k})`;
+      ctx.fillRect(0, band, w, 26 + 30 * k);
+      ctx.fillStyle = `rgba(255, 0, 140, ${0.16 * k})`;
+      ctx.fillRect(0, (band + 180) % h, w, 14);
+      // Droplets sliding down the glass, with a highlight.
+      const shown = Math.ceil(this.drops.length * Math.min(1, 0.25 + k));
+      for (let i = 0; i < shown; i++) {
+        const d = this.drops[i];
+        const y = (d.y + t * d.speed) % (h + 40) - 20;
+        ctx.fillStyle = 'rgba(190, 235, 255, 0.35)';
+        ctx.fillRect(d.x - d.r * 0.25, y - d.r * 3, d.r * 0.5, d.r * 3);
+        ctx.beginPath();
+        ctx.arc(d.x, y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(160, 220, 255, 0.45)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(d.x - d.r * 0.35, y - d.r * 0.35, d.r * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.fill();
+      }
+      // The smug claim and the truth.
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(8, 30, 60, 0.78)';
+      ctx.beginPath();
+      ctx.roundRect(40, 418, 432, 74, 14);
+      ctx.fill();
+      ctx.fillStyle = '#7fe7ff';
+      ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText('IPX8 WATER RESISTANT ✓', 256, 448);
+      ctx.fillStyle = Math.sin(t * 9) > 0 ? '#ff453a' : '#ffd60a';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText(`💧 LIQUID DETECTED · ${Math.round(40 + k * 59)}%`, 256, 478);
+      ctx.restore();
+    }
+    if (this.grit > 0.01) {
+      const k = this.grit;
+      ctx.save();
+      // Sand-blasted, frosted glass with scratches and grains.
+      ctx.fillStyle = `rgba(214, 180, 110, ${0.28 * k})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = `rgba(255, 245, 220, ${0.35 + 0.4 * k})`;
+      ctx.lineWidth = 2;
+      const shown = Math.ceil(this.scratches.length * Math.min(1, 0.3 + k));
+      for (let i = 0; i < shown; i++) {
+        const s = this.scratches[i];
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + Math.cos(s.a) * s.l, s.y + Math.sin(s.a) * s.l);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 140 * k; i++) {
+        ctx.fillStyle = i % 3 ? 'rgba(201, 154, 79, 0.9)' : 'rgba(240, 210, 150, 0.9)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3);
+      }
+      // Sand piling up in the hinge gap.
+      ctx.fillStyle = '#c99a4f';
+      ctx.fillRect(244, h * (1 - 0.6 * k), 24, h * 0.6 * k);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(40, 20, 4, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(28, 22, 456, 72, 14);
+      ctx.fill();
+      ctx.fillStyle = Math.sin(t * 11) > 0 ? '#ff453a' : '#ffd60a';
+      ctx.font = 'bold 19px monospace';
+      ctx.fillText('⚠ PARTICLE IN HINGE', 256, 52);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('WARRANTY VOID · AppleCare: lol', 256, 80);
+      ctx.restore();
     }
   }
 
@@ -604,9 +696,17 @@ export class IPhoneDuoModel {
     }
 
     // Glitch animation if agitated
+    this.overlayTime += delta;
     if (this.glitchTimer > 0) {
       this.glitchTimer -= delta;
       this.renderScreenTexture(this.glitchTimer);
+    } else if (this.wetness > 0.01 || this.grit > 0.01) {
+      // Stage overlays animate at ~12 fps: dripping water, flickering alerts.
+      this.overlayClock -= delta;
+      if (this.overlayClock <= 0) {
+        this.overlayClock = 0.08;
+        this.renderScreenTexture(0);
+      }
     }
   }
 }

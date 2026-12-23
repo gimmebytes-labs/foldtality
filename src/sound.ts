@@ -887,6 +887,71 @@ class SoundEngine {
     });
   }
 
+  // ---- Bossfight 2.0 (GIMME-99): water stage & sandblaster stage ----
+
+  /** Water bomb leaves the hand: a wet slosh with a rising bubble. */
+  public playWaterBombThrow() {
+    this.noiseBurst(0.22, 0.28, 'bandpass', 900, 1.4, 0, 2400);
+    this.blip('sine', 320, 760, 0.12, 0.12, 0.02);
+  }
+
+  /** Water bomb bursts: a low slap, a hissing splash and a few droplet plinks. */
+  public playWaterSplash(weight = 1) {
+    const w = Math.max(0.3, Math.min(1, weight));
+    this.blip('sine', 180, 60, 0.16, 0.42 * w);
+    this.noiseBurst(0.5, 0.5 * w, 'lowpass', 3800, 0.7, 0, 900);
+    this.noiseBurst(0.28, 0.22 * w, 'highpass', 5000, 0.8, 0.03);
+    for (let i = 0; i < 5; i++) {
+      const f = 900 + Math.random() * 1400;
+      this.blip('sine', f, f * 1.9, 0.05, 0.09 * w, 0.08 + i * 0.045 + Math.random() * 0.03);
+    }
+  }
+
+  /** "IPX8 WATER RESISTANT!" — a smug keynote double-ding. */
+  public playIPX8Boast() {
+    this.blip('triangle', 1318.5, 1318.5, 0.3, 0.2);
+    this.blip('triangle', 1760, 1760, 0.42, 0.2, 0.14);
+    this.blip('sine', 2637, 2637, 0.5, 0.06, 0.14);
+  }
+
+  /** Water got in anyway: a gurgling, detuned short-circuit buzz. */
+  public playWaterShortCircuit() {
+    this.blip('sawtooth', 220, 90, 0.35, 0.09);
+    this.blip('square', 233, 70, 0.32, 0.05, 0.02);
+    for (let i = 0; i < 4; i++) this.blip('sine', 260 + i * 70, 520 + i * 90, 0.07, 0.07, 0.12 + i * 0.06);
+  }
+
+  /** Sandblaster nozzle: a pressurised hiss with gritty crackle. */
+  public playSandBlast() {
+    this.noiseBurst(0.42, 0.42, 'highpass', 2600, 0.6, 0, 6000);
+    this.noiseBurst(0.3, 0.3, 'bandpass', 1300, 2.2, 0.02);
+    for (let i = 0; i < 6; i++) this.noiseBurst(0.02, 0.16, 'highpass', 4500, 1, 0.04 + Math.random() * 0.3);
+  }
+
+  /** Sand hits glass and titanium: a dry crunch with grinding grit. */
+  public playSandCrunch(weight = 1) {
+    const w = Math.max(0.3, Math.min(1, weight));
+    this.blip('triangle', 140, 50, 0.12, 0.38 * w);
+    this.noiseBurst(0.18, 0.5 * w, 'bandpass', 1800, 1.6);
+    for (let i = 0; i < 9; i++) this.noiseBurst(0.025, 0.2 * w, 'bandpass', 2500 + Math.random() * 3000, 3, 0.03 + i * 0.035 + Math.random() * 0.02);
+  }
+
+  /** Hinge jammed with sand: a grinding, stuttering servo. */
+  public playHingeGrind() {
+    for (let i = 0; i < 5; i++) {
+      this.blip('sawtooth', 95 + i * 6, 80, 0.07, 0.12, i * 0.09);
+      this.noiseBurst(0.06, 0.18, 'bandpass', 1100 + i * 140, 4, i * 0.09);
+    }
+  }
+
+  /** "WARRANTY VOID!" — a nervous two-tone system alarm. */
+  public playWarrantyVoidAlarm() {
+    for (let i = 0; i < 3; i++) {
+      this.blip('square', 988, 988, 0.11, 0.1, i * 0.26);
+      this.blip('square', 740, 740, 0.11, 0.1, i * 0.26 + 0.13);
+    }
+  }
+
   // 5. Boss Defeat Fanfare with celebratory chord & cash register
   public playBossVictoryFanfare() {
     if (!this.enabled) return;

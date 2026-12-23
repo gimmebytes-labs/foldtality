@@ -7,6 +7,7 @@ import type { PaperSheet } from '../models/paper';
 import type { PostFX } from '../postfx';
 import type { FXSystem } from '../fx';
 import { sound } from '../sound';
+import { BossArsenal } from './bossArsenal';
 import type { CameraRig } from './cameraRig';
 import type { GameEvent, GamePhase, GameState } from './types';
 
@@ -55,11 +56,14 @@ export interface BossShotOverride {
 /** Wires the BossController into the game: hits, phase changes, Unfold Ray and the finale. */
 export class BossEncounter {
   public controller: BossController | null = null;
+  /** Bossfight 2.0 (GIMME-99): stage ammo (paper/foil → water → sandblaster) and its effects. */
+  public readonly arsenal: BossArsenal;
 
   private host: BossEncounterHost;
 
   constructor(host: BossEncounterHost) {
     this.host = host;
+    this.arsenal = new BossArsenal(host);
   }
 
   /** Create a controller for the level's boss bird (or none if the level has no boss). */
@@ -68,14 +72,17 @@ export class BossEncounter {
     this.controller = null;
     const h = this.host;
     const bird = h.birdManager.birds.find((b) => b.type === 'iphone_duo');
-    if (!bird) return;
+    if (!bird) {
+      this.arsenal.attach(null);
+      return;
+    }
     const boss = new BossController(h.scene, h.fx, bird, new THREE.Vector3(0, 1.26, 0));
     boss.onPhaseChange = (phase) => {
       h.environment.peekBiome('applePark')?.setAlertLevel(phase - 1);
       h.emit({ type: 'boss-phase', phase });
-      h.emit({ type: 'banner', title: PHASE_INFO[phase].name.toUpperCase(), sub: PHASE_INFO[phase].hint, tone: 'boss', duration: 3000 });
+      this.arsenal.onStage(phase);
       h.rig.addTrauma(0.6);
-      h.postfx.flash(phase === 3 ? 0xff2d55 : 0x7fe7ff, 0.35);
+      h.postfx.flash(phase === 3 ? 0xe8b060 : 0x5cc4f2, 0.35);
       h.postfx.inkFrame(0.2);
       h.stats();
     };
@@ -83,6 +90,7 @@ export class BossEncounter {
     boss.onRayFire = () => this.onUnfoldRay();
     boss.onRayInterrupted = () => h.stats();
     this.controller = boss;
+    this.arsenal.attach(boss);
   }
 
   public onBossHit(bird: BirdData, shot?: BossShotOverride) {
@@ -109,12 +117,14 @@ export class BossEncounter {
       h.freeze(0.08);
       h.rig.addTrauma(0.3);
       h.fx.floatText(pos, 'BLOCKED', 'ft-block', 1.0);
-      h.emit({ type: 'banner', title: '🛡️ CERAMIC SHIELD', sub: PHASE_INFO[1].hint, tone: 'warn', points: 'NO DAMAGE', duration: 2200 });
+      h.emit({ type: 'banner', title: '🛡️ KEYNOTE SHIELD', sub: PHASE_INFO[1].hint, tone: 'warn', points: 'NO DAMAGE', duration: 2200 });
       h.paper.velocity.multiplyScalar(-0.3);
       return;
     }
 
-    const damage = Math.min(4, result.damage);
+    const damage = Math.min(4, result.damage, this.arsenal.stageDamageCap());
+    // Stage effects first: the hit lands in the stage it was thrown in (water / sand).
+    this.arsenal.onHit(pos, velocity, damage, quiet);
     const destroyed = h.birdManager.hitBird(bird, velocity, damage);
     // The boss is the biggest thing in the sky: the hardest camera kick in the game.
     const weight = Math.min(1, 0.75 + damage * 0.06);
@@ -131,7 +141,9 @@ export class BossEncounter {
     }
     boss.syncPhase();
     if (quiet) return;
-    const title = result.interrupted ? '⚡ RAY INTERRUPTED!' : result.weakSpot ? '💥 WEAK SPOT CRIT!' : '💥 DIRECT HIT!';
+    const ammo = this.arsenal.flightAmmo;
+    const direct = ammo === 'water' ? '💦 SPLASH HIT!' : ammo === 'sand' ? '⏳ SANDBLASTED!' : '💥 DIRECT HIT!';
+    const title = result.interrupted ? '⚡ RAY INTERRUPTED!' : result.weakSpot ? '💥 WEAK SPOT CRIT!' : direct;
     h.emit({ type: 'banner', title, sub: `${damage} damage · ${boss.hp}/${bird.maxHealth} HP left`, tone: 'boss', points: `+${points.toLocaleString('en-US')}`, duration: 1600 });
   }
 

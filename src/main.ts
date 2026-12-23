@@ -7,6 +7,7 @@ import * as registry from './levels';
 import { CAMPAIGN_LEVELS, CampaignProgressManager, levelLabel, levelSubtitle, nextMainLevel, unlockedByLevel } from './levels';
 import type { CampaignLevel, LevelProgress } from './levels';
 import { BOSS_MAX_HP, PHASE_INFO } from './boss';
+import { AMMO_INFO } from './game/bossArsenal';
 import { modelLoader } from './assetLoader';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -73,6 +74,9 @@ window.addEventListener('DOMContentLoaded', () => {
     bossGhost: $('boss-hp-ghost'),
     bossSegments: $('boss-hp-segments'),
     bossHint: $('boss-hint'),
+    bossAmmo: $('boss-ammo'),
+    bossStages: $('boss-stages'),
+    bossCallout: $('boss-callout'),
     rayWarning: $('ray-warning'),
     creaseHud: $('active-crease-hud'),
     creaseSweet: $('crease-sweetspot'),
@@ -259,6 +263,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // ---------------------------------------------------------------------------
   let creaseTimer: number | null = null;
   let bossHpShown = BOSS_MAX_HP;
+  let calloutTimer: number | null = null;
   game.onEvent = (e: GameEvent) => {
     switch (e.type) {
       case 'banner':
@@ -294,6 +299,7 @@ window.addEventListener('DOMContentLoaded', () => {
         closeResult();
         bossHpShown = BOSS_MAX_HP;
         el.rayWarning.classList.add('hidden');
+        el.bossCallout.classList.add('hidden');
         el.starsHint.textContent = `★ ${e.level.starHints[1]} · ★ ${e.level.starHints[2]}`;
         el.starsHint.classList.add('hint-visible');
         window.setTimeout(() => el.starsHint.classList.remove('hint-visible'), 6000);
@@ -311,6 +317,15 @@ window.addEventListener('DOMContentLoaded', () => {
         break;
       case 'level-failed':
         openResult(e.level, 0, 0, false, e.reason);
+        break;
+      case 'boss-callout':
+        el.bossCallout.textContent = e.text;
+        el.bossCallout.dataset.tone = e.tone;
+        el.bossCallout.classList.remove('hidden', 'pop');
+        void el.bossCallout.offsetWidth;
+        el.bossCallout.classList.add('pop');
+        if (calloutTimer) clearTimeout(calloutTimer);
+        calloutTimer = window.setTimeout(() => el.bossCallout.classList.add('hidden'), 3400);
         break;
       case 'boss-phase':
         el.bossHud.classList.add('phase-shift');
@@ -423,6 +438,8 @@ window.addEventListener('DOMContentLoaded', () => {
       el.bossHud.classList.remove('hidden');
       const hp = boss.hp;
       el.bossFill.style.width = `${(hp / BOSS_MAX_HP) * 100}%`;
+      // The stage colours stay anchored to the full bar: sand · water · paper from left to right.
+      el.bossFill.style.backgroundSize = `${(BOSS_MAX_HP / Math.max(hp, 0.25)) * 100}% 100%`;
       if (hp < bossHpShown) {
         el.bossHud.classList.remove('hit');
         void el.bossHud.offsetWidth;
@@ -436,6 +453,15 @@ window.addEventListener('DOMContentLoaded', () => {
       el.bossPhase.textContent = boss.alive ? PHASE_INFO[boss.phase].name : 'DEFEATED';
       el.bossHud.dataset.phase = String(boss.alive ? boss.phase : 0);
       el.bossHint.textContent = boss.alive ? PHASE_INFO[boss.phase].hint : 'Fold-tastic.';
+      const ammo = game.bossAmmo ?? 'paper';
+      el.bossAmmo.dataset.ammo = ammo;
+      el.bossAmmo.textContent = `${AMMO_INFO[ammo].icon} ${AMMO_INFO[ammo].name}`;
+      el.bossAmmo.classList.toggle('hidden', !boss.alive);
+      el.bossStages.querySelectorAll<HTMLElement>('span').forEach((s) => {
+        const n = Number(s.dataset.stage);
+        s.classList.toggle('active', boss.alive && n === boss.phase);
+        s.classList.toggle('done', !boss.alive || n < boss.phase);
+      });
     } else {
       el.bossHud.classList.add('hidden');
       el.rayWarning.classList.add('hidden');

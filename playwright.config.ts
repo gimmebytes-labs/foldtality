@@ -8,6 +8,9 @@ const GPU_ARGS = process.platform === 'darwin' && !process.env.PW_SOFTWARE_GL
      '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling']
   : [];
 
+// PW_PORT: use another port when 5193 is taken by a stale dev server from another checkout.
+const PORT = Number(process.env.PW_PORT ?? 5193);
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
@@ -15,7 +18,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:5193',
+    baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'on-first-retry',
     viewport: { width: 1280, height: 720 },
     launchOptions: { args: GPU_ARGS },
@@ -27,8 +30,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npx vite --host 127.0.0.1 --port 5193',
-    url: 'http://127.0.0.1:5193',
+    command: `npx vite --host 127.0.0.1 --port ${PORT} --strictPort`,
+    url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
   },
