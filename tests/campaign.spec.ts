@@ -355,9 +355,13 @@ test.describe('Foldtality - campaign registry, save v3 & aluminium foil', () => 
     await expect(bonus.first()).not.toHaveClass(/locked/);
     await expect(bonus.first().locator('.level-play-btn')).toBeEnabled();
     await expect(bonus.first()).toContainText('Golden hour');
-    const path = info.outputPath('level-select-5-worlds-bonus-rooftop.png');
-    await page.locator('#level-select-modal .modal').screenshot({ path });
-    await info.attach('level-select-5-worlds-bonus-rooftop', { path, contentType: 'image/png' });
+    await expect(page.locator('#level-select-modal .modal-sub')).toHaveText('Five worlds. One very foldable phone.');
+    for (const [name, el] of [['level-select-5-worlds', main.first()], ['level-select-bonus-rooftop', bonusSection]] as const) {
+      await el.scrollIntoViewIfNeeded();
+      const path = info.outputPath(`${name}.png`);
+      await page.screenshot({ path });
+      await info.attach(name, { path, contentType: 'image/png' });
+    }
 
     // Playing it starts the rooftop with the "Bonus" label in the HUD and its own biome.
     await bonus.first().click();
